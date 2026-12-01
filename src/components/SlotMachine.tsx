@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
+  Home,
   Info,
   Minus,
   Plus,
@@ -13,29 +13,28 @@ import {
   Play,
   Square,
   Trophy,
-  Wallet,
+  X,
 } from "lucide-react";
 import type { GameItem, SlotSymbol } from "@/data/games";
 import { useCasino } from "@/context/CasinoContext";
 
 const BET_STEPS = [0.5, 1, 2, 5, 10, 25, 50, 100];
 
-// 10 classic 5x3 paylines: each entry is [rowForCol0, rowForCol1, rowForCol2, rowForCol3, rowForCol4]
 const PAYLINES: number[][] = [
-  [1, 1, 1, 1, 1], // Middle straight
-  [0, 0, 0, 0, 0], // Top straight
-  [2, 2, 2, 2, 2], // Bottom straight
-  [0, 1, 2, 1, 0], // V shape
-  [2, 1, 0, 1, 2], // Inverted V
-  [0, 0, 1, 2, 2], // Diagonal down
-  [2, 2, 1, 0, 0], // Diagonal up
-  [1, 0, 0, 0, 1], // Top arch
-  [1, 2, 2, 2, 1], // Bottom arch
-  [1, 0, 1, 2, 1], // Wave
+  [1, 1, 1, 1, 1],
+  [0, 0, 0, 0, 0],
+  [2, 2, 2, 2, 2],
+  [0, 1, 2, 1, 0],
+  [2, 1, 0, 1, 2],
+  [0, 0, 1, 2, 2],
+  [2, 2, 1, 0, 0],
+  [1, 0, 0, 0, 1],
+  [1, 2, 2, 2, 1],
+  [1, 0, 1, 2, 1],
 ];
 
 interface SpinResult {
-  grid: SlotSymbol[][]; // [col][row], 5 cols x 3 rows
+  grid: SlotSymbol[][];
   totalWin: number;
   winningCells: Set<string>;
   winningLinesCount: number;
@@ -44,7 +43,6 @@ interface SpinResult {
 }
 
 function pickWeightedSymbol(symbols: SlotSymbol[]): SlotSymbol {
-  // Lower-tier symbols appear slightly more frequently than Wild/Scatter
   const weights = symbols.map((sym, idx) => {
     if (sym.isWild) return 8;
     if (sym.isScatter) return 9;
@@ -70,14 +68,10 @@ function evaluateGrid(grid: SlotSymbol[][], bet: number): SpinResult {
   let totalWin = 0;
   let winningLinesCount = 0;
 
-  // Evaluate 10 paylines left-to-right
   for (const line of PAYLINES) {
     const lineSymbols = line.map((row, col) => grid[col][row]);
-
-    // Find first non-wild symbol (excluding scatter)
     const baseSym = lineSymbols.find((s) => !s.isWild && !s.isScatter);
     const targetSym = baseSym ?? lineSymbols[0];
-
     if (targetSym.isScatter) continue;
 
     let matchCount = 0;
@@ -97,8 +91,6 @@ function evaluateGrid(grid: SlotSymbol[][], bet: number): SpinResult {
           : matchCount === 4
           ? targetSym.multiplier4
           : targetSym.multiplier3;
-
-      // Per-line bet is bet / 5 for balanced exciting payouts
       const lineWin = Number(((bet / 5) * mult).toFixed(2));
       totalWin += lineWin;
       winningLinesCount++;
@@ -108,7 +100,6 @@ function evaluateGrid(grid: SlotSymbol[][], bet: number): SpinResult {
     }
   }
 
-  // Evaluate Scatter anywhere on the 5x3 grid
   const scatterPositions: string[] = [];
   let scatterSym: SlotSymbol | null = null;
   for (let col = 0; col < 5; col++) {
@@ -173,13 +164,16 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     [game.symbols]
   );
 
+  // Loading splash screen state (0% -> 100% -> smooth reveal)
+  const [loadProgress, setLoadProgress] = useState<number>(0);
+  const [splashFading, setSplashFading] = useState<boolean>(false);
+  const [splashDone, setSplashDone] = useState<boolean>(false);
+
   const [grid, setGrid] = useState<SlotSymbol[][]>(initialGrid);
-  const [betIndex, setBetIndex] = useState<number>(3); // Default 5.00 AZN
+  const [betIndex, setBetIndex] = useState<number>(3);
   const [lastWin, setLastWin] = useState<number>(0);
   const [winningCells, setWinningCells] = useState<Set<string>>(new Set());
-  const [statusMessage, setStatusMessage] = useState<string>(
-    "5×3 çarx hazırdır — SPIN düyməsinə bas!"
-  );
+  const [statusMessage, setStatusMessage] = useState<string>("");
   const [spinningReels, setSpinningReels] = useState<boolean[]>([
     false,
     false,
@@ -191,16 +185,45 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const [turboMode, setTurboMode] = useState<boolean>(false);
   const [autoSpin, setAutoSpin] = useState<boolean>(false);
   const [showPaytable, setShowPaytable] = useState<boolean>(false);
-  const [recentHistory, setRecentHistory] = useState<
-    { id: number; bet: number; win: number }[]
-  >([]);
 
   const bet = BET_STEPS[betIndex];
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const spinIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  // Cleanup timers on unmount
+  // Smooth 0% -> 100% loading screen animation on entering game
+  useEffect(() => {
+    setLoadProgress(0);
+    setSplashFading(false);
+    setSplashDone(false);
+
+    let current = 0;
+    let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+    let doneTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const progressTimer = setInterval(() => {
+      const step = Math.floor(Math.random() * 11) + 7;
+      current = Math.min(100, current + step);
+      setLoadProgress(current);
+
+      if (current >= 100) {
+        clearInterval(progressTimer);
+        fadeTimer = setTimeout(() => {
+          setSplashFading(true);
+          doneTimer = setTimeout(() => {
+            setSplashDone(true);
+          }, 520);
+        }, 220);
+      }
+    }, 85);
+
+    return () => {
+      clearInterval(progressTimer);
+      if (fadeTimer) clearTimeout(fadeTimer);
+      if (doneTimer) clearTimeout(doneTimer);
+    };
+  }, [game.slug]);
+
   useEffect(() => {
     return () => {
       if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
@@ -209,21 +232,20 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     };
   }, []);
 
-  // Reset grid when switching game
   useEffect(() => {
     setGrid(initialGrid);
     setWinningCells(new Set());
     setLastWin(0);
     setAutoSpin(false);
-    setStatusMessage(`${game.title} hazırdır — SPIN düyməsinə bas!`);
+    setStatusMessage("");
   }, [game.title, initialGrid]);
 
   const handleSpin = useCallback(() => {
-    if (isSpinning) return;
+    if (isSpinning || !splashDone) return;
 
     if (balance < bet) {
       setAutoSpin(false);
-      setStatusMessage("Balans kifayət etmir! Davam etmək üçün Depozit edin.");
+      setStatusMessage("Balans kifayət etmir!");
       setDepositModalOpen(true);
       return;
     }
@@ -234,13 +256,12 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setIsSpinning(true);
     setWinningCells(new Set());
     setLastWin(0);
-    setStatusMessage("Çarxlar fırlanır...");
+    setStatusMessage("");
     setSpinningReels([true, true, true, true, true]);
 
     const finalGrid = generateGrid(game.symbols);
     const result = evaluateGrid(finalGrid, bet);
 
-    // Visual cycling while reels spin
     const stoppedReels = [false, false, false, false, false];
     if (spinIntervalRef.current) clearInterval(spinIntervalRef.current);
 
@@ -257,8 +278,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       );
     }, 65);
 
-    const baseDelay = turboMode ? 180 : 480;
-    const stagger = turboMode ? 75 : 210;
+    const baseDelay = turboMode ? 170 : 460;
+    const stagger = turboMode ? 70 : 200;
 
     timeoutsRef.current.forEach(clearTimeout);
     timeoutsRef.current = [];
@@ -277,7 +298,6 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           return next;
         });
 
-        // When last reel stops, finalize result
         if (col === 4) {
           if (spinIntervalRef.current) {
             clearInterval(spinIntervalRef.current);
@@ -286,16 +306,12 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           setIsSpinning(false);
           setLastWin(result.totalWin);
           setWinningCells(result.winningCells);
-          setStatusMessage(result.summary);
+          setStatusMessage(result.totalWin > 0 ? result.summary : "");
 
           if (result.totalWin > 0) {
             addBalance(result.totalWin);
           }
           recordSpinStats(result.totalWin, game.title, game.slug);
-          setRecentHistory((prev) => [
-            { id: Date.now(), bet, win: result.totalWin },
-            ...prev.slice(0, 5),
-          ]);
         }
       }, baseDelay + col * stagger);
 
@@ -303,6 +319,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     }
   }, [
     isSpinning,
+    splashDone,
     balance,
     bet,
     deductBalance,
@@ -315,9 +332,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     recordSpinStats,
   ]);
 
-  // Auto-spin loop
   useEffect(() => {
-    if (!autoSpin || isSpinning) return;
+    if (!autoSpin || isSpinning || !splashDone) return;
     autoTimerRef.current = setTimeout(() => {
       handleSpin();
     }, turboMode ? 650 : 1200);
@@ -325,13 +341,13 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     return () => {
       if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
     };
-  }, [autoSpin, isSpinning, handleSpin, turboMode]);
+  }, [autoSpin, isSpinning, splashDone, handleSpin, turboMode]);
 
-  // Keyboard Spacebar to Spin
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.code === "Space" &&
+        splashDone &&
         document.activeElement?.tagName !== "INPUT" &&
         document.activeElement?.tagName !== "TEXTAREA"
       ) {
@@ -341,270 +357,183 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleSpin]);
+  }, [handleSpin, splashDone]);
 
   const isBigWin = lastWin >= bet * 6;
 
   return (
-    <div className="space-y-5">
-      {/* Top Breadcrumb & Game Meta */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/"
-            className="flex h-10 items-center gap-2 rounded-xl border border-white/10 bg-[#0d152a] px-3.5 text-xs font-bold text-slate-200 transition hover:border-sky-400/40 hover:text-white"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Lobbiyə qayıt
-          </Link>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg font-black text-white sm:text-2xl">
-                {game.title}
-              </h1>
-              <span className="rounded-md border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-black text-amber-300">
-                RTP {game.rtp}
-              </span>
-            </div>
-            <p className="text-xs text-slate-400">
-              {game.provider} • 5×3 Video Slot • 10 Ödəniş Xətti • Volatillik: {game.volatility}
-            </p>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setShowPaytable((v) => !v)}
-          className={`flex h-10 items-center gap-2 rounded-xl border px-3.5 text-xs font-bold transition cursor-pointer ${
-            showPaytable
-              ? "border-amber-400/50 bg-amber-400/15 text-amber-300"
-              : "border-white/10 bg-[#0d152a] text-slate-300 hover:border-white/25 hover:text-white"
+    <div
+      className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden px-3 py-3 sm:px-6 sm:py-4"
+      style={{
+        background: `radial-gradient(circle at 50% 18%, ${game.accentVia}60 0%, #070c1a 58%, #04060d 100%)`,
+      }}
+    >
+      {/* Loading Splash Overlay (0% -> 100% -> Reveal) */}
+      {!splashDone && (
+        <div
+          className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#03050a] px-6 transition-opacity duration-500 ${
+            splashFading ? "opacity-0 pointer-events-none" : "opacity-100"
           }`}
         >
-          <Info className="h-4 w-4" />
-          Ödəniş Cədvəli
-        </button>
-      </div>
-
-      {/* Main Slot Cabinet */}
-      <div
-        className="relative overflow-hidden rounded-3xl border border-amber-400/25 p-4 sm:p-6 lg:p-7 shadow-[0_24px_70px_rgba(0,0,0,0.65)]"
-        style={{
-          background: `radial-gradient(circle at 50% 0%, ${game.accentVia}66 0%, #090f20 62%, #060a14 100%)`,
-        }}
-      >
-        {/* Cabinet Top Bar */}
-        <div className="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            {game.symbols[0]?.imageSrc ? (
+          <div className="flex w-full max-w-xs flex-col items-center space-y-6">
+            <div className="relative h-[280px] w-[210px] sm:h-[320px] sm:w-[240px] overflow-hidden rounded-3xl border-2 border-amber-400/50 bg-[#070b14] shadow-[0_0_60px_rgba(251,191,36,0.28)]">
               <img
-                src={game.symbols[0].imageSrc}
+                src={`/games/${game.slug}.png`}
                 alt={game.title}
-                className="h-8 w-8 shrink-0 object-contain drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]"
+                className="h-full w-full object-cover object-center"
               />
-            ) : (
-              <span className="text-2xl">{game.heroGlyph}</span>
+            </div>
+
+            <div className="w-full space-y-2.5 text-center">
+              <p className="text-sm font-black uppercase tracking-[0.2em] text-amber-300">
+                {game.title}
+              </p>
+
+              {/* Progress Bar */}
+              <div className="h-2.5 w-full overflow-hidden rounded-full border border-amber-400/30 bg-white/10 p-[1px]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 transition-all duration-100 ease-out shadow-[0_0_16px_rgba(251,191,36,0.6)]"
+                  style={{ width: `${loadProgress}%` }}
+                />
+              </div>
+
+              <p className="text-xs font-extrabold tabular-nums tracking-widest text-slate-300">
+                {loadProgress}%
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Game Screen (reveals smoothly from black after 100%) */}
+      <div
+        className={`mx-auto flex w-full max-w-[1100px] flex-1 flex-col justify-between transition-all duration-700 ease-out ${
+          splashFading || splashDone
+            ? "opacity-100 scale-100"
+            : "opacity-0 scale-[0.97]"
+        }`}
+      >
+        {/* Simplified Top Bar: Single Home Icon + Title + Info */}
+        <div className="flex items-center justify-between gap-3 py-1">
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              aria-label="Ana səhifə (Lobbi)"
+              title="Ana səhifə"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/40 text-slate-200 backdrop-blur-md transition hover:border-amber-400/60 hover:bg-amber-400/15 hover:text-amber-300"
+            >
+              <Home className="h-5 w-5" />
+            </Link>
+
+            <h1 className="text-base font-black tracking-wide text-white sm:text-xl">
+              {game.title}
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {game.jackpotPool && (
+              <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 text-[11px] font-black text-amber-300">
+                <Trophy className="h-3.5 w-3.5 text-amber-400" />
+                {game.jackpotPool}
+              </div>
             )}
-            <span className="rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-sky-300">
-              10 PAYLINES • WILD &amp; SCATTER
-            </span>
-          </div>
 
-          {game.jackpotPool && (
-            <div className="flex items-center gap-2 rounded-full border border-amber-400/40 bg-gradient-to-r from-amber-500/20 to-yellow-500/10 px-4 py-1 text-xs font-black text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.2)]">
-              <Trophy className="h-3.5 w-3.5 text-amber-400" />
-              JACKPOT: {game.jackpotPool}
-            </div>
-          )}
-        </div>
-
-        {/* 5x3 Reel Matrix Frame */}
-        <div className="relative rounded-2xl border-2 border-amber-400/35 bg-[#050812]/90 p-2.5 sm:p-4 shadow-[inset_0_0_40px_rgba(0,0,0,0.85)]">
-          {/* Win Banner Overlay */}
-          {lastWin > 0 && !isSpinning && (
-            <div className="pointer-events-none mb-3 flex items-center justify-center">
-              <div
-                className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs sm:text-sm font-black tracking-wide shadow-lg ${
-                  isBigWin
-                    ? "border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-slate-950"
-                    : "border-emerald-400/50 bg-emerald-500/20 text-emerald-300"
-                }`}
-              >
-                <Sparkles className="h-4 w-4" />
-                {statusMessage}
-              </div>
-            </div>
-          )}
-
-          {/* 5 Columns x 3 Rows Grid */}
-          <div className="grid grid-cols-5 gap-1.5 sm:gap-3">
-            {grid.map((column, colIdx) => (
-              <div
-                key={`reel-${colIdx}`}
-                className="flex flex-col gap-1.5 sm:gap-2.5 rounded-xl border border-white/10 bg-gradient-to-b from-[#0d152a] via-[#111c36] to-[#0a1021] p-1.5 sm:p-2 overflow-hidden"
-              >
-                {column.map((sym, rowIdx) => {
-                  const cellKey = `${colIdx}-${rowIdx}`;
-                  const isWinning = !isSpinning && winningCells.has(cellKey);
-                  const reelSpinning = spinningReels[colIdx];
-
-                  return (
-                    <div
-                      key={cellKey}
-                      className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border p-1 sm:p-1.5 transition-all duration-200 select-none ${
-                        isWinning
-                          ? "animate-win-cell border-amber-400 bg-gradient-to-br from-amber-500/30 via-yellow-500/15 to-sky-500/25 z-10"
-                          : "border-white/5 bg-[#090f20]/85"
-                      } ${reelSpinning ? "animate-reel-spin" : ""}`}
-                    >
-                      {sym.imageSrc ? (
-                        <img
-                          src={sym.imageSrc}
-                          alt={sym.label}
-                          className="h-[82%] w-[82%] object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)] pointer-events-none select-none"
-                        />
-                      ) : (
-                        <span className="text-3xl sm:text-5xl lg:text-[54px] drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)]">
-                          {sym.icon}
-                        </span>
-                      )}
-
-                      {sym.isWild && (
-                        <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-amber-400 to-yellow-500 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
-                          WILD
-                        </span>
-                      )}
-                      {sym.isScatter && (
-                        <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-fuchsia-500 to-sky-400 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
-                          SCATTER
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-
-          {/* Status Ticker */}
-          <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400 px-1">
-            <span>{lastWin > 0 && !isSpinning ? "Təbriklər! Uduş balansınıza köçürüldü." : statusMessage}</span>
-            <span className="hidden sm:inline text-slate-500">
-              Qısayol: <kbd className="rounded bg-white/10 px-1.5 py-0.5 text-[10px] text-slate-200">Space</kbd> = SPIN
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowPaytable(true)}
+              aria-label="Ödəniş Cədvəli"
+              title="Ödəniş Cədvəli"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/40 text-slate-200 backdrop-blur-md transition hover:border-amber-400/60 hover:bg-amber-400/15 hover:text-amber-300 cursor-pointer"
+            >
+              <Info className="h-5 w-5" />
+            </button>
           </div>
         </div>
 
-        {/* Control Deck: BALANS | BET | UDUŞ | SPIN */}
-        <div className="mt-5 grid grid-cols-1 gap-3 lg:grid-cols-12 lg:items-center">
-          {/* BALANS */}
-          <div className="lg:col-span-3 flex items-center justify-between rounded-2xl border border-white/10 bg-[#0b1326] px-4 py-3">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                BALANS
-              </p>
-              <p className="mt-0.5 text-lg font-black tabular-nums text-amber-300">
-                {balance.toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}{" "}
-                <span className="text-xs text-amber-400/80">AZN</span>
-              </p>
+        {/* Center 5x3 Reel Matrix */}
+        <div className="my-auto py-2 sm:py-3">
+          <div className="relative mx-auto w-full max-w-[820px] rounded-3xl border-2 border-amber-400/40 bg-[#050812]/90 p-2.5 sm:p-4 shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_0_40px_rgba(0,0,0,0.85)]">
+            {/* Win Celebration Pill */}
+            {lastWin > 0 && !isSpinning && statusMessage && (
+              <div className="pointer-events-none mb-2.5 flex items-center justify-center">
+                <div
+                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-1 text-xs sm:text-sm font-black tracking-wide shadow-lg ${
+                    isBigWin
+                      ? "border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-slate-950"
+                      : "border-emerald-400/50 bg-emerald-500/20 text-emerald-300"
+                  }`}
+                >
+                  <Sparkles className="h-4 w-4" />
+                  {statusMessage}
+                </div>
+              </div>
+            )}
+
+            {/* 5 Columns x 3 Rows */}
+            <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+              {grid.map((column, colIdx) => (
+                <div
+                  key={`reel-${colIdx}`}
+                  className="flex flex-col gap-1.5 sm:gap-2.5 rounded-xl border border-white/10 bg-gradient-to-b from-[#0d152a] via-[#111c36] to-[#0a1021] p-1 sm:p-2 overflow-hidden"
+                >
+                  {column.map((sym, rowIdx) => {
+                    const cellKey = `${colIdx}-${rowIdx}`;
+                    const isWinning = !isSpinning && winningCells.has(cellKey);
+                    const reelSpinning = spinningReels[colIdx];
+
+                    return (
+                      <div
+                        key={cellKey}
+                        className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border p-1 sm:p-1.5 transition-all duration-200 select-none ${
+                          isWinning
+                            ? "animate-win-cell border-amber-400 bg-gradient-to-br from-amber-500/30 via-yellow-500/15 to-sky-500/25 z-10"
+                            : "border-white/5 bg-[#090f20]/85"
+                        } ${reelSpinning ? "animate-reel-spin" : ""}`}
+                      >
+                        {sym.imageSrc ? (
+                          <img
+                            src={sym.imageSrc}
+                            alt={sym.label}
+                            className="h-[84%] w-[84%] object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)] pointer-events-none select-none"
+                          />
+                        ) : (
+                          <span className="text-3xl sm:text-5xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)]">
+                            {sym.icon}
+                          </span>
+                        )}
+
+                        {sym.isWild && (
+                          <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-amber-400 to-yellow-500 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
+                            WILD
+                          </span>
+                        )}
+                        {sym.isScatter && (
+                          <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-fuchsia-500 to-sky-400 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
+                            SCATTER
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
             </div>
-            <button
-              type="button"
-              onClick={() => setDepositModalOpen(true)}
-              aria-label="Balansı artır"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-400/15 text-amber-300 transition hover:bg-amber-400/25 cursor-pointer"
-            >
-              <Wallet className="h-4 w-4" />
-            </button>
           </div>
+        </div>
 
-          {/* BET Selector */}
-          <div className="lg:col-span-3 flex items-center justify-between rounded-2xl border border-white/10 bg-[#0b1326] px-3.5 py-3">
-            <button
-              type="button"
-              disabled={isSpinning || betIndex === 0}
-              onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
-              aria-label="Mərci azalt"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white transition hover:border-sky-400/50 disabled:opacity-35 cursor-pointer"
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-
-            <div className="text-center">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                BET (MƏRC)
-              </p>
-              <p className="mt-0.5 text-lg font-black tabular-nums text-white">
-                {bet.toFixed(2)} <span className="text-xs text-sky-400">AZN</span>
-              </p>
-            </div>
-
-            <button
-              type="button"
-              disabled={isSpinning || betIndex === BET_STEPS.length - 1}
-              onClick={() => setBetIndex((i) => Math.min(BET_STEPS.length - 1, i + 1))}
-              aria-label="Mərci artır"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white transition hover:border-sky-400/50 disabled:opacity-35 cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-
-          {/* UDUŞ */}
-          <div className="lg:col-span-3 flex items-center justify-between rounded-2xl border border-white/10 bg-[#0b1326] px-4 py-3">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                UDUŞ
-              </p>
-              <p
-                className={`mt-0.5 text-lg font-black tabular-nums ${
-                  lastWin > 0 ? "text-emerald-400" : "text-slate-300"
-                }`}
-              >
-                {lastWin.toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}{" "}
-                <span className="text-xs text-emerald-400/80">AZN</span>
-              </p>
-            </div>
-            <button
-              type="button"
-              disabled={isSpinning}
-              onClick={() => setBetIndex(BET_STEPS.length - 1)}
-              className="rounded-lg border border-sky-400/30 bg-sky-500/10 px-2.5 py-1.5 text-[10px] font-black uppercase tracking-wider text-sky-300 hover:bg-sky-500/20 disabled:opacity-40 cursor-pointer"
-            >
-              MAX BET
-            </button>
-          </div>
-
-          {/* Action Buttons: TURBO, AUTO, SPIN */}
-          <div className="lg:col-span-3 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setTurboMode((v) => !v)}
-              title="Turbo rejim"
-              className={`flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-2xl border text-[9px] font-black uppercase transition cursor-pointer ${
-                turboMode
-                  ? "border-sky-400 bg-sky-500/20 text-sky-300"
-                  : "border-white/10 bg-[#0b1326] text-slate-400 hover:text-white"
-              }`}
-            >
-              <Zap className="h-4 w-4 mb-0.5" />
-              TURBO
-            </button>
-
+        {/* Clean Bottom Control Deck */}
+        <div className="mx-auto w-full max-w-[820px] space-y-3 pb-1 pt-2">
+          {/* Center Spin Cluster: AUTO (left) | ROUND SPIN (center) | TURBO (right) */}
+          <div className="flex items-center justify-center gap-5 sm:gap-7">
+            {/* AUTO (Left) */}
             <button
               type="button"
               onClick={() => setAutoSpin((v) => !v)}
               title="Avto Spin"
-              className={`flex h-14 w-12 shrink-0 flex-col items-center justify-center rounded-2xl border text-[9px] font-black uppercase transition cursor-pointer ${
+              className={`flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border text-[9px] font-black uppercase tracking-wider transition cursor-pointer ${
                 autoSpin
-                  ? "border-rose-400 bg-rose-500/20 text-rose-300"
-                  : "border-white/10 bg-[#0b1326] text-slate-400 hover:text-white"
+                  ? "border-rose-400 bg-rose-500/20 text-rose-300 shadow-[0_0_18px_rgba(244,63,94,0.3)]"
+                  : "border-white/15 bg-black/45 text-slate-300 hover:border-amber-400/50 hover:text-white"
               }`}
             >
               {autoSpin ? (
@@ -615,88 +544,173 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               AUTO
             </button>
 
+            {/* ROUND SPIN (Center) */}
             <button
               type="button"
               disabled={isSpinning}
               onClick={handleSpin}
-              className="glow-gold flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-sky-400 px-5 text-base font-black uppercase tracking-[0.16em] text-slate-950 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+              aria-label="SPIN"
+              className="glow-gold flex h-20 w-20 sm:h-24 sm:w-24 flex-col items-center justify-center rounded-full border-2 border-amber-200/70 bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-slate-950 shadow-[0_0_32px_rgba(251,191,36,0.45)] transition hover:scale-[1.05] hover:brightness-110 active:scale-[0.96] disabled:opacity-60 cursor-pointer"
             >
-              <RotateCw className={`h-5 w-5 stroke-[2.6] ${isSpinning ? "animate-spin" : ""}`} />
-              SPIN
+              <RotateCw
+                className={`h-7 w-7 sm:h-8 sm:w-8 stroke-[2.6] ${
+                  isSpinning ? "animate-spin" : ""
+                }`}
+              />
+              <span className="mt-0.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.16em]">
+                SPIN
+              </span>
             </button>
+
+            {/* TURBO (Right) */}
+            <button
+              type="button"
+              onClick={() => setTurboMode((v) => !v)}
+              title="Turbo rejim"
+              className={`flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border text-[9px] font-black uppercase tracking-wider transition cursor-pointer ${
+                turboMode
+                  ? "border-sky-400 bg-sky-500/20 text-sky-300 shadow-[0_0_18px_rgba(56,189,248,0.35)]"
+                  : "border-white/15 bg-black/45 text-slate-300 hover:border-sky-400/50 hover:text-white"
+              }`}
+            >
+              <Zap className="h-4 w-4 mb-0.5" />
+              TURBO
+            </button>
+          </div>
+
+          {/* Bottom Info Row: BALANS (left, plain text) | BET (center) | UDUŞ (right, plain text) */}
+          <div className="grid grid-cols-3 items-end gap-2 px-1 sm:px-2">
+            {/* BALANS (Left - plain numbers, no border frame or icon box) */}
+            <button
+              type="button"
+              onClick={() => setDepositModalOpen(true)}
+              className="text-left transition hover:opacity-85 cursor-pointer"
+            >
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                BALANS
+              </p>
+              <p className="text-sm sm:text-lg font-black tabular-nums text-amber-300">
+                {balance.toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                <span className="text-[11px] font-bold text-amber-400/80">AZN</span>
+              </p>
+            </button>
+
+            {/* BET (Center) */}
+            <div className="flex flex-col items-center">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
+                BET
+              </p>
+              <div className="flex items-center gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  disabled={isSpinning || betIndex === 0}
+                  onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
+                  aria-label="Mərci azalt"
+                  className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:border-amber-400/60 disabled:opacity-30 cursor-pointer"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <span className="min-w-[68px] text-center text-sm sm:text-base font-black tabular-nums text-white">
+                  {bet.toFixed(2)}{" "}
+                  <span className="text-[10px] font-bold text-sky-400">AZN</span>
+                </span>
+                <button
+                  type="button"
+                  disabled={isSpinning || betIndex === BET_STEPS.length - 1}
+                  onClick={() =>
+                    setBetIndex((i) => Math.min(BET_STEPS.length - 1, i + 1))
+                  }
+                  aria-label="Mərci artır"
+                  className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:border-amber-400/60 disabled:opacity-30 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* UDUŞ (Right - plain text, no MAX BET) */}
+            <div className="text-right">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                UDUŞ
+              </p>
+              <p
+                className={`text-sm sm:text-lg font-black tabular-nums ${
+                  lastWin > 0 ? "text-emerald-400" : "text-slate-200"
+                }`}
+              >
+                {lastWin.toLocaleString("en-US", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                <span className="text-[11px] font-bold text-emerald-400/80">AZN</span>
+              </p>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Collapsible Paytable & Recent Spin History */}
+      {/* Paytable Modal Overlay */}
       {showPaytable && (
-        <div className="rounded-2xl border border-white/10 bg-[#0c1427] p-5 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-black uppercase tracking-wider text-white">
-              Simvollar və Ödəniş Cədvəli ({game.title})
-            </h2>
-            <span className="text-xs text-slate-400">
-              3, 4 və ya 5 eyni simvol soldan sağa
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
-            {game.symbols.map((sym) => (
-              <div
-                key={sym.id}
-                className="flex flex-col items-center rounded-xl border border-white/10 bg-[#090f20] p-3 text-center"
+        <div
+          onClick={() => setShowPaytable(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl max-h-[85dvh] overflow-y-auto rounded-2xl border border-amber-400/30 bg-[#0b1326] p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h2 className="text-sm font-black uppercase tracking-wider text-white">
+                SİMVOLLAR VƏ ÖDƏNİŞ CƏDVƏLİ ({game.title})
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowPaytable(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
               >
-                {sym.imageSrc ? (
-                  <img
-                    src={sym.imageSrc}
-                    alt={sym.label}
-                    className="h-12 w-12 sm:h-14 sm:w-14 object-contain mb-2 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]"
-                  />
-                ) : (
-                  <span className="text-3xl mb-1.5">{sym.icon}</span>
-                )}
-                <span className="text-[11px] font-bold text-white line-clamp-1">
-                  {sym.label}
-                </span>
-                <div className="mt-2 w-full space-y-0.5 text-[10px] text-slate-300">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">3x</span>
-                    <span className="font-bold text-amber-300">{sym.multiplier3}x</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">4x</span>
-                    <span className="font-bold text-amber-300">{sym.multiplier4}x</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">5x</span>
-                    <span className="font-bold text-sky-300">{sym.multiplier5}x</span>
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+              {game.symbols.map((sym) => (
+                <div
+                  key={sym.id}
+                  className="flex flex-col items-center rounded-xl border border-white/10 bg-[#070d1d] p-3 text-center"
+                >
+                  {sym.imageSrc ? (
+                    <img
+                      src={sym.imageSrc}
+                      alt={sym.label}
+                      className="h-14 w-14 object-contain mb-2 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]"
+                    />
+                  ) : (
+                    <span className="text-3xl mb-1.5">{sym.icon}</span>
+                  )}
+                  <span className="text-[11px] font-bold text-white line-clamp-1">
+                    {sym.label}
+                  </span>
+                  <div className="mt-2 w-full space-y-0.5 text-[10px] text-slate-300">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">3x</span>
+                      <span className="font-bold text-amber-300">{sym.multiplier3}x</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">4x</span>
+                      <span className="font-bold text-amber-300">{sym.multiplier4}x</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">5x</span>
+                      <span className="font-bold text-sky-300">{sym.multiplier5}x</span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
-      )}
-
-      {/* Recent Spins Strip */}
-      {recentHistory.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/10 bg-[#0c1427] px-4 py-3">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-            Son Fırlanmalar:
-          </span>
-          {recentHistory.map((item) => (
-            <span
-              key={item.id}
-              className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold tabular-nums ${
-                item.win > 0
-                  ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
-                  : "border-white/10 bg-white/5 text-slate-400"
-              }`}
-            >
-              Mərc {item.bet.toFixed(2)} →{" "}
-              {item.win > 0 ? `+${item.win.toFixed(2)} AZN` : "0.00 AZN"}
-            </span>
-          ))}
         </div>
       )}
     </div>
