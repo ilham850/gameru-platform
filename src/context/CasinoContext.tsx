@@ -59,6 +59,18 @@ export interface RegisteredAccount {
   password: string;
 }
 
+export interface TransactionRecord {
+  id: string;
+  type: "deposit" | "withdraw";
+  amount: number;
+  currency: CurrencyCode;
+  symbol: string;
+  methodLabel: string;
+  destination?: string;
+  createdAt: string;
+  status: string;
+}
+
 interface UserProfile {
   isLoggedIn: boolean;
   username: string;
@@ -94,6 +106,8 @@ interface CasinoContextValue {
   setSidebarOpen: (open: boolean) => void;
   toggleSidebar: () => void;
   winners: TopWinner[];
+  transactions: TransactionRecord[];
+  addTransaction: (tx: Omit<TransactionRecord, "id" | "createdAt">) => void;
   depositModalOpen: boolean;
   setDepositModalOpen: (open: boolean) => void;
   authModalOpen: boolean;
@@ -106,6 +120,7 @@ const STORAGE_KEY_BALANCE_RUB = "gameru_balance_rub_v3";
 const STORAGE_KEY_CURRENCY = "gameru_currency_v3";
 const STORAGE_KEY_USER = "gameru_user_profile_v3";
 const STORAGE_KEY_ACCOUNTS = "gameru_registered_accounts";
+const STORAGE_KEY_TRANSACTIONS = "gameru_transactions_v1";
 
 const DEFAULT_BALANCE_RUB = 125000.0;
 
@@ -127,6 +142,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [activeNav, setActiveNav] = useState<NavSection>("SLOTS");
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
   const [winners, setWinners] = useState<TopWinner[]>(INITIAL_TOP_WINNERS);
+  const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [depositModalOpen, setDepositModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
 
@@ -151,6 +167,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       const savedAccounts = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
       if (savedAccounts) {
         setAccounts(JSON.parse(savedAccounts));
+      }
+      const savedTx = localStorage.getItem(STORAGE_KEY_TRANSACTIONS);
+      if (savedTx) {
+        setTransactions(JSON.parse(savedTx));
       }
     } catch {
       // ignore storage errors
@@ -188,6 +208,30 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
   }, [accounts]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_TRANSACTIONS, JSON.stringify(transactions));
+    } catch {
+      // ignore
+    }
+  }, [transactions]);
+
+  const addTransaction = useCallback((tx: Omit<TransactionRecord, "id" | "createdAt">) => {
+    const now = new Date();
+    const createdAt = now.toLocaleString("ru-RU", {
+      day: "2-digit",
+      month: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const record: TransactionRecord = {
+      ...tx,
+      id: `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      createdAt,
+    };
+    setTransactions((prev) => [record, ...prev.slice(0, 49)]);
+  }, []);
 
   // Simulate live winners feed
   useEffect(() => {
@@ -408,6 +452,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         setSidebarOpen,
         toggleSidebar,
         winners,
+        transactions,
+        addTransaction,
         depositModalOpen,
         setDepositModalOpen,
         authModalOpen,

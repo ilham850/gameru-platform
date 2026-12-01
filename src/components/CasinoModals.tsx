@@ -5,7 +5,7 @@ import {
   X,
   Wallet,
   CreditCard,
-  Bitcoin,
+  Coins,
   CheckCircle2,
   User,
   LogOut,
@@ -14,8 +14,99 @@ import {
   LogIn,
   UserPlus,
   AlertCircle,
+  Copy,
+  Check,
+  ArrowDownLeft,
+  ArrowUpRight,
+  History,
 } from "lucide-react";
-import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
+import { type CurrencyCode, useCasino } from "@/context/CasinoContext";
+
+interface PaymentChannelConfig {
+  currency: CurrencyCode;
+  tabTitle: string;
+  tabSubtitle: string;
+  providerName: string;
+  requisitLabel: string;
+  requisitRaw: string;
+  requisitDisplay: string;
+  withdrawPlaceholder: string;
+  withdrawFieldLabel: string;
+  unitLabel: string;
+  depositMin: number;
+  depositMax: number;
+  withdrawMin: number;
+  withdrawMax: number;
+  depositPresets: number[];
+  withdrawPresets: number[];
+  note?: string;
+}
+
+const PAYMENT_CHANNELS: Record<CurrencyCode, PaymentChannelConfig> = {
+  RUB: {
+    currency: "RUB",
+    tabTitle: "RUB • Альфа-Банк",
+    tabSubtitle: "Банковская карта",
+    providerName: "Альфа-Банк (RUB)",
+    requisitLabel: "Номер карты Альфа-Банк",
+    requisitRaw: "2200153667506001",
+    requisitDisplay: "2200 1536 6750 6001",
+    withdrawFieldLabel: "Номер вашей карты (Альфа-Банк / РФ)",
+    withdrawPlaceholder: "2200 0000 0000 0000",
+    unitLabel: "₽",
+    depositMin: 500,
+    depositMax: 100000,
+    withdrawMin: 2500,
+    withdrawMax: 500000,
+    depositPresets: [500, 1000, 2500, 5000, 10000, 25000],
+    withdrawPresets: [2500, 5000, 10000, 25000, 50000, 100000],
+  },
+  AZN: {
+    currency: "AZN",
+    tabTitle: "AZN • Leobank",
+    tabSubtitle: "Банковская карта",
+    providerName: "Leobank (AZN)",
+    requisitLabel: "Номер карты Leobank",
+    requisitRaw: "5411249812397862",
+    requisitDisplay: "5411 2498 1239 7862",
+    withdrawFieldLabel: "Номер вашей карты Leobank (AZN)",
+    withdrawPlaceholder: "5411 0000 0000 0000",
+    unitLabel: "AZN",
+    depositMin: 10,
+    depositMax: 2000,
+    withdrawMin: 30,
+    withdrawMax: 5000,
+    depositPresets: [10, 25, 50, 100, 250, 500],
+    withdrawPresets: [30, 50, 100, 250, 500, 1000],
+  },
+  USD: {
+    currency: "USD",
+    tabTitle: "USDT (TON)",
+    tabSubtitle: "Баланс в USD ($)",
+    providerName: "USDT (сеть TON) → USD ($)",
+    requisitLabel: "Адрес кошелька USDT (TON)",
+    requisitRaw: "UQAXsCaDO3At81Znqqg4f3CX_RuC1dugbAy0hsJnvIMwVPFS",
+    requisitDisplay: "UQAXsCaDO3At81Znqqg4f3CX_RuC1dugbAy0hsJnvIMwVPFS",
+    withdrawFieldLabel: "Ваш адрес кошелька USDT (TON)",
+    withdrawPlaceholder: "UQ... или EQ... (сеть TON)",
+    unitLabel: "$",
+    depositMin: 1,
+    depositMax: 1000,
+    withdrawMin: 10,
+    withdrawMax: 5000,
+    depositPresets: [1, 10, 25, 50, 100, 500],
+    withdrawPresets: [10, 25, 50, 100, 250, 500],
+    note: "Пополнение и вывод проходят через USDT (TON), а в балансе, ставках и играх сумма отображается в долларах ($ / USD).",
+  },
+};
+
+const CHANNEL_ORDER: CurrencyCode[] = ["RUB", "AZN", "USD"];
+
+function formatLimit(amount: number, cfg: PaymentChannelConfig): string {
+  const formatted = amount.toLocaleString("ru-RU");
+  if (cfg.currency === "USD") return `$${formatted}`;
+  return `${formatted} ${cfg.unitLabel}`;
+}
 
 export default function CasinoModals() {
   const {
@@ -25,6 +116,9 @@ export default function CasinoModals() {
     currencyInfo,
     convertFromRub,
     addBalance,
+    deductBalance,
+    transactions,
+    addTransaction,
     user,
     login,
     register,
@@ -35,11 +129,12 @@ export default function CasinoModals() {
     setAuthModalOpen,
   } = useCasino();
 
-  const [depositAmount, setDepositAmount] = useState<string>(
-    String(currencyInfo.depositPresets[1])
-  );
-  const [paymentMethod, setPaymentMethod] = useState<"visa" | "mastercard" | "crypto">("visa");
-  const [depositSuccess, setDepositSuccess] = useState<string | null>(null);
+  const [cashierTab, setCashierTab] = useState<"deposit" | "withdraw" | "history">("deposit");
+  const [amountInput, setAmountInput] = useState<string>("1000");
+  const [withdrawTarget, setWithdrawTarget] = useState<string>("");
+  const [cashierError, setCashierError] = useState<string | null>(null);
+  const [cashierSuccess, setCashierSuccess] = useState<string | null>(null);
+  const [copied, setCopied] = useState<boolean>(false);
 
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
   const [loginIdentifier, setLoginIdentifier] = useState("");
@@ -51,26 +146,160 @@ export default function CasinoModals() {
   const [regConfirm, setRegConfirm] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
 
-  // Sync default deposit preset when currency changes
-  useEffect(() => {
-    setDepositAmount(String(currencyInfo.depositPresets[1]));
-  }, [currencyInfo.depositPresets]);
+  const channel = PAYMENT_CHANNELS[currency];
 
-  const handleDeposit = (e: React.FormEvent) => {
+  // Reset default amount & errors when currency or tab changes
+  useEffect(() => {
+    setCashierError(null);
+    setCopied(false);
+    if (cashierTab === "deposit") {
+      setAmountInput(String(channel.depositPresets[1] ?? channel.depositMin));
+    } else if (cashierTab === "withdraw") {
+      setAmountInput(String(channel.withdrawMin));
+    }
+  }, [currency, cashierTab, channel.depositPresets, channel.depositMin, channel.withdrawMin]);
+
+  const handleCopyRequisit = async () => {
+    try {
+      await navigator.clipboard.writeText(channel.requisitRaw);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = channel.requisitRaw;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleDepositSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const numeric = parseFloat(depositAmount);
-    if (Number.isNaN(numeric) || numeric <= 0) return;
+    setCashierError(null);
+
+    const numeric = parseFloat(amountInput);
+    if (Number.isNaN(numeric) || numeric <= 0) {
+      setCashierError("Введите корректную сумму пополнения.");
+      return;
+    }
+
+    if (numeric < channel.depositMin) {
+      setCashierError(
+        `Минимальная сумма депозита для ${channel.providerName}: ${formatLimit(
+          channel.depositMin,
+          channel
+        )}.`
+      );
+      return;
+    }
+
+    if (numeric > channel.depositMax) {
+      setCashierError(
+        `Максимальная сумма депозита для ${channel.providerName}: ${formatLimit(
+          channel.depositMax,
+          channel
+        )}.`
+      );
+      return;
+    }
+
     addBalance(numeric);
-    setDepositSuccess(
-      `${numeric.toLocaleString("ru-RU", {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      })} ${currencyInfo.symbol} зачислено на ваш баланс!`
+    addTransaction({
+      type: "deposit",
+      amount: numeric,
+      currency,
+      symbol: currencyInfo.symbol,
+      methodLabel: channel.providerName,
+      destination: channel.requisitDisplay,
+      status: "Зачислено",
+    });
+
+    setCashierSuccess(
+      `Депозит ${formatLimit(numeric, channel)} успешно зачислен на баланс!`
     );
     setTimeout(() => {
-      setDepositSuccess(null);
+      setCashierSuccess(null);
       setDepositModalOpen(false);
-    }, 1100);
+    }, 1300);
+  };
+
+  const handleWithdrawSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setCashierError(null);
+
+    const numeric = parseFloat(amountInput);
+    if (Number.isNaN(numeric) || numeric <= 0) {
+      setCashierError("Введите корректную сумму вывода.");
+      return;
+    }
+
+    if (numeric < channel.withdrawMin) {
+      setCashierError(
+        `Минимальная сумма вывода для ${channel.providerName}: ${formatLimit(
+          channel.withdrawMin,
+          channel
+        )}.`
+      );
+      return;
+    }
+
+    if (numeric > channel.withdrawMax) {
+      setCashierError(
+        `Максимальная сумма вывода для ${channel.providerName}: ${formatLimit(
+          channel.withdrawMax,
+          channel
+        )}.`
+      );
+      return;
+    }
+
+    if (numeric > balance) {
+      setCashierError(
+        `Недостаточно средств на балансе. Доступно: ${balance.toLocaleString("ru-RU", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })} ${currencyInfo.symbol}.`
+      );
+      return;
+    }
+
+    const cleanTarget = withdrawTarget.trim();
+    if (cleanTarget.length < 8) {
+      setCashierError(
+        currency === "USD"
+          ? "Введите корректный адрес кошелька USDT (TON)."
+          : "Введите корректный номер банковской карты."
+      );
+      return;
+    }
+
+    const ok = deductBalance(numeric);
+    if (!ok) {
+      setCashierError("Не удалось списать средства. Проверьте баланс.");
+      return;
+    }
+
+    addTransaction({
+      type: "withdraw",
+      amount: numeric,
+      currency,
+      symbol: currencyInfo.symbol,
+      methodLabel: channel.providerName,
+      destination: cleanTarget,
+      status: "В обработке",
+    });
+
+    setWithdrawTarget("");
+    setCashierSuccess(
+      `Заявка на вывод ${formatLimit(numeric, channel)} создана!`
+    );
+    setTimeout(() => {
+      setCashierSuccess(null);
+      setCashierTab("history");
+    }, 1300);
   };
 
   const handleLoginSubmit = (e: React.FormEvent) => {
@@ -106,23 +335,27 @@ export default function CasinoModals() {
 
   return (
     <>
-      {/* Deposit Modal */}
+      {/* Cashier Modal: Пополнение / Вывод / История */}
       {depositModalOpen && (
         <div
-          onClick={() => setDepositModalOpen(false)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => {
+            setCashierError(null);
+            setDepositModalOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-amber-400/25 bg-[#0c1428] p-6 shadow-[0_0_50px_rgba(251,191,36,0.15)]"
+            className="w-full max-w-lg max-h-[92dvh] overflow-y-auto rounded-2xl border border-amber-400/30 bg-[#0c1428] p-5 sm:p-6 shadow-[0_0_55px_rgba(251,191,36,0.18)]"
           >
+            {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
               <div className="flex items-center gap-2.5">
                 <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/15 text-amber-400">
                   <Wallet className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-white">Пополнение баланса</h3>
+                  <h3 className="text-base font-black text-white">Касса GAMERU</h3>
                   <p className="text-[11px] text-slate-400">
                     Текущий баланс:{" "}
                     <span className="font-bold text-amber-300">
@@ -137,112 +370,315 @@ export default function CasinoModals() {
               </div>
               <button
                 type="button"
-                onClick={() => setDepositModalOpen(false)}
+                onClick={() => {
+                  setCashierError(null);
+                  setDepositModalOpen(false);
+                }}
                 className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            {depositSuccess ? (
+            {/* Cashier Tabs */}
+            <div className="mt-4 grid grid-cols-3 gap-1.5 rounded-xl border border-white/10 bg-[#080d1c] p-1">
+              {[
+                {
+                  id: "deposit" as const,
+                  label: "Пополнение",
+                  icon: <ArrowDownLeft className="h-3.5 w-3.5" />,
+                },
+                {
+                  id: "withdraw" as const,
+                  label: "Вывод",
+                  icon: <ArrowUpRight className="h-3.5 w-3.5" />,
+                },
+                {
+                  id: "history" as const,
+                  label: `История (${transactions.length})`,
+                  icon: <History className="h-3.5 w-3.5" />,
+                },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setCashierTab(tab.id);
+                    setCashierError(null);
+                    setCashierSuccess(null);
+                  }}
+                  className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-[11px] sm:text-xs font-extrabold transition cursor-pointer ${
+                    cashierTab === tab.id
+                      ? "bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950"
+                      : "text-slate-300 hover:text-white"
+                  }`}
+                >
+                  {tab.icon}
+                  <span className="truncate">{tab.label}</span>
+                </button>
+              ))}
+            </div>
+
+            {cashierSuccess ? (
               <div className="flex flex-col items-center justify-center py-10 text-center">
                 <CheckCircle2 className="h-14 w-14 text-emerald-400 mb-3" />
-                <p className="text-base font-extrabold text-white">{depositSuccess}</p>
+                <p className="text-base font-extrabold text-white">{cashierSuccess}</p>
+              </div>
+            ) : cashierTab === "history" ? (
+              <div className="mt-4 space-y-2.5 max-h-[52dvh] overflow-y-auto pr-1">
+                {transactions.length === 0 ? (
+                  <div className="rounded-xl border border-white/10 bg-white/5 py-10 text-center">
+                    <History className="mx-auto h-8 w-8 text-slate-500 mb-2" />
+                    <p className="text-xs font-bold text-slate-300">
+                      История операций пока пуста
+                    </p>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Ваши депозиты и заявки на вывод будут отображаться здесь.
+                    </p>
+                  </div>
+                ) : (
+                  transactions.map((tx) => (
+                    <div
+                      key={tx.id}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#0f1830] p-3"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                            tx.type === "deposit"
+                              ? "bg-emerald-500/15 text-emerald-400"
+                              : "bg-sky-500/15 text-sky-400"
+                          }`}
+                        >
+                          {tx.type === "deposit" ? (
+                            <ArrowDownLeft className="h-4 w-4" />
+                          ) : (
+                            <ArrowUpRight className="h-4 w-4" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-extrabold text-white">
+                            {tx.type === "deposit" ? "Пополнение" : "Вывод"} • {tx.methodLabel}
+                          </p>
+                          <p className="truncate text-[10px] text-slate-400">
+                            {tx.createdAt}
+                            {tx.destination ? ` • ${tx.destination}` : ""}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <p
+                          className={`text-xs font-black tabular-nums ${
+                            tx.type === "deposit" ? "text-emerald-400" : "text-amber-300"
+                          }`}
+                        >
+                          {tx.type === "deposit" ? "+" : "-"}
+                          {tx.amount.toLocaleString("ru-RU", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}{" "}
+                          {tx.symbol}
+                        </p>
+                        <p className="text-[10px] font-semibold text-slate-400">{tx.status}</p>
+                      </div>
+                    </div>
+                  ))
+                )}
               </div>
             ) : (
-              <form onSubmit={handleDeposit} className="mt-4 space-y-4">
-                {/* Currency Switcher inside Deposit Modal */}
+              <form
+                onSubmit={cashierTab === "deposit" ? handleDepositSubmit : handleWithdrawSubmit}
+                className="mt-4 space-y-4"
+              >
+                {/* Payment Channel / Currency Selector: RUB (Alfa), AZN (Leobank), USDT (TON) -> USD */}
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Валюта счёта
+                  <label className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                    Валюта и способ оплаты
                   </label>
                   <div className="mt-2 grid grid-cols-3 gap-2">
-                    {CURRENCY_LIST.map((item) => (
-                      <button
-                        key={item.code}
-                        type="button"
-                        onClick={() => setCurrency(item.code)}
-                        className={`rounded-xl border py-2 text-xs font-black transition cursor-pointer ${
-                          currency === item.code
-                            ? "border-amber-400 bg-amber-400/15 text-amber-300"
-                            : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
-                        }`}
-                      >
-                        {item.code} ({item.symbol})
-                      </button>
-                    ))}
+                    {CHANNEL_ORDER.map((code) => {
+                      const item = PAYMENT_CHANNELS[code];
+                      const active = currency === code;
+                      return (
+                        <button
+                          key={code}
+                          type="button"
+                          onClick={() => setCurrency(code)}
+                          className={`flex flex-col items-center gap-0.5 rounded-xl border px-2 py-2.5 text-center transition cursor-pointer ${
+                            active
+                              ? "border-amber-400 bg-amber-400/15 text-white shadow-[0_0_16px_rgba(251,191,36,0.16)]"
+                              : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
+                          }`}
+                        >
+                          <div className="mb-0.5 text-amber-400">
+                            {code === "USD" ? (
+                              <Coins className="h-4 w-4" />
+                            ) : (
+                              <CreditCard className="h-4 w-4" />
+                            )}
+                          </div>
+                          <span className="text-[11px] font-black leading-tight">
+                            {item.tabTitle}
+                          </span>
+                          <span className="text-[9px] text-slate-400">{item.tabSubtitle}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Способ оплаты
-                  </label>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
-                    {[
-                      { id: "visa", label: "VISA / МИР", icon: <CreditCard className="h-4 w-4 text-sky-400" /> },
-                      { id: "mastercard", label: "Mastercard", icon: <CreditCard className="h-4 w-4 text-orange-400" /> },
-                      { id: "crypto", label: "Крипто", icon: <Bitcoin className="h-4 w-4 text-amber-400" /> },
-                    ].map((m) => (
+                {/* Deposit Requisites Box with Copy Button */}
+                {cashierTab === "deposit" && (
+                  <div className="rounded-xl border border-amber-400/25 bg-[#080f20] p-3.5 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold text-slate-300">
+                        {channel.requisitLabel}
+                      </span>
+                      <span className="rounded-md bg-amber-400/15 px-2 py-0.5 text-[10px] font-black text-amber-300">
+                        {channel.providerName}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0d162c] px-3 py-2.5">
+                      <code className="break-all font-mono text-xs sm:text-sm font-bold text-amber-200 select-all">
+                        {channel.requisitDisplay}
+                      </code>
                       <button
-                        key={m.id}
                         type="button"
-                        onClick={() => setPaymentMethod(m.id as "visa" | "mastercard" | "crypto")}
-                        className={`flex flex-col items-center gap-1 rounded-xl border p-2.5 text-xs font-bold transition cursor-pointer ${
-                          paymentMethod === m.id
-                            ? "border-amber-400 bg-amber-400/15 text-white"
-                            : "border-white/10 bg-white/5 text-slate-400 hover:border-white/25"
+                        onClick={handleCopyRequisit}
+                        className={`flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold transition cursor-pointer ${
+                          copied
+                            ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-300"
+                            : "border-amber-400/35 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25"
                         }`}
                       >
-                        {m.icon}
-                        {m.label}
+                        {copied ? (
+                          <>
+                            <Check className="h-3.5 w-3.5" />
+                            Скопировано
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3.5 w-3.5" />
+                            Копировать
+                          </>
+                        )}
                       </button>
-                    ))}
-                  </div>
-                </div>
+                    </div>
 
+                    {channel.note && (
+                      <p className="text-[11px] leading-relaxed text-sky-300/90">
+                        {channel.note}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Withdraw Recipient Field */}
+                {cashierTab === "withdraw" && (
+                  <div className="space-y-1.5">
+                    <label className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                      {channel.withdrawFieldLabel}
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={withdrawTarget}
+                      onChange={(e) => {
+                        setWithdrawTarget(e.target.value);
+                        setCashierError(null);
+                      }}
+                      placeholder={channel.withdrawPlaceholder}
+                      className="h-11 w-full rounded-xl border border-white/15 bg-[#090f20] px-3.5 font-mono text-xs sm:text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                    />
+                    {channel.note && (
+                      <p className="text-[11px] leading-relaxed text-sky-300/90">
+                        {channel.note}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Quick Presets */}
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Выберите сумму ({currency})
-                  </label>
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-bold uppercase tracking-wider text-slate-300">
+                      Сумма ({currency === "USD" ? "USD / $" : currency})
+                    </span>
+                    <span className="text-slate-400">
+                      Лимит:{" "}
+                      <strong className="text-amber-300">
+                        {formatLimit(
+                          cashierTab === "deposit" ? channel.depositMin : channel.withdrawMin,
+                          channel
+                        )}{" "}
+                        –{" "}
+                        {formatLimit(
+                          cashierTab === "deposit" ? channel.depositMax : channel.withdrawMax,
+                          channel
+                        )}
+                      </strong>
+                    </span>
+                  </div>
+
                   <div className="mt-2 grid grid-cols-3 gap-2">
-                    {currencyInfo.depositPresets.map((amt) => (
+                    {(cashierTab === "deposit"
+                      ? channel.depositPresets
+                      : channel.withdrawPresets
+                    ).map((amt) => (
                       <button
                         key={amt}
                         type="button"
-                        onClick={() => setDepositAmount(String(amt))}
+                        onClick={() => {
+                          setAmountInput(String(amt));
+                          setCashierError(null);
+                        }}
                         className={`rounded-xl border py-2 text-xs font-extrabold transition cursor-pointer ${
-                          Number(depositAmount) === amt
+                          Number(amountInput) === amt
                             ? "border-sky-400 bg-sky-500/20 text-sky-200"
                             : "border-white/10 bg-[#121d38] text-slate-300 hover:border-white/25"
                         }`}
                       >
-                        +{amt.toLocaleString("ru-RU")} {currencyInfo.symbol}
+                        {formatLimit(amt, channel)}
                       </button>
                     ))}
                   </div>
                 </div>
 
+                {/* Custom Amount Input */}
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Своя сумма ({currency})
-                  </label>
                   <input
                     type="number"
-                    min="1"
-                    max="10000000"
-                    step="1"
-                    value={depositAmount}
-                    onChange={(e) => setDepositAmount(e.target.value)}
-                    className="mt-1.5 h-11 w-full rounded-xl border border-white/15 bg-[#090f20] px-3.5 text-sm font-bold text-white outline-none focus:border-amber-400"
+                    step="any"
+                    value={amountInput}
+                    onChange={(e) => {
+                      setAmountInput(e.target.value);
+                      setCashierError(null);
+                    }}
+                    placeholder={`От ${
+                      cashierTab === "deposit" ? channel.depositMin : channel.withdrawMin
+                    } до ${
+                      cashierTab === "deposit" ? channel.depositMax : channel.withdrawMax
+                    }`}
+                    className="h-11 w-full rounded-xl border border-white/15 bg-[#090f20] px-3.5 text-sm font-bold text-white outline-none focus:border-amber-400"
                   />
                 </div>
+
+                {/* Validation Error */}
+                {cashierError && (
+                  <div className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3 py-2.5 text-xs font-semibold text-rose-200">
+                    <AlertCircle className="h-4 w-4 shrink-0 text-rose-400 mt-0.5" />
+                    <span>{cashierError}</span>
+                  </div>
+                )}
 
                 <button
                   type="submit"
                   className="glow-gold h-11 w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 cursor-pointer"
                 >
-                  Пополнить ({depositAmount || 0} {currencyInfo.symbol})
+                  {cashierTab === "deposit"
+                    ? `Подтвердить пополнение (${amountInput || 0} ${currencyInfo.symbol})`
+                    : `Оформить вывод (${amountInput || 0} ${currencyInfo.symbol})`}
                 </button>
               </form>
             )}
@@ -333,11 +769,12 @@ export default function CasinoModals() {
                     type="button"
                     onClick={() => {
                       setAuthModalOpen(false);
+                      setCashierTab("deposit");
                       setDepositModalOpen(true);
                     }}
                     className="flex-1 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 py-2.5 text-xs font-black uppercase tracking-wider text-slate-950 hover:brightness-110 cursor-pointer"
                   >
-                    Пополнить
+                    Касса
                   </button>
                   <button
                     type="button"
