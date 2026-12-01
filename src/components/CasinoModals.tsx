@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   X,
   Wallet,
@@ -15,13 +15,15 @@ import {
   UserPlus,
   AlertCircle,
 } from "lucide-react";
-import { useCasino } from "@/context/CasinoContext";
-
-const PRESET_AMOUNTS = [20, 50, 100, 250, 500, 1000];
+import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
 
 export default function CasinoModals() {
   const {
     balance,
+    currency,
+    setCurrency,
+    currencyInfo,
+    convertFromRub,
     addBalance,
     user,
     login,
@@ -33,11 +35,12 @@ export default function CasinoModals() {
     setAuthModalOpen,
   } = useCasino();
 
-  const [depositAmount, setDepositAmount] = useState<string>("100");
+  const [depositAmount, setDepositAmount] = useState<string>(
+    String(currencyInfo.depositPresets[1])
+  );
   const [paymentMethod, setPaymentMethod] = useState<"visa" | "mastercard" | "crypto">("visa");
   const [depositSuccess, setDepositSuccess] = useState<string | null>(null);
 
-  // Auth tab state
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
   const [loginIdentifier, setLoginIdentifier] = useState("");
   const [loginPassword, setLoginPassword] = useState("");
@@ -48,12 +51,22 @@ export default function CasinoModals() {
   const [regConfirm, setRegConfirm] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
 
+  // Sync default deposit preset when currency changes
+  useEffect(() => {
+    setDepositAmount(String(currencyInfo.depositPresets[1]));
+  }, [currencyInfo.depositPresets]);
+
   const handleDeposit = (e: React.FormEvent) => {
     e.preventDefault();
     const numeric = parseFloat(depositAmount);
     if (Number.isNaN(numeric) || numeric <= 0) return;
     addBalance(numeric);
-    setDepositSuccess(`${numeric.toFixed(2)} AZN balansınıza əlavə edildi!`);
+    setDepositSuccess(
+      `${numeric.toLocaleString("ru-RU", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} ${currencyInfo.symbol} зачислено на ваш баланс!`
+    );
     setTimeout(() => {
       setDepositSuccess(null);
       setDepositModalOpen(false);
@@ -65,7 +78,7 @@ export default function CasinoModals() {
     setAuthError(null);
     const res = login(loginIdentifier, loginPassword);
     if (!res.ok) {
-      setAuthError(res.error ?? "Giriş zamanı xəta baş verdi.");
+      setAuthError(res.error ?? "Ошибка при входе в аккаунт.");
       return;
     }
     setLoginPassword("");
@@ -76,18 +89,20 @@ export default function CasinoModals() {
     e.preventDefault();
     setAuthError(null);
     if (regPassword !== regConfirm) {
-      setAuthError("Şifrələr uyğun gəlmir.");
+      setAuthError("Пароли не совпадают.");
       return;
     }
     const res = register(regUsername, regEmail, regPassword);
     if (!res.ok) {
-      setAuthError(res.error ?? "Qeydiyyat zamanı xəta baş verdi.");
+      setAuthError(res.error ?? "Ошибка при регистрации.");
       return;
     }
     setRegPassword("");
     setRegConfirm("");
     setAuthModalOpen(false);
   };
+
+  const totalWonInCurrency = convertFromRub(user.totalWonRub);
 
   return (
     <>
@@ -107,11 +122,15 @@ export default function CasinoModals() {
                   <Wallet className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-white">Balansı Artır (Depozit)</h3>
+                  <h3 className="text-base font-black text-white">Пополнение баланса</h3>
                   <p className="text-[11px] text-slate-400">
-                    Cari balans:{" "}
+                    Текущий баланс:{" "}
                     <span className="font-bold text-amber-300">
-                      {balance.toFixed(2)} AZN
+                      {balance.toLocaleString("ru-RU", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}{" "}
+                      {currencyInfo.symbol} ({currency})
                     </span>
                   </p>
                 </div>
@@ -132,15 +151,38 @@ export default function CasinoModals() {
               </div>
             ) : (
               <form onSubmit={handleDeposit} className="mt-4 space-y-4">
+                {/* Currency Switcher inside Deposit Modal */}
                 <div>
                   <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Ödəniş Üsulu
+                    Валюта счёта
+                  </label>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    {CURRENCY_LIST.map((item) => (
+                      <button
+                        key={item.code}
+                        type="button"
+                        onClick={() => setCurrency(item.code)}
+                        className={`rounded-xl border py-2 text-xs font-black transition cursor-pointer ${
+                          currency === item.code
+                            ? "border-amber-400 bg-amber-400/15 text-amber-300"
+                            : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
+                        }`}
+                      >
+                        {item.code} ({item.symbol})
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
+                    Способ оплаты
                   </label>
                   <div className="mt-2 grid grid-cols-3 gap-2">
                     {[
-                      { id: "visa", label: "VISA", icon: <CreditCard className="h-4 w-4 text-sky-400" /> },
+                      { id: "visa", label: "VISA / МИР", icon: <CreditCard className="h-4 w-4 text-sky-400" /> },
                       { id: "mastercard", label: "Mastercard", icon: <CreditCard className="h-4 w-4 text-orange-400" /> },
-                      { id: "crypto", label: "Crypto", icon: <Bitcoin className="h-4 w-4 text-amber-400" /> },
+                      { id: "crypto", label: "Крипто", icon: <Bitcoin className="h-4 w-4 text-amber-400" /> },
                     ].map((m) => (
                       <button
                         key={m.id}
@@ -161,10 +203,10 @@ export default function CasinoModals() {
 
                 <div>
                   <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Məbləğ seç (AZN)
+                    Выберите сумму ({currency})
                   </label>
                   <div className="mt-2 grid grid-cols-3 gap-2">
-                    {PRESET_AMOUNTS.map((amt) => (
+                    {currencyInfo.depositPresets.map((amt) => (
                       <button
                         key={amt}
                         type="button"
@@ -175,7 +217,7 @@ export default function CasinoModals() {
                             : "border-white/10 bg-[#121d38] text-slate-300 hover:border-white/25"
                         }`}
                       >
-                        +{amt} AZN
+                        +{amt.toLocaleString("ru-RU")} {currencyInfo.symbol}
                       </button>
                     ))}
                   </div>
@@ -183,12 +225,12 @@ export default function CasinoModals() {
 
                 <div>
                   <label className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Fərdi Məbləğ (AZN)
+                    Своя сумма ({currency})
                   </label>
                   <input
                     type="number"
-                    min="5"
-                    max="50000"
+                    min="1"
+                    max="10000000"
                     step="1"
                     value={depositAmount}
                     onChange={(e) => setDepositAmount(e.target.value)}
@@ -200,7 +242,7 @@ export default function CasinoModals() {
                   type="submit"
                   className="glow-gold h-11 w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 cursor-pointer"
                 >
-                  Dərhal Depozit Et ({depositAmount || 0} AZN)
+                  Пополнить ({depositAmount || 0} {currencyInfo.symbol})
                 </button>
               </form>
             )}
@@ -227,7 +269,7 @@ export default function CasinoModals() {
                   <User className="h-5 w-5" />
                 </div>
                 <h3 className="text-base font-black text-white">
-                  {user.isLoggedIn ? "Oyunçu Profili" : "Daxil ol / Qeydiyyat"}
+                  {user.isLoggedIn ? "Профиль игрока" : "Вход / Регистрация"}
                 </h3>
               </div>
               <button
@@ -264,20 +306,24 @@ export default function CasinoModals() {
 
                 <div className="grid grid-cols-3 gap-2.5">
                   <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-center">
-                    <p className="text-[10px] uppercase text-slate-400">Balans</p>
+                    <p className="text-[10px] uppercase text-slate-400">Баланс</p>
                     <p className="mt-1 text-xs font-black text-amber-300">
-                      {balance.toFixed(2)} AZN
+                      {balance.toLocaleString("ru-RU", { maximumFractionDigits: 2 })}{" "}
+                      {currencyInfo.symbol}
                     </p>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-center">
-                    <p className="text-[10px] uppercase text-slate-400">Spin sayı</p>
+                    <p className="text-[10px] uppercase text-slate-400">Спины</p>
                     <p className="mt-1 text-xs font-black text-sky-300">{user.totalSpins}</p>
                   </div>
                   <div className="rounded-xl border border-white/10 bg-white/5 p-3 text-center">
-                    <p className="text-[10px] uppercase text-slate-400">Ümumi Uduş</p>
+                    <p className="text-[10px] uppercase text-slate-400">Выигрыш</p>
                     <p className="mt-1 text-xs font-black text-emerald-400 flex items-center justify-center gap-1">
                       <Trophy className="h-3 w-3" />
-                      {user.totalWon.toFixed(0)} AZN
+                      {totalWonInCurrency.toLocaleString("ru-RU", {
+                        maximumFractionDigits: 0,
+                      })}{" "}
+                      {currencyInfo.symbol}
                     </p>
                   </div>
                 </div>
@@ -291,7 +337,7 @@ export default function CasinoModals() {
                     }}
                     className="flex-1 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 py-2.5 text-xs font-black uppercase tracking-wider text-slate-950 hover:brightness-110 cursor-pointer"
                   >
-                    Depozit Et
+                    Пополнить
                   </button>
                   <button
                     type="button"
@@ -302,13 +348,12 @@ export default function CasinoModals() {
                     className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2.5 text-xs font-bold text-rose-300 hover:bg-rose-500/20 cursor-pointer"
                   >
                     <LogOut className="h-4 w-4" />
-                    Çıxış
+                    Выйти
                   </button>
                 </div>
               </div>
             ) : (
               <div className="mt-4 space-y-4">
-                {/* Switcher Tabs: Giriş / Qeydiyyat */}
                 <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/10 bg-[#080d1c] p-1">
                   <button
                     type="button"
@@ -323,7 +368,7 @@ export default function CasinoModals() {
                     }`}
                   >
                     <LogIn className="h-3.5 w-3.5" />
-                    Daxil ol
+                    Вход
                   </button>
                   <button
                     type="button"
@@ -338,7 +383,7 @@ export default function CasinoModals() {
                     }`}
                   >
                     <UserPlus className="h-3.5 w-3.5" />
-                    Qeydiyyat
+                    Регистрация
                   </button>
                 </div>
 
@@ -353,19 +398,19 @@ export default function CasinoModals() {
                   <form onSubmit={handleLoginSubmit} className="space-y-3.5">
                     <div>
                       <label className="text-xs font-bold text-slate-300">
-                        İstifadəçi adı və ya E-poçt
+                        Имя пользователя или Email
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="məs: Elvin_777 və ya player@gameru.az"
+                        placeholder="напр.: Alex_777 или player@gameru.ru"
                         value={loginIdentifier}
                         onChange={(e) => setLoginIdentifier(e.target.value)}
                         className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-300">Şifrə</label>
+                      <label className="text-xs font-bold text-slate-300">Пароль</label>
                       <input
                         type="password"
                         required
@@ -379,30 +424,30 @@ export default function CasinoModals() {
                       type="submit"
                       className="glow-gold h-11 w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 cursor-pointer"
                     >
-                      Hesaba Daxil Ol
+                      Войти в аккаунт
                     </button>
                   </form>
                 ) : (
                   <form onSubmit={handleRegisterSubmit} className="space-y-3">
                     <div>
                       <label className="text-xs font-bold text-slate-300">
-                        İstifadəçi adı (Nik)
+                        Имя пользователя (Ник)
                       </label>
                       <input
                         type="text"
                         required
-                        placeholder="məs: GameruVIP"
+                        placeholder="напр.: GameruVIP"
                         value={regUsername}
                         onChange={(e) => setRegUsername(e.target.value)}
                         className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-300">E-poçt</label>
+                      <label className="text-xs font-bold text-slate-300">Email</label>
                       <input
                         type="email"
                         required
-                        placeholder="player@gameru.az"
+                        placeholder="player@gameru.ru"
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
                         className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
@@ -410,7 +455,7 @@ export default function CasinoModals() {
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="text-xs font-bold text-slate-300">Şifrə</label>
+                        <label className="text-xs font-bold text-slate-300">Пароль</label>
                         <input
                           type="password"
                           required
@@ -422,7 +467,7 @@ export default function CasinoModals() {
                       </div>
                       <div>
                         <label className="text-xs font-bold text-slate-300">
-                          Şifrə (təkrar)
+                          Повторите пароль
                         </label>
                         <input
                           type="password"
@@ -438,7 +483,7 @@ export default function CasinoModals() {
                       type="submit"
                       className="glow-gold mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 cursor-pointer"
                     >
-                      Qeydiyyatı Tamamla
+                      Зарегистрироваться
                     </button>
                   </form>
                 )}

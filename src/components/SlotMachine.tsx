@@ -14,11 +14,11 @@ import {
   Square,
   Trophy,
   X,
+  ChevronDown,
+  Check,
 } from "lucide-react";
 import type { GameItem, SlotSymbol } from "@/data/games";
-import { useCasino } from "@/context/CasinoContext";
-
-const BET_STEPS = [0.5, 1, 2, 5, 10, 25, 50, 100];
+import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
 
 const PAYLINES: number[][] = [
   [1, 1, 1, 1, 1],
@@ -63,7 +63,11 @@ function generateGrid(symbols: SlotSymbol[]): SlotSymbol[][] {
   );
 }
 
-function evaluateGrid(grid: SlotSymbol[][], bet: number): SpinResult {
+function evaluateGrid(
+  grid: SlotSymbol[][],
+  bet: number,
+  currencySymbol: string
+): SpinResult {
   const winningCells = new Set<string>();
   let totalWin = 0;
   let winningLinesCount = 0;
@@ -123,17 +127,21 @@ function evaluateGrid(grid: SlotSymbol[][], bet: number): SpinResult {
   }
 
   totalWin = Number(totalWin.toFixed(2));
+  const formattedWin = `${totalWin.toLocaleString("ru-RU", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} ${currencySymbol}`;
 
-  let summary = "Şansını yenidən sına!";
+  let summary = "";
   if (totalWin > 0) {
     if (totalWin >= bet * 15) {
-      summary = `MEGA UDUŞ! +${totalWin.toFixed(2)} AZN`;
+      summary = `МЕГА ВЫИГРЫШ! +${formattedWin}`;
     } else if (totalWin >= bet * 6) {
-      summary = `BÖYÜK UDUŞ! +${totalWin.toFixed(2)} AZN`;
+      summary = `КРУПНЫЙ ВЫИГРЫШ! +${formattedWin}`;
     } else if (scatterPositions.length >= 3) {
-      summary = `SCATTER BONUSU (${scatterPositions.length}x)! +${totalWin.toFixed(2)} AZN`;
+      summary = `БОНУС SCATTER (${scatterPositions.length}x)! +${formattedWin}`;
     } else {
-      summary = `${winningLinesCount} xəttdə uduş • +${totalWin.toFixed(2)} AZN`;
+      summary = `Выигрыш (${winningLinesCount} лин.) • +${formattedWin}`;
     }
   }
 
@@ -150,6 +158,10 @@ function evaluateGrid(grid: SlotSymbol[][], bet: number): SpinResult {
 export default function SlotMachine({ game }: { game: GameItem }) {
   const {
     balance,
+    currency,
+    setCurrency,
+    currencyInfo,
+    convertFromRub,
     deductBalance,
     addBalance,
     recordSpinStats,
@@ -164,14 +176,14 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     [game.symbols]
   );
 
-  // Loading splash screen state (0% -> 100% -> smooth reveal)
+  // Loading splash screen state (0% -> 100% -> reveal)
   const [loadProgress, setLoadProgress] = useState<number>(0);
   const [splashFading, setSplashFading] = useState<boolean>(false);
   const [splashDone, setSplashDone] = useState<boolean>(false);
 
   const [grid, setGrid] = useState<SlotSymbol[][]>(initialGrid);
-  const [betIndex, setBetIndex] = useState<number>(3);
-  const [lastWin, setLastWin] = useState<number>(0);
+  const [betIndex, setBetIndex] = useState<number>(2);
+  const [lastWinRub, setLastWinRub] = useState<number>(0);
   const [winningCells, setWinningCells] = useState<Set<string>>(new Set());
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [spinningReels, setSpinningReels] = useState<boolean[]>([
@@ -185,13 +197,29 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const [turboMode, setTurboMode] = useState<boolean>(false);
   const [autoSpin, setAutoSpin] = useState<boolean>(false);
   const [showPaytable, setShowPaytable] = useState<boolean>(false);
+  const [currencyMenuOpen, setCurrencyMenuOpen] = useState<boolean>(false);
 
-  const bet = BET_STEPS[betIndex];
+  const betSteps = currencyInfo.betSteps;
+  const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
+  const bet = betSteps[safeBetIndex];
+  const lastWin = convertFromRub(lastWinRub);
+
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const spinIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const currencyRef = useRef<HTMLDivElement | null>(null);
 
-  // Smooth 0% -> 100% loading screen animation on entering game
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (currencyRef.current && !currencyRef.current.contains(e.target as Node)) {
+        setCurrencyMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  // Smooth 0% -> 100% loading screen animation
   useEffect(() => {
     setLoadProgress(0);
     setSplashFading(false);
@@ -235,7 +263,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   useEffect(() => {
     setGrid(initialGrid);
     setWinningCells(new Set());
-    setLastWin(0);
+    setLastWinRub(0);
     setAutoSpin(false);
     setStatusMessage("");
   }, [game.title, initialGrid]);
@@ -245,7 +273,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
     if (balance < bet) {
       setAutoSpin(false);
-      setStatusMessage("Balans kifayət etmir!");
+      setStatusMessage("Недостаточно средств на балансе!");
       setDepositModalOpen(true);
       return;
     }
@@ -255,12 +283,13 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
     setIsSpinning(true);
     setWinningCells(new Set());
-    setLastWin(0);
+    setLastWinRub(0);
     setStatusMessage("");
     setSpinningReels([true, true, true, true, true]);
 
     const finalGrid = generateGrid(game.symbols);
-    const result = evaluateGrid(finalGrid, bet);
+    const result = evaluateGrid(finalGrid, bet, currencyInfo.symbol);
+    const rateSnapshot = currencyInfo.rateFromRub;
 
     const stoppedReels = [false, false, false, false, false];
     if (spinIntervalRef.current) clearInterval(spinIntervalRef.current);
@@ -304,7 +333,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             spinIntervalRef.current = null;
           }
           setIsSpinning(false);
-          setLastWin(result.totalWin);
+          setLastWinRub(
+            result.totalWin > 0 ? Number((result.totalWin / rateSnapshot).toFixed(2)) : 0
+          );
           setWinningCells(result.winningCells);
           setStatusMessage(result.totalWin > 0 ? result.summary : "");
 
@@ -327,6 +358,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     game.symbols,
     game.title,
     game.slug,
+    currencyInfo.symbol,
+    currencyInfo.rateFromRub,
     turboMode,
     addBalance,
     recordSpinStats,
@@ -389,7 +422,6 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 {game.title}
               </p>
 
-              {/* Progress Bar */}
               <div className="h-2.5 w-full overflow-hidden rounded-full border border-amber-400/30 bg-white/10 p-[1px]">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 transition-all duration-100 ease-out shadow-[0_0_16px_rgba(251,191,36,0.6)]"
@@ -398,14 +430,14 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               </div>
 
               <p className="text-xs font-extrabold tabular-nums tracking-widest text-slate-300">
-                {loadProgress}%
+                Загрузка... {loadProgress}%
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {/* Main Game Screen (reveals smoothly from black after 100%) */}
+      {/* Main Game Screen */}
       <div
         className={`mx-auto flex w-full max-w-[1100px] flex-1 flex-col justify-between transition-all duration-700 ease-out ${
           splashFading || splashDone
@@ -413,13 +445,13 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             : "opacity-0 scale-[0.97]"
         }`}
       >
-        {/* Simplified Top Bar: Single Home Icon + Title + Info */}
+        {/* Simplified Top Bar: Home Icon + Title + Info */}
         <div className="flex items-center justify-between gap-3 py-1">
           <div className="flex items-center gap-3">
             <Link
               href="/"
-              aria-label="Ana səhifə (Lobbi)"
-              title="Ana səhifə"
+              aria-label="На главную"
+              title="На главную"
               className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/40 text-slate-200 backdrop-blur-md transition hover:border-amber-400/60 hover:bg-amber-400/15 hover:text-amber-300"
             >
               <Home className="h-5 w-5" />
@@ -441,8 +473,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             <button
               type="button"
               onClick={() => setShowPaytable(true)}
-              aria-label="Ödəniş Cədvəli"
-              title="Ödəniş Cədvəli"
+              aria-label="Таблица выплат"
+              title="Таблица выплат"
               className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/40 text-slate-200 backdrop-blur-md transition hover:border-amber-400/60 hover:bg-amber-400/15 hover:text-amber-300 cursor-pointer"
             >
               <Info className="h-5 w-5" />
@@ -453,7 +485,6 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         {/* Center 5x3 Reel Matrix */}
         <div className="my-auto py-2 sm:py-3">
           <div className="relative mx-auto w-full max-w-[820px] rounded-3xl border-2 border-amber-400/40 bg-[#050812]/90 p-2.5 sm:p-4 shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_0_40px_rgba(0,0,0,0.85)]">
-            {/* Win Celebration Pill */}
             {lastWin > 0 && !isSpinning && statusMessage && (
               <div className="pointer-events-none mb-2.5 flex items-center justify-center">
                 <div
@@ -469,7 +500,6 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               </div>
             )}
 
-            {/* 5 Columns x 3 Rows */}
             <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
               {grid.map((column, colIdx) => (
                 <div
@@ -523,13 +553,12 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
         {/* Clean Bottom Control Deck */}
         <div className="mx-auto w-full max-w-[820px] space-y-3 pb-1 pt-2">
-          {/* Center Spin Cluster: AUTO (left) | ROUND SPIN (center) | TURBO (right) */}
+          {/* AUTO (left) | ROUND SPIN (center) | TURBO (right) */}
           <div className="flex items-center justify-center gap-5 sm:gap-7">
-            {/* AUTO (Left) */}
             <button
               type="button"
               onClick={() => setAutoSpin((v) => !v)}
-              title="Avto Spin"
+              title="Автоигра"
               className={`flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border text-[9px] font-black uppercase tracking-wider transition cursor-pointer ${
                 autoSpin
                   ? "border-rose-400 bg-rose-500/20 text-rose-300 shadow-[0_0_18px_rgba(244,63,94,0.3)]"
@@ -544,7 +573,6 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               AUTO
             </button>
 
-            {/* ROUND SPIN (Center) */}
             <button
               type="button"
               disabled={isSpinning}
@@ -562,11 +590,10 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               </span>
             </button>
 
-            {/* TURBO (Right) */}
             <button
               type="button"
               onClick={() => setTurboMode((v) => !v)}
-              title="Turbo rejim"
+              title="Турбо-режим"
               className={`flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border text-[9px] font-black uppercase tracking-wider transition cursor-pointer ${
                 turboMode
                   ? "border-sky-400 bg-sky-500/20 text-sky-300 shadow-[0_0_18px_rgba(56,189,248,0.35)]"
@@ -578,52 +605,103 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             </button>
           </div>
 
-          {/* Bottom Info Row: BALANS (left, plain text) | BET (center) | UDUŞ (right, plain text) */}
+          {/* Bottom Info Row: БАЛАНС + currency dropdown (left) | СТАВКА (center) | ВЫИГРЫШ (right) */}
           <div className="grid grid-cols-3 items-end gap-2 px-1 sm:px-2">
-            {/* BALANS (Left - plain numbers, no border frame or icon box) */}
-            <button
-              type="button"
-              onClick={() => setDepositModalOpen(true)}
-              className="text-left transition hover:opacity-85 cursor-pointer"
-            >
+            {/* БАЛАНС + inline currency dropdown */}
+            <div ref={currencyRef} className="relative flex flex-col items-start">
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                BALANS
+                БАЛАНС
               </p>
-              <p className="text-sm sm:text-lg font-black tabular-nums text-amber-300">
-                {balance.toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}{" "}
-                <span className="text-[11px] font-bold text-amber-400/80">AZN</span>
-              </p>
-            </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setDepositModalOpen(true)}
+                  className="text-left text-sm sm:text-lg font-black tabular-nums text-amber-300 transition hover:opacity-85 cursor-pointer"
+                >
+                  {balance.toLocaleString("ru-RU", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}{" "}
+                  <span className="text-[11px] font-bold text-amber-400/90">
+                    {currencyInfo.symbol}
+                  </span>
+                </button>
 
-            {/* BET (Center) */}
+                <button
+                  type="button"
+                  onClick={() => setCurrencyMenuOpen((v) => !v)}
+                  aria-label="Сменить валюту"
+                  className="flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-black text-amber-200/90 transition hover:bg-white/10 hover:text-amber-300 cursor-pointer"
+                >
+                  <span>{currency}</span>
+                  <ChevronDown
+                    className={`h-3 w-3 transition-transform ${
+                      currencyMenuOpen ? "rotate-180" : ""
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {currencyMenuOpen && (
+                <div className="absolute bottom-[calc(100%+8px)] left-0 z-40 w-44 overflow-hidden rounded-xl border border-amber-400/30 bg-[#0b1326]/95 p-1 shadow-2xl backdrop-blur-xl">
+                  {CURRENCY_LIST.map((item) => {
+                    const selected = item.code === currency;
+                    return (
+                      <button
+                        key={item.code}
+                        type="button"
+                        onClick={() => {
+                          setCurrency(item.code);
+                          setCurrencyMenuOpen(false);
+                        }}
+                        className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
+                          selected
+                            ? "bg-amber-400/15 text-amber-300"
+                            : "text-slate-200 hover:bg-white/5"
+                        }`}
+                      >
+                        <span>
+                          {item.code} ({item.symbol})
+                        </span>
+                        {selected && <Check className="h-3.5 w-3.5 text-amber-400" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* СТАВКА (BET) */}
             <div className="flex flex-col items-center">
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
-                BET
+                СТАВКА
               </p>
               <div className="flex items-center gap-2 sm:gap-3">
                 <button
                   type="button"
-                  disabled={isSpinning || betIndex === 0}
+                  disabled={isSpinning || safeBetIndex === 0}
                   onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
-                  aria-label="Mərci azalt"
+                  aria-label="Уменьшить ставку"
                   className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:border-amber-400/60 disabled:opacity-30 cursor-pointer"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
-                <span className="min-w-[68px] text-center text-sm sm:text-base font-black tabular-nums text-white">
-                  {bet.toFixed(2)}{" "}
-                  <span className="text-[10px] font-bold text-sky-400">AZN</span>
+                <span className="min-w-[74px] text-center text-sm sm:text-base font-black tabular-nums text-white">
+                  {bet.toLocaleString("ru-RU", {
+                    minimumFractionDigits: bet < 10 ? 2 : 0,
+                    maximumFractionDigits: 2,
+                  })}{" "}
+                  <span className="text-[11px] font-bold text-sky-400">
+                    {currencyInfo.symbol}
+                  </span>
                 </span>
                 <button
                   type="button"
-                  disabled={isSpinning || betIndex === BET_STEPS.length - 1}
+                  disabled={isSpinning || safeBetIndex === betSteps.length - 1}
                   onClick={() =>
-                    setBetIndex((i) => Math.min(BET_STEPS.length - 1, i + 1))
+                    setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))
                   }
-                  aria-label="Mərci artır"
+                  aria-label="Увеличить ставку"
                   className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:border-amber-400/60 disabled:opacity-30 cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -631,21 +709,23 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               </div>
             </div>
 
-            {/* UDUŞ (Right - plain text, no MAX BET) */}
+            {/* ВЫИГРЫШ (WIN) */}
             <div className="text-right">
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                UDUŞ
+                ВЫИГРЫШ
               </p>
               <p
                 className={`text-sm sm:text-lg font-black tabular-nums ${
                   lastWin > 0 ? "text-emerald-400" : "text-slate-200"
                 }`}
               >
-                {lastWin.toLocaleString("en-US", {
+                {lastWin.toLocaleString("ru-RU", {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}{" "}
-                <span className="text-[11px] font-bold text-emerald-400/80">AZN</span>
+                <span className="text-[11px] font-bold text-emerald-400/80">
+                  {currencyInfo.symbol}
+                </span>
               </p>
             </div>
           </div>
@@ -664,7 +744,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h2 className="text-sm font-black uppercase tracking-wider text-white">
-                SİMVOLLAR VƏ ÖDƏNİŞ CƏDVƏLİ ({game.title})
+                СИМВОЛЫ И ТАБЛИЦА ВЫПЛАТ ({game.title})
               </h2>
               <button
                 type="button"

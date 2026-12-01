@@ -8,14 +8,13 @@ import GameCard from "@/components/GameCard";
 
 export default function GameCatalog() {
   const { searchQuery, setSearchQuery, activeNav, setDepositModalOpen } = useCasino();
-  const [selectedCategory, setSelectedCategory] = useState<"Hamısı" | GameCategory>("Hamısı");
+  const [selectedCategory, setSelectedCategory] = useState<"Все" | GameCategory>("Все");
 
-  // Sync top navbar selection with catalog category
   useEffect(() => {
     if (activeNav === "LIVE CASINO") {
-      setSelectedCategory("Live Casino");
-    } else if (activeNav === "SLOTS" && selectedCategory === "Live Casino") {
-      setSelectedCategory("Hamısı");
+      setSelectedCategory("Live Казино");
+    } else if (activeNav === "SLOTS" && selectedCategory === "Live Казино") {
+      setSelectedCategory("Все");
     }
   }, [activeNav, selectedCategory]);
 
@@ -23,7 +22,7 @@ export default function GameCatalog() {
     const q = searchQuery.trim().toLowerCase();
     return GAMES.filter((game) => {
       const matchesCategory =
-        selectedCategory === "Hamısı" || game.categories.includes(selectedCategory);
+        selectedCategory === "Все" || game.categories.includes(selectedCategory);
       const matchesQuery =
         q.length === 0 ||
         game.title.toLowerCase().includes(q) ||
@@ -37,22 +36,21 @@ export default function GameCatalog() {
     <div className="space-y-8">
       {/* Game Catalog Section */}
       <section id="game-catalog" className="space-y-5">
-        {/* Header & Category Filter Pills */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400/20 to-sky-500/20 border border-amber-400/30">
               <img
                 src="/buttons/icon_slots.png"
-                alt="Oyun Kataloqu"
+                alt="Каталог игр"
                 className="h-5 w-5 object-contain"
               />
             </div>
             <div>
               <h2 className="text-lg font-black tracking-tight text-white sm:text-xl">
-                Oyun Kataloqu
+                Каталог игр
               </h2>
               <p className="text-xs text-slate-400">
-                {filteredGames.length} oyun tapıldı • İstənilən oyuna kliklə və dərhal başla
+                Найдено игр: {filteredGames.length} • Выберите любую игру и начните прямо сейчас
               </p>
             </div>
           </div>
@@ -90,20 +88,20 @@ export default function GameCatalog() {
           <div className="flex flex-col items-center justify-center rounded-2xl border border-white/10 bg-[#0c1427] py-14 text-center">
             <SearchX className="h-10 w-10 text-slate-500 mb-3" />
             <p className="text-sm font-bold text-white">
-              &ldquo;{searchQuery}&rdquo; üzrə oyun tapılmadı
+              По запросу &laquo;{searchQuery}&raquo; игры не найдены
             </p>
             <p className="mt-1 text-xs text-slate-400">
-              Axtarış sözünü dəyişdirin və ya bütün kateqoriyalara baxın.
+              Измените поисковый запрос или сбросьте выбранные фильтры.
             </p>
             <button
               type="button"
               onClick={() => {
                 setSearchQuery("");
-                setSelectedCategory("Hamısı");
+                setSelectedCategory("Все");
               }}
               className="mt-4 rounded-xl bg-sky-500/20 border border-sky-400/35 px-4 py-2 text-xs font-bold text-sky-300 hover:bg-sky-500/30 cursor-pointer"
             >
-              Filtrləri sıfırla
+              Сбросить фильтры
             </button>
           </div>
         )}
@@ -114,15 +112,15 @@ export default function GameCatalog() {
         <div className="flex items-center gap-2.5">
           <img
             src="/buttons/icon_promo.png"
-            alt="PROMOTIONS"
+            alt="Акции"
             className="h-9 w-9 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.3)]"
           />
           <div>
             <h2 className="text-lg font-black tracking-tight text-white">
-              PROMOTIONS — Aktiv Aksiyalar &amp; Bonuslar
+              АКЦИИ — Активные бонусы и турниры
             </h2>
             <p className="text-xs text-slate-400">
-              GAMERU oyunçuları üçün eksklüziv cashback və turnir təklifləri
+              Эксклюзивный кэшбэк, приветственные бонусы и призовые фонды для игроков GAMERU
             </p>
           </div>
         </div>
@@ -131,25 +129,25 @@ export default function GameCatalog() {
           {[
             {
               icon: <Sparkles className="h-5 w-5 text-amber-300" />,
-              badge: "XOŞ GƏLDİN",
-              title: "200% İlk Depozit Bonusu",
-              desc: "2,500 AZN-ə qədər bonus + 100 Free Spin Book of Gameru slotunda.",
+              badge: "ПРИВЕТСТВЕННЫЙ",
+              title: "200% Бонус на первый депозит",
+              desc: "До 250 000 ₽ на счёт + 100 фриспинов в популярном слоте Book of Gameru.",
               border: "border-amber-400/25",
               bg: "from-amber-500/15 via-[#0e172d] to-[#0b1224]",
             },
             {
               icon: <Zap className="h-5 w-5 text-sky-300" />,
-              badge: "HƏFTƏLİK CASHBACK",
-              title: "15% Limitsiz Cashback",
-              desc: "Hər bazar ertəsi itkilərin 15%-i birbaşa real AZN balansına qayıdır.",
+              badge: "ЕЖЕНЕДЕЛЬНЫЙ КЭШБЭК",
+              title: "15% Безлимитный кэшбэк",
+              desc: "Каждый понедельник 15% возвращаются напрямую на ваш реальный баланс без скрытых условий.",
               border: "border-sky-400/25",
               bg: "from-sky-500/15 via-[#0e172d] to-[#0b1224]",
             },
             {
               icon: <Trophy className="h-5 w-5 text-fuchsia-300" />,
-              badge: "VIP TURNİR",
-              title: "50,000 AZN Slot Liqası",
-              desc: "Sevimli slotlarda fırlat, xal topla və Top 100 mükafat fondunu bölüş.",
+              badge: "VIP ТУРНИР",
+              title: "5 000 000 ₽ Слот-лига",
+              desc: "Вращайте любимые слоты, набирайте очки и делите призовой фонд среди Топ-100 игроков.",
               border: "border-fuchsia-400/25",
               bg: "from-fuchsia-500/15 via-[#0e172d] to-[#0b1224]",
             },
@@ -173,7 +171,7 @@ export default function GameCatalog() {
                 onClick={() => setDepositModalOpen(true)}
                 className="mt-4 w-full rounded-xl border border-white/15 bg-white/5 py-2 text-xs font-extrabold text-amber-300 transition hover:border-amber-400/50 hover:bg-amber-400/15 cursor-pointer"
               >
-                Bonusu Aktivləşdir
+                Активировать бонус
               </button>
             </div>
           ))}

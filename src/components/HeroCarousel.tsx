@@ -107,7 +107,7 @@ export default function HeroCarousel() {
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
               </div>
               <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-sky-400/45 bg-[#0a1224] px-3.5 py-1 text-[10px] font-black uppercase tracking-widest text-sky-300 shadow-lg">
-                5×3 VIDEO SLOT
+                5×3 ВИДЕОСЛОТ
               </span>
             </Link>
           </div>
@@ -120,7 +120,7 @@ export default function HeroCarousel() {
               <button
                 key={slide.id}
                 type="button"
-                aria-label={`Slayd ${idx + 1}`}
+                aria-label={`Слайд ${idx + 1}`}
                 onClick={() => setActiveIndex(idx)}
                 className={`h-2 rounded-full transition-all cursor-pointer ${
                   idx === activeIndex
@@ -135,7 +135,7 @@ export default function HeroCarousel() {
             <button
               type="button"
               onClick={prevSlide}
-              aria-label="Əvvəlki banner"
+              aria-label="Предыдущий баннер"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-black/35 text-white transition hover:border-amber-400/50 hover:bg-black/60 cursor-pointer"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -143,7 +143,7 @@ export default function HeroCarousel() {
             <button
               type="button"
               onClick={nextSlide}
-              aria-label="Növbəti banner"
+              aria-label="Следующий баннер"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-black/35 text-white transition hover:border-amber-400/50 hover:bg-black/60 cursor-pointer"
             >
               <ChevronRight className="h-4 w-4" />

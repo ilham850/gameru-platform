@@ -15,21 +15,21 @@ const SIDEBAR_ITEMS: {
 }[] = [
   {
     key: "SLOTS",
-    label: "SLOTS",
-    subtitle: `${GAMES.filter((g) => !g.categories.includes("Live Casino")).length}+ Video Slot`,
+    label: "СЛОТЫ",
+    subtitle: `${GAMES.filter((g) => !g.categories.includes("Live Казино")).length}+ Видеослотов`,
     iconSrc: "/buttons/icon_slots.png",
   },
   {
     key: "LIVE CASINO",
-    label: "LIVE CASINO",
-    subtitle: "Canlı Diler Masaları",
+    label: "LIVE КАЗИНО",
+    subtitle: "Столы с живыми дилерами",
     iconSrc: "/buttons/icon_live.png",
     badge: "LIVE",
   },
   {
     key: "PROMOTIONS",
-    label: "PROMOTIONS",
-    subtitle: "Bonuslar & Turnirlər",
+    label: "АКЦИИ",
+    subtitle: "Бонусы и турниры",
     iconSrc: "/buttons/icon_promo.png",
     badge: "VIP",
   },
@@ -69,7 +69,6 @@ export default function SidebarNav() {
 
   return (
     <>
-      {/* Mobile Backdrop */}
       {sidebarOpen && (
         <div
           onClick={() => setSidebarOpen(false)}
@@ -84,22 +83,20 @@ export default function SidebarNav() {
             : "-translate-x-full lg:w-0 lg:overflow-hidden lg:border-r-0 lg:opacity-0"
         }`}
       >
-        {/* Top Sidebar Header (especially handy on mobile drawer) */}
         <div className="flex items-center justify-between border-b border-white/10 px-4 py-3.5">
           <span className="text-[11px] font-black uppercase tracking-[0.18em] text-amber-300/90">
-            Bölmələr
+            Разделы
           </span>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            aria-label="Menyunu bağla"
+            aria-label="Закрыть меню"
             className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-white/5 hover:text-white lg:hidden cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Vertical Navigation Links */}
         <nav className="flex-1 space-y-2.5 overflow-y-auto px-3 py-4">
           {SIDEBAR_ITEMS.map((item) => {
             const isActive = pathname === "/" && activeNav === item.key;
@@ -152,22 +149,21 @@ export default function SidebarNav() {
           })}
         </nav>
 
-        {/* Compact Bottom Promo Card */}
         <div className="border-t border-white/10 p-3">
           <div className="rounded-2xl border border-amber-400/25 bg-gradient-to-br from-amber-500/15 via-[#0f1830] to-sky-500/10 p-3.5 text-center space-y-2">
             <div className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
               <Sparkles className="h-3 w-3" />
-              VIP Bonus
+              VIP Бонус
             </div>
             <p className="text-xs font-extrabold text-white">
-              200% İlk Depozit Bonusu
+              200% Бонус на первый депозит
             </p>
             <button
               type="button"
               onClick={() => setDepositModalOpen(true)}
               className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 py-2 text-[11px] font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110 cursor-pointer"
             >
-              Bonusu Al
+              Получить бонус
             </button>
           </div>
         </div>

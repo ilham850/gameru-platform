@@ -67,7 +67,7 @@ export default function GameCard({ game }: GameCardProps) {
 
         <span className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-sky-400 py-2 text-[10px] font-black uppercase tracking-widest text-slate-950 shadow-sm transition group-hover:brightness-110 group-hover:shadow-[0_0_16px_rgba(251,191,36,0.35)]">
           <Play className="h-3 w-3 fill-slate-950" />
-          PLAY NOW
+          ИГРАТЬ
         </span>
       </div>
     </Link>

@@ -4,15 +4,15 @@ import "./globals.css";
 import AppShell from "@/components/AppShell";
 
 const inter = Inter({
-  subsets: ["latin"],
+  subsets: ["latin", "cyrillic"],
   variable: "--font-inter",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "GAMERU — Onlayn Slot və VIP Kazino Platforması",
+  title: "GAMERU — Онлайн-слоты и VIP-казино",
   description:
-    "GAMERU ilə ən populyar onlayn slotlar, canlı kazino oyunları, gündəlik jackpotlar və ani AZN uduşları.",
+    "GAMERU — современные онлайн-слоты, живое казино, ежедневные джекпоты и мгновенные выплаты в RUB, USD и AZN.",
 };
 
 export default function RootLayout({
@@ -21,7 +21,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="az" className={inter.variable}>
+    <html lang="ru" className={inter.variable}>
       <body className="antialiased selection:bg-amber-400/30 selection:text-amber-200">
         <AppShell>{children}</AppShell>
       </body>
