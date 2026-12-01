@@ -394,9 +394,17 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         }}
       >
         {/* Cabinet Top Bar */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="text-2xl">{game.heroGlyph}</span>
+            {game.symbols[0]?.imageSrc ? (
+              <img
+                src={game.symbols[0].imageSrc}
+                alt={game.title}
+                className="h-8 w-8 shrink-0 object-contain drop-shadow-[0_0_8px_rgba(251,191,36,0.4)]"
+              />
+            ) : (
+              <span className="text-2xl">{game.heroGlyph}</span>
+            )}
             <span className="rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-sky-300">
               10 PAYLINES • WILD &amp; SCATTER
             </span>
@@ -443,23 +451,31 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                   return (
                     <div
                       key={cellKey}
-                      className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border transition-all duration-200 select-none ${
+                      className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border p-1 sm:p-1.5 transition-all duration-200 select-none ${
                         isWinning
                           ? "animate-win-cell border-amber-400 bg-gradient-to-br from-amber-500/30 via-yellow-500/15 to-sky-500/25 z-10"
                           : "border-white/5 bg-[#090f20]/85"
                       } ${reelSpinning ? "animate-reel-spin" : ""}`}
                     >
-                      <span className="text-3xl sm:text-5xl lg:text-[54px] drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)]">
-                        {sym.icon}
-                      </span>
+                      {sym.imageSrc ? (
+                        <img
+                          src={sym.imageSrc}
+                          alt={sym.label}
+                          className="h-[82%] w-[82%] object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)] pointer-events-none select-none"
+                        />
+                      ) : (
+                        <span className="text-3xl sm:text-5xl lg:text-[54px] drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)]">
+                          {sym.icon}
+                        </span>
+                      )}
 
                       {sym.isWild && (
-                        <span className="absolute bottom-1 rounded bg-gradient-to-r from-amber-400 to-yellow-500 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950">
+                        <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-amber-400 to-yellow-500 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
                           WILD
                         </span>
                       )}
                       {sym.isScatter && (
-                        <span className="absolute bottom-1 rounded bg-gradient-to-r from-fuchsia-500 to-sky-400 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950">
+                        <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-fuchsia-500 to-sky-400 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
                           SCATTER
                         </span>
                       )}
@@ -630,7 +646,15 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 key={sym.id}
                 className="flex flex-col items-center rounded-xl border border-white/10 bg-[#090f20] p-3 text-center"
               >
-                <span className="text-3xl mb-1.5">{sym.icon}</span>
+                {sym.imageSrc ? (
+                  <img
+                    src={sym.imageSrc}
+                    alt={sym.label}
+                    className="h-12 w-12 sm:h-14 sm:w-14 object-contain mb-2 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]"
+                  />
+                ) : (
+                  <span className="text-3xl mb-1.5">{sym.icon}</span>
+                )}
                 <span className="text-[11px] font-bold text-white line-clamp-1">
                   {sym.label}
                 </span>

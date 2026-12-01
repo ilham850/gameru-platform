@@ -10,7 +10,7 @@ import CasinoModals from "@/components/CasinoModals";
 export default function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <CasinoProvider>
-      <div className="flex min-h-screen flex-col bg-[#070b14] text-slate-100">
+      <div className="flex min-h-[100dvh] flex-col bg-[#070b14] text-slate-100">
         <Header />
         <div className="flex flex-1 min-w-0">
           <SidebarNav />

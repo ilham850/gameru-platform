@@ -9,6 +9,7 @@ export type GameCategory =
 export interface SlotSymbol {
   id: string;
   icon: string;
+  imageSrc?: string;
   label: string;
   multiplier3: number;
   multiplier4: number;
@@ -61,6 +62,16 @@ export interface TopWinner {
   avatarBg: string;
   isUser?: boolean;
 }
+
+const BOOK_OF_GAMERU_SYMBOLS: SlotSymbol[] = [
+  { id: "book", icon: "📖", imageSrc: "/symbols/book-of-gameru/book.png", label: "Qızıl Kitab (WILD)", multiplier3: 5, multiplier4: 20, multiplier5: 75, isWild: true, color: "from-amber-400 to-yellow-600" },
+  { id: "crown", icon: "👑", imageSrc: "/symbols/book-of-gameru/crown.png", label: "Gameru Tacı", multiplier3: 4, multiplier4: 15, multiplier5: 50, color: "from-yellow-300 to-amber-500" },
+  { id: "gem", icon: "💎", imageSrc: "/symbols/book-of-gameru/diamond.png", label: "Mavi Almaz", multiplier3: 3, multiplier4: 10, multiplier5: 35, color: "from-sky-400 to-blue-600" },
+  { id: "star", icon: "⭐", imageSrc: "/symbols/book-of-gameru/star.png", label: "Scatter Ulduz", multiplier3: 3, multiplier4: 12, multiplier5: 40, isScatter: true, color: "from-purple-400 to-fuchsia-600" },
+  { id: "ring", icon: "💍", imageSrc: "/symbols/book-of-gameru/ring.png", label: "Kral Üzüyü", multiplier3: 2, multiplier4: 6, multiplier5: 18, color: "from-emerald-400 to-teal-600" },
+  { id: "ace", icon: "🅰️", imageSrc: "/symbols/book-of-gameru/a.png", label: "A Simvolu", multiplier3: 1.5, multiplier4: 4, multiplier5: 12, color: "from-rose-400 to-red-600" },
+  { id: "king", icon: "🅺", imageSrc: "/symbols/book-of-gameru/k.png", label: "K Simvolu", multiplier3: 1, multiplier4: 3, multiplier5: 8, color: "from-indigo-400 to-blue-700" },
+];
 
 const DEFAULT_BOOK_SYMBOLS: SlotSymbol[] = [
   { id: "book", icon: "📖", label: "Qızıl Kitab (WILD)", multiplier3: 5, multiplier4: 20, multiplier5: 75, isWild: true, color: "from-amber-400 to-yellow-600" },
@@ -159,7 +170,7 @@ export const GAMES: GameItem[] = [
     secondaryGlyphs: ["👑", "💎"],
     description: "GAMERU-nun əfsanəvi qızıl kitabı ilə 5×3 çarxlarda genişlənən simvollar və böyük multiplikatorlar qazan.",
     jackpotPool: "148,500 AZN",
-    symbols: DEFAULT_BOOK_SYMBOLS,
+    symbols: BOOK_OF_GAMERU_SYMBOLS,
   },
   {
     slug: "neon-treasures",
