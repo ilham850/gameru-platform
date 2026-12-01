@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, Search, X, Wallet, Plus } from "lucide-react";
+import { Menu, Search, X, Wallet } from "lucide-react";
 import { useCasino } from "@/context/CasinoContext";
 
 export default function Header() {
@@ -106,14 +106,19 @@ export default function Header() {
             </div>
           </button>
 
-          {/* Deposit CTA */}
+          {/* Deposit PNG CTA */}
           <button
             type="button"
             onClick={() => setDepositModalOpen(true)}
-            className="glow-gold flex h-9 sm:h-10 items-center gap-1 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 px-2.5 sm:px-3.5 text-[11px] sm:text-xs font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
+            aria-label="Depozit"
+            title="Balansı artır (Depozit)"
+            className="flex h-10 sm:h-11 items-center justify-center rounded-xl transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98] cursor-pointer"
           >
-            <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 stroke-[2.8]" />
-            <span>Depozit</span>
+            <img
+              src="/buttons/deposit_btn.png"
+              alt="Depozit"
+              className="h-10 sm:h-11 w-auto object-contain drop-shadow-[0_0_12px_rgba(251,191,36,0.3)]"
+            />
           </button>
 
           {/* Daxil ol / Qeydiyyat PNG Button */}
