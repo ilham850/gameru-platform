@@ -5,7 +5,7 @@ import {
   X,
   Wallet,
   CreditCard,
-  Coins,
+  QrCode,
   CheckCircle2,
   User,
   LogOut,
@@ -24,8 +24,6 @@ import { type CurrencyCode, useCasino } from "@/context/CasinoContext";
 
 interface PaymentChannelConfig {
   currency: CurrencyCode;
-  tabTitle: string;
-  tabSubtitle: string;
   providerName: string;
   requisitLabel: string;
   requisitRaw: string;
@@ -45,8 +43,6 @@ interface PaymentChannelConfig {
 const PAYMENT_CHANNELS: Record<CurrencyCode, PaymentChannelConfig> = {
   RUB: {
     currency: "RUB",
-    tabTitle: "RUB • Альфа-Банк",
-    tabSubtitle: "Банковская карта",
     providerName: "Альфа-Банк (RUB)",
     requisitLabel: "Номер карты Альфа-Банк",
     requisitRaw: "2200153667506001",
@@ -63,8 +59,6 @@ const PAYMENT_CHANNELS: Record<CurrencyCode, PaymentChannelConfig> = {
   },
   AZN: {
     currency: "AZN",
-    tabTitle: "AZN • Leobank",
-    tabSubtitle: "Банковская карта",
     providerName: "Leobank (AZN)",
     requisitLabel: "Номер карты Leobank",
     requisitRaw: "5411249812397862",
@@ -81,9 +75,7 @@ const PAYMENT_CHANNELS: Record<CurrencyCode, PaymentChannelConfig> = {
   },
   USD: {
     currency: "USD",
-    tabTitle: "USDT (TON)",
-    tabSubtitle: "Баланс в USD ($)",
-    providerName: "USDT (сеть TON) → USD ($)",
+    providerName: "USDT (TON) → USD ($)",
     requisitLabel: "Адрес кошелька USDT (TON)",
     requisitRaw: "UQAXsCaDO3At81Znqqg4f3CX_RuC1dugbAy0hsJnvIMwVPFS",
     requisitDisplay: "UQAXsCaDO3At81Znqqg4f3CX_RuC1dugbAy0hsJnvIMwVPFS",
@@ -99,8 +91,6 @@ const PAYMENT_CHANNELS: Record<CurrencyCode, PaymentChannelConfig> = {
     note: "Пополнение и вывод проходят через USDT (TON), а в балансе, ставках и играх сумма отображается в долларах ($ / USD).",
   },
 };
-
-const CHANNEL_ORDER: CurrencyCode[] = ["RUB", "AZN", "USD"];
 
 function formatLimit(amount: number, cfg: PaymentChannelConfig): string {
   const formatted = amount.toLocaleString("ru-RU");
@@ -130,11 +120,13 @@ export default function CasinoModals() {
   } = useCasino();
 
   const [cashierTab, setCashierTab] = useState<"deposit" | "withdraw" | "history">("deposit");
-  const [amountInput, setAmountInput] = useState<string>("1000");
+  const [amountInput, setAmountInput] = useState<string>("");
   const [withdrawTarget, setWithdrawTarget] = useState<string>("");
   const [cashierError, setCashierError] = useState<string | null>(null);
   const [cashierSuccess, setCashierSuccess] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+  const [qrBtnImgAvailable, setQrBtnImgAvailable] = useState<boolean>(true);
+  const [lastCardCurrency, setLastCardCurrency] = useState<"RUB" | "AZN">("RUB");
 
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
   const [loginIdentifier, setLoginIdentifier] = useState("");
@@ -146,18 +138,32 @@ export default function CasinoModals() {
   const [regConfirm, setRegConfirm] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
 
+  const isQrSelected = currency === "USD";
   const channel = PAYMENT_CHANNELS[currency];
 
-  // Reset default amount & errors when currency or tab changes
+  // Track last selected card currency (RUB or AZN)
+  useEffect(() => {
+    if (currency === "RUB" || currency === "AZN") {
+      setLastCardCurrency(currency);
+    }
+  }, [currency]);
+
+  // Keep amount field clean/empty when switching currency or tab
   useEffect(() => {
     setCashierError(null);
     setCopied(false);
-    if (cashierTab === "deposit") {
-      setAmountInput(String(channel.depositPresets[1] ?? channel.depositMin));
-    } else if (cashierTab === "withdraw") {
-      setAmountInput(String(channel.withdrawMin));
+    setAmountInput("");
+  }, [currency, cashierTab, depositModalOpen]);
+
+  const handleSelectCardMethod = () => {
+    if (currency === "USD") {
+      setCurrency(lastCardCurrency);
     }
-  }, [currency, cashierTab, channel.depositPresets, channel.depositMin, channel.withdrawMin]);
+  };
+
+  const handleSelectQrMethod = () => {
+    setCurrency("USD");
+  };
 
   const handleCopyRequisit = async () => {
     try {
@@ -182,7 +188,7 @@ export default function CasinoModals() {
 
     const numeric = parseFloat(amountInput);
     if (Number.isNaN(numeric) || numeric <= 0) {
-      setCashierError("Введите корректную сумму пополнения.");
+      setCashierError("Введите сумму пополнения.");
       return;
     }
 
@@ -217,6 +223,7 @@ export default function CasinoModals() {
       status: "Зачислено",
     });
 
+    setAmountInput("");
     setCashierSuccess(
       `Депозит ${formatLimit(numeric, channel)} успешно зачислен на баланс!`
     );
@@ -232,7 +239,7 @@ export default function CasinoModals() {
 
     const numeric = parseFloat(amountInput);
     if (Number.isNaN(numeric) || numeric <= 0) {
-      setCashierError("Введите корректную сумму вывода.");
+      setCashierError("Введите сумму вывода.");
       return;
     }
 
@@ -269,7 +276,7 @@ export default function CasinoModals() {
     const cleanTarget = withdrawTarget.trim();
     if (cleanTarget.length < 8) {
       setCashierError(
-        currency === "USD"
+        isQrSelected
           ? "Введите корректный адрес кошелька USDT (TON)."
           : "Введите корректный номер банковской карты."
       );
@@ -292,6 +299,7 @@ export default function CasinoModals() {
       status: "В обработке",
     });
 
+    setAmountInput("");
     setWithdrawTarget("");
     setCashierSuccess(
       `Заявка на вывод ${formatLimit(numeric, channel)} создана!`
@@ -355,7 +363,13 @@ export default function CasinoModals() {
                   <Wallet className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black text-white">Касса GAMERU</h3>
+                  <h3 className="text-base font-black text-white">
+                    {cashierTab === "withdraw"
+                      ? "Вывод средств"
+                      : cashierTab === "history"
+                      ? "История операций"
+                      : "Пополнение баланса"}
+                  </h3>
                   <p className="text-[11px] text-slate-400">
                     Текущий баланс:{" "}
                     <span className="font-bold text-amber-300">
@@ -490,46 +504,88 @@ export default function CasinoModals() {
                 onSubmit={cashierTab === "deposit" ? handleDepositSubmit : handleWithdrawSubmit}
                 className="mt-4 space-y-4"
               >
-                {/* Payment Channel / Currency Selector: RUB (Alfa), AZN (Leobank), USDT (TON) -> USD */}
+                {/* Exactly 2 Payment Method Buttons: КАРТА and QR */}
                 <div>
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-                    Валюта и способ оплаты
+                    Способ оплаты
                   </label>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
-                    {CHANNEL_ORDER.map((code) => {
-                      const item = PAYMENT_CHANNELS[code];
-                      const active = currency === code;
-                      return (
-                        <button
-                          key={code}
-                          type="button"
-                          onClick={() => setCurrency(code)}
-                          className={`flex flex-col items-center gap-0.5 rounded-xl border px-2 py-2.5 text-center transition cursor-pointer ${
-                            active
-                              ? "border-amber-400 bg-amber-400/15 text-white shadow-[0_0_16px_rgba(251,191,36,0.16)]"
-                              : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
-                          }`}
-                        >
-                          <div className="mb-0.5 text-amber-400">
-                            {code === "USD" ? (
-                              <Coins className="h-4 w-4" />
-                            ) : (
-                              <CreditCard className="h-4 w-4" />
-                            )}
-                          </div>
-                          <span className="text-[11px] font-black leading-tight">
-                            {item.tabTitle}
+                  <div className="mt-2 grid grid-cols-2 gap-2.5">
+                    {/* Button 1: КАРТА */}
+                    <button
+                      type="button"
+                      onClick={handleSelectCardMethod}
+                      className={`flex h-14 items-center justify-center gap-2.5 rounded-xl border-2 px-4 transition cursor-pointer ${
+                        !isQrSelected
+                          ? "border-amber-400 bg-gradient-to-b from-[#1a1333] via-[#121933] to-[#0a1024] text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.22)]"
+                          : "border-white/10 bg-[#0a1124] text-slate-300 hover:border-amber-400/40 hover:text-amber-200"
+                      }`}
+                    >
+                      <CreditCard className="h-5 w-5 text-amber-400" />
+                      <span className="text-sm font-black uppercase tracking-widest">
+                        КАРТА
+                      </span>
+                    </button>
+
+                    {/* Button 2: QR (uses /buttons/pay_qr.png automatically if present, otherwise royal-gold QR button) */}
+                    <button
+                      type="button"
+                      onClick={handleSelectQrMethod}
+                      className={`flex h-14 items-center justify-center gap-2.5 rounded-xl border-2 px-4 transition cursor-pointer ${
+                        isQrSelected
+                          ? "border-amber-400 bg-gradient-to-b from-[#1a1333] via-[#121933] to-[#0a1024] text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.22)]"
+                          : "border-white/10 bg-[#0a1124] text-slate-300 hover:border-amber-400/40 hover:text-amber-200"
+                      }`}
+                    >
+                      {qrBtnImgAvailable ? (
+                        <img
+                          src="/buttons/pay_qr.png"
+                          alt="QR"
+                          onError={() => setQrBtnImgAvailable(false)}
+                          className="h-10 w-auto object-contain"
+                        />
+                      ) : (
+                        <>
+                          <QrCode className="h-5 w-5 text-amber-400" />
+                          <span className="text-sm font-black uppercase tracking-widest">
+                            QR
                           </span>
-                          <span className="text-[9px] text-slate-400">{item.tabSubtitle}</span>
-                        </button>
-                      );
-                    })}
+                        </>
+                      )}
+                    </button>
                   </div>
+
+                  {/* When КАРТА is selected, allow switching RUB (Альфа-Банк) / AZN (Leobank) */}
+                  {!isQrSelected && (
+                    <div className="mt-2.5 grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCurrency("RUB")}
+                        className={`rounded-xl border py-2 text-xs font-extrabold transition cursor-pointer ${
+                          currency === "RUB"
+                            ? "border-amber-400/70 bg-amber-400/15 text-amber-300"
+                            : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
+                        }`}
+                      >
+                        RUB (₽) • Альфа-Банк
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCurrency("AZN")}
+                        className={`rounded-xl border py-2 text-xs font-extrabold transition cursor-pointer ${
+                          currency === "AZN"
+                            ? "border-amber-400/70 bg-amber-400/15 text-amber-300"
+                            : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
+                        }`}
+                      >
+                        AZN (₼) • Leobank
+                      </button>
+                    </div>
+                  )}
                 </div>
 
-                {/* Deposit Requisites Box with Copy Button */}
+                {/* Deposit Requisites Box with QR Code (when QR selected) & Copy Button */}
                 {cashierTab === "deposit" && (
-                  <div className="rounded-xl border border-amber-400/25 bg-[#080f20] p-3.5 space-y-2">
+                  <div className="rounded-xl border border-amber-400/25 bg-[#080f20] p-3.5 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-slate-300">
                         {channel.requisitLabel}
@@ -538,6 +594,21 @@ export default function CasinoModals() {
                         {channel.providerName}
                       </span>
                     </div>
+
+                    {isQrSelected && (
+                      <div className="flex flex-col items-center justify-center gap-2 py-1">
+                        <div className="overflow-hidden rounded-2xl border-2 border-amber-400/45 bg-[#1b2938] p-2 shadow-[0_0_25px_rgba(251,191,36,0.18)]">
+                          <img
+                            src="/buttons/usdt_ton_qr.png"
+                            alt="QR-код USDT (TON)"
+                            className="h-44 w-44 object-contain rounded-xl"
+                          />
+                        </div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          Сканируйте QR-код для перевода USDT (TON)
+                        </span>
+                      </div>
+                    )}
 
                     <div className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0d162c] px-3 py-2.5">
                       <code className="break-all font-mono text-xs sm:text-sm font-bold text-amber-200 select-all">
@@ -599,7 +670,7 @@ export default function CasinoModals() {
                   </div>
                 )}
 
-                {/* Quick Presets */}
+                {/* Quick Presets & Clean Empty Amount Input */}
                 <div>
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="font-bold uppercase tracking-wider text-slate-300">
@@ -634,7 +705,7 @@ export default function CasinoModals() {
                           setCashierError(null);
                         }}
                         className={`rounded-xl border py-2 text-xs font-extrabold transition cursor-pointer ${
-                          Number(amountInput) === amt
+                          amountInput !== "" && Number(amountInput) === amt
                             ? "border-sky-400 bg-sky-500/20 text-sky-200"
                             : "border-white/10 bg-[#121d38] text-slate-300 hover:border-white/25"
                         }`}
@@ -645,7 +716,7 @@ export default function CasinoModals() {
                   </div>
                 </div>
 
-                {/* Custom Amount Input */}
+                {/* Custom Amount Input (starts clean/empty) */}
                 <div>
                   <input
                     type="number"
@@ -655,12 +726,14 @@ export default function CasinoModals() {
                       setAmountInput(e.target.value);
                       setCashierError(null);
                     }}
-                    placeholder={`От ${
-                      cashierTab === "deposit" ? channel.depositMin : channel.withdrawMin
-                    } до ${
-                      cashierTab === "deposit" ? channel.depositMax : channel.withdrawMax
-                    }`}
-                    className="h-11 w-full rounded-xl border border-white/15 bg-[#090f20] px-3.5 text-sm font-bold text-white outline-none focus:border-amber-400"
+                    placeholder={`Введите сумму (${formatLimit(
+                      cashierTab === "deposit" ? channel.depositMin : channel.withdrawMin,
+                      channel
+                    )} – ${formatLimit(
+                      cashierTab === "deposit" ? channel.depositMax : channel.withdrawMax,
+                      channel
+                    )})`}
+                    className="h-11 w-full rounded-xl border border-white/15 bg-[#090f20] px-3.5 text-sm font-bold text-white placeholder-slate-500 outline-none focus:border-amber-400"
                   />
                 </div>
 
@@ -677,8 +750,12 @@ export default function CasinoModals() {
                   className="glow-gold h-11 w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 cursor-pointer"
                 >
                   {cashierTab === "deposit"
-                    ? `Подтвердить пополнение (${amountInput || 0} ${currencyInfo.symbol})`
-                    : `Оформить вывод (${amountInput || 0} ${currencyInfo.symbol})`}
+                    ? amountInput
+                      ? `Подтвердить пополнение (${amountInput} ${currencyInfo.symbol})`
+                      : "Подтвердить пополнение"
+                    : amountInput
+                    ? `Оформить вывод (${amountInput} ${currencyInfo.symbol})`
+                    : "Оформить вывод"}
                 </button>
               </form>
             )}
