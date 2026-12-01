@@ -92,17 +92,24 @@ export default function HeroCarousel() {
             </div>
           </div>
 
-          {/* Right Showcase Emblem */}
-          <div className="hidden lg:flex items-center justify-center pr-6">
-            <div className="relative flex h-48 w-48 items-center justify-center rounded-3xl border border-white/15 bg-gradient-to-br from-white/10 to-black/30 shadow-[0_0_60px_rgba(251,191,36,0.22)] backdrop-blur-md">
-              <div className="absolute -inset-2 rounded-[28px] border border-amber-400/20" />
-              <span className="text-8xl drop-shadow-[0_12px_24px_rgba(0,0,0,0.65)] select-none">
-                {current.emblem}
-              </span>
-              <span className="absolute -bottom-3 rounded-full border border-sky-400/40 bg-[#0a1224] px-3.5 py-1 text-[10px] font-black uppercase tracking-widest text-sky-300 shadow-lg">
+          {/* Right Showcase Game Cover */}
+          <div className="flex shrink-0 items-center justify-center lg:pr-4">
+            <Link
+              href={`/game/${current.gameSlug}`}
+              className="group relative block"
+            >
+              <div className="relative h-[220px] w-[165px] sm:h-[250px] sm:w-[188px] lg:h-[275px] lg:w-[206px] overflow-hidden rounded-2xl border-2 border-amber-400/45 bg-[#070b14] shadow-[0_14px_45px_rgba(0,0,0,0.65),0_0_32px_rgba(251,191,36,0.25)] transition-transform duration-300 group-hover:scale-[1.03]">
+                <img
+                  src={`/games/${current.gameSlug}.png`}
+                  alt={current.title}
+                  className="h-full w-full object-cover object-center"
+                />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+              </div>
+              <span className="absolute -bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border border-sky-400/45 bg-[#0a1224] px-3.5 py-1 text-[10px] font-black uppercase tracking-widest text-sky-300 shadow-lg">
                 5×3 VIDEO SLOT
               </span>
-            </div>
+            </Link>
           </div>
         </div>
 
