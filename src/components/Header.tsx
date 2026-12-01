@@ -82,12 +82,12 @@ export default function Header() {
         </div>
 
         {/* Right: Balance (AZN) + Deposit + Auth PNG Button */}
-        <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-2.5">
+        <div className="flex shrink-0 items-center justify-end gap-2.5 sm:gap-3">
           {/* Balance Pill */}
           <button
             type="button"
             onClick={() => setDepositModalOpen(true)}
-            className="hidden sm:flex items-center gap-2 rounded-xl border border-amber-400/25 bg-[#0f1830] px-2.5 py-1.5 lg:px-3.5 lg:py-2 transition hover:border-amber-400/50 cursor-pointer"
+            className="hidden sm:flex shrink-0 items-center gap-2 rounded-xl border border-amber-400/25 bg-[#0f1830] px-3 py-2 lg:px-3.5 transition hover:border-amber-400/50 cursor-pointer"
           >
             <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-400/15 text-amber-400">
               <Wallet className="h-3.5 w-3.5" />
@@ -96,7 +96,7 @@ export default function Header() {
               <span className="hidden lg:block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
                 Balans
               </span>
-              <span className="text-xs lg:text-sm font-extrabold tabular-nums text-amber-300">
+              <span className="text-xs lg:text-sm font-extrabold tabular-nums text-amber-300 whitespace-nowrap">
                 {balance.toLocaleString("en-US", {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
@@ -112,12 +112,12 @@ export default function Header() {
             onClick={() => setDepositModalOpen(true)}
             aria-label="Depozit"
             title="Balansı artır (Depozit)"
-            className="flex h-10 sm:h-11 items-center justify-center rounded-xl transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98] cursor-pointer"
+            className="flex min-h-[44px] h-11 sm:h-12 shrink-0 items-center justify-center rounded-xl transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98] cursor-pointer"
           >
             <img
               src="/buttons/deposit_btn.png"
               alt="Depozit"
-              className="h-10 sm:h-11 w-auto object-contain drop-shadow-[0_0_12px_rgba(251,191,36,0.3)]"
+              className="h-11 sm:h-12 w-auto object-contain drop-shadow-[0_0_14px_rgba(251,191,36,0.35)]"
             />
           </button>
 
@@ -135,15 +135,15 @@ export default function Header() {
                 ? `Profil (${user.username})`
                 : "Daxil ol / Qeydiyyat"
             }
-            className="relative flex h-10 sm:h-11 items-center justify-center rounded-xl transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98] cursor-pointer"
+            className="relative flex min-h-[44px] h-11 sm:h-12 shrink-0 items-center justify-center rounded-xl transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98] cursor-pointer"
           >
             <img
               src="/buttons/auth_btn.png"
               alt="Daxil ol / Qeydiyyat"
-              className="h-10 sm:h-11 w-auto object-contain drop-shadow-[0_0_12px_rgba(251,191,36,0.28)]"
+              className="h-11 sm:h-12 w-auto object-contain drop-shadow-[0_0_14px_rgba(251,191,36,0.32)]"
             />
             {user.isLoggedIn && (
-              <span className="absolute -top-1 -right-1 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-[#080e1d] bg-emerald-400 shadow" />
+              <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-[#080e1d] bg-emerald-400 shadow" />
             )}
           </button>
         </div>

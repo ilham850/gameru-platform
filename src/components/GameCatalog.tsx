@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Flame, Sparkles, SearchX, Trophy, Zap } from "lucide-react";
+import { Sparkles, SearchX, Trophy, Zap } from "lucide-react";
 import { GAMES, GAME_CATEGORIES, type GameCategory } from "@/data/games";
 import { useCasino } from "@/context/CasinoContext";
 import GameCard from "@/components/GameCard";
@@ -40,8 +40,12 @@ export default function GameCatalog() {
         {/* Header & Category Filter Pills */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400/20 to-sky-500/20 border border-amber-400/30 text-amber-400">
-              <Flame className="h-5 w-5" />
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400/20 to-sky-500/20 border border-amber-400/30">
+              <img
+                src="/buttons/icon_slots.png"
+                alt="Oyun Kataloqu"
+                className="h-5 w-5 object-contain"
+              />
             </div>
             <div>
               <h2 className="text-lg font-black tracking-tight text-white sm:text-xl">
