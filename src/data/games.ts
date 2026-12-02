@@ -186,6 +186,24 @@ const WILD_WEST_SYMBOLS: SlotSymbol[] = [
 
 export const GAMES: GameItem[] = [
   {
+    slug: "crazy-time",
+    title: "Crazy Time",
+    provider: "Gameru Live",
+    categories: ["Популярные", "Новые", "Live Казино"],
+    rtp: "96.08%",
+    volatility: "Высокая",
+    tag: "LIVE",
+    accentFrom: "#1e1b4b",
+    accentVia: "#4c1d95",
+    accentTo: "#b45309",
+    badgeColor: "from-rose-500 via-amber-400 to-yellow-400",
+    heroGlyph: "🎡",
+    secondaryGlyphs: ["⚡", "🎯"],
+    description:
+      "54-секторное Live-колесо Crazy Time с верхним Top Slot до 50x и 4 интерактивными бонусами: Coin Flip, Cash Hunt, Pachinko и Crazy Time.",
+    symbols: NEON_SYMBOLS,
+  },
+  {
     slug: "book-of-gameru",
     title: "Book of Gameru",
     provider: "Gameru Originals",

@@ -16,6 +16,7 @@ const CATALOG_FILTERS: { id: CatalogFilter; label: string }[] = [
 ];
 
 const RUSSIAN_ALIASES: Record<string, string[]> = {
+  "crazy-time": ["крейзи тайм", "крэйзи тайм", "колесо", "crazy", "лайв"],
   "book-of-gameru": ["книга", "книга геймеру", "бук", "book"],
   "neon-treasures": ["неон", "неоновые сокровища", "кибер"],
   "fruit-blaze-deluxe": ["фрукты", "фрут", "огонь", "вишня", "делюкс"],

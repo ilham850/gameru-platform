@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { GAMES, getGameBySlug } from "@/data/games";
 import SlotMachine from "@/components/SlotMachine";
 import OlympusSlotMachine from "@/components/OlympusSlotMachine";
+import CrazyTimeGame from "@/components/CrazyTimeGame";
 
 export function generateStaticParams() {
   return GAMES.map((game) => ({ slug: game.slug }));
@@ -22,6 +23,10 @@ export default async function GamePage({
 
   if (game.slug === "golden-olympus") {
     return <OlympusSlotMachine game={game} />;
+  }
+
+  if (game.slug === "crazy-time") {
+    return <CrazyTimeGame game={game} />;
   }
 
   return <SlotMachine game={game} />;
