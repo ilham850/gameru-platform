@@ -733,6 +733,7 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
         txId: tx.id,
         userId: tx.userId,
         status: isApprove ? "Подтверждено" : "Отменено",
+        amount: tx.amount,
         currency: tx.currency,
         type: "deposit",
         consumed: false,

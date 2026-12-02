@@ -62,6 +62,7 @@ export interface PendingTxStatusUpdate {
   txId: string;
   userId: string;
   status: string;
+  amount?: number;
   currency?: AdminCurrency;
   type?: "deposit" | "withdraw";
   consumed: boolean;

@@ -19,9 +19,19 @@ export async function POST(request: Request) {
       depositCurrency?: string;
       destination?: string;
       username?: string;
+      depositTotal?: number;
+      wageredAmount?: number;
     };
 
-    const { amount, withdrawCurrency, depositCurrency, destination, username } = body;
+    const {
+      amount,
+      withdrawCurrency,
+      depositCurrency,
+      destination,
+      username,
+      depositTotal,
+      wageredAmount,
+    } = body;
 
     if (username) {
       const store = readAdminStore();
@@ -79,12 +89,67 @@ export async function POST(request: Request) {
       );
     }
 
+    // 100% Turnover (1x Wager) & 1.70x Max Withdraw Limit enforcement
+    const effectiveDeposit =
+      typeof depositTotal === "number" && !Number.isNaN(depositTotal) && depositTotal > 0
+        ? Number(depositTotal.toFixed(2))
+        : 0;
+    const effectiveWagered =
+      typeof wageredAmount === "number" && !Number.isNaN(wageredAmount) && wageredAmount >= 0
+        ? Number(wageredAmount.toFixed(2))
+        : 0;
+
+    if (effectiveDeposit > 0) {
+      const requiredTurnover = effectiveDeposit; // 100% (1.0x)
+      if (effectiveWagered + 0.001 < requiredTurnover) {
+        const remaining = Math.max(
+          0,
+          Number((requiredTurnover - effectiveWagered).toFixed(2))
+        );
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "TURNOVER_NOT_MET",
+            error: `Вывод недоступен до выполнения 100% оборота от депозита (${requiredTurnover.toLocaleString(
+              "ru-RU",
+              { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+            )} ${withdrawCurrency}). Выполнено: ${effectiveWagered.toLocaleString(
+              "ru-RU",
+              { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+            )} ${withdrawCurrency}, осталось: ${remaining.toLocaleString("ru-RU", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })} ${withdrawCurrency}.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const maxWithdrawAllowed = Number((effectiveDeposit * 1.7).toFixed(2));
+      if (amount > maxWithdrawAllowed + 0.001) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "WITHDRAW_LIMIT_EXCEEDED",
+            error: `Превышен лимит вывода 1.70x от депозита. Максимально доступная сумма вывода: ${maxWithdrawAllowed.toLocaleString(
+              "ru-RU",
+              { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+            )} ${withdrawCurrency} (для депозита ${effectiveDeposit.toLocaleString(
+              "ru-RU",
+              { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+            )} ${withdrawCurrency}).`,
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     return NextResponse.json({
       ok: true,
       withdrawCurrency,
       depositCurrency,
       amount,
-      status: "В обработке",
+      status: "Ожидает подтверждения",
     });
   } catch {
     return NextResponse.json(

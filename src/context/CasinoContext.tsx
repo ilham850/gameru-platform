@@ -105,17 +105,31 @@ interface UserProfile {
 
 export type CashierTab = "deposit" | "withdraw" | "history";
 
+export interface WagerState {
+  depositTotal: number;
+  requiredTurnover: number;
+  wageredAmount: number;
+  currency: CurrencyCode;
+}
+
 interface CasinoContextValue {
   currency: CurrencyCode;
   setCurrency: (code: CurrencyCode) => void;
   depositCurrency: CurrencyCode;
   setDepositCurrency: (code: CurrencyCode) => void;
+  wagerState: WagerState;
+  remainingTurnover: number;
+  isTurnoverMet: boolean;
+  maxWithdrawByDeposit: number | null;
   currencyInfo: CurrencyMeta;
   balance: number; // Balance in currently selected currency
   formatMoney: (amountInCurrentCurrency: number) => string;
   convertFromRub: (rubAmount: number) => number;
   addBalance: (amountInCurrentCurrency: number) => void;
-  deductBalance: (amountInCurrentCurrency: number) => boolean;
+  deductBalance: (
+    amountInCurrentCurrency: number,
+    source?: "bet" | "withdraw"
+  ) => boolean;
   user: UserProfile;
   isAccountBlocked: boolean;
   accountBlockReason: string | null;
@@ -174,6 +188,14 @@ const STORAGE_KEY_USER = "gameru_user_profile_v3";
 const STORAGE_KEY_ACCOUNTS = "gameru_registered_accounts";
 const STORAGE_KEY_TRANSACTIONS = "gameru_transactions_v1";
 const STORAGE_KEY_NOTIFICATIONS = "gameru_notifications_v2";
+const STORAGE_KEY_WAGER = "gameru_wager_state_v1";
+
+const DEFAULT_WAGER_STATE: WagerState = {
+  depositTotal: 0,
+  requiredTurnover: 0,
+  wageredAmount: 0,
+  currency: "RUB",
+};
 
 const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
   // Only game news / novelties (новинки и обновления игр) in Middle column: Общие
@@ -245,6 +267,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [balanceRub, setBalanceRub] = useState<number>(DEFAULT_BALANCE_RUB);
   const [currency, setCurrencyState] = useState<CurrencyCode>("RUB");
   const [depositCurrency, setDepositCurrencyState] = useState<CurrencyCode>("RUB");
+  const [wagerState, setWagerState] = useState<WagerState>(DEFAULT_WAGER_STATE);
+  const lastBetTsRef = React.useRef<number>(0);
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
   const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -282,6 +306,18 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       ) as CurrencyCode | null;
       if (savedDepositCurrency && savedDepositCurrency in CURRENCIES) {
         setDepositCurrencyState(savedDepositCurrency);
+      }
+      const savedWager = localStorage.getItem(STORAGE_KEY_WAGER);
+      if (savedWager) {
+        const parsedWager = JSON.parse(savedWager) as Partial<WagerState>;
+        if (parsedWager && parsedWager.currency && parsedWager.currency in CURRENCIES) {
+          setWagerState({
+            depositTotal: Number(parsedWager.depositTotal) || 0,
+            requiredTurnover: Number(parsedWager.requiredTurnover) || 0,
+            wageredAmount: Number(parsedWager.wageredAmount) || 0,
+            currency: parsedWager.currency,
+          });
+        }
       }
       const savedUser = localStorage.getItem(STORAGE_KEY_USER);
       if (savedUser) {
@@ -350,6 +386,14 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
   }, [depositCurrency]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_WAGER, JSON.stringify(wagerState));
+    } catch {
+      // ignore
+    }
+  }, [wagerState]);
 
   const setDepositCurrency = useCallback((code: CurrencyCode) => {
     setDepositCurrencyState(code);
@@ -571,14 +615,56 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deductBalance = useCallback(
-    (amountInCurrentCurrency: number) => {
+    (amountInCurrentCurrency: number, source: "bet" | "withdraw" = "bet") => {
       if (isAccountBlocked) return false;
       if (amountInCurrentCurrency <= 0 || balance < amountInCurrentCurrency) return false;
       const rubDelta = amountInCurrentCurrency / currencyInfo.rateFromRub;
       setBalanceRub((prev) => Number(Math.max(0, prev - rubDelta).toFixed(2)));
+
+      // Count real slot bets toward 100% deposit turnover (with anti-duplicate throttle)
+      if (source === "bet") {
+        const now = Date.now();
+        if (now - lastBetTsRef.current >= 150) {
+          lastBetTsRef.current = now;
+          setWagerState((prev) => {
+            if (prev.depositTotal <= 0) return prev;
+            const targetRate = CURRENCIES[prev.currency].rateFromRub;
+            const betInDepositCurrency =
+              currency === prev.currency
+                ? amountInCurrentCurrency
+                : Number((rubDelta * targetRate).toFixed(2));
+            return {
+              ...prev,
+              wageredAmount: Number((prev.wageredAmount + betInDepositCurrency).toFixed(2)),
+            };
+          });
+        }
+      }
       return true;
     },
-    [balance, currencyInfo.rateFromRub, isAccountBlocked]
+    [balance, currency, currencyInfo.rateFromRub, isAccountBlocked]
+  );
+
+  const remainingTurnover = useMemo(
+    () =>
+      Math.max(
+        0,
+        Number((wagerState.requiredTurnover - wagerState.wageredAmount).toFixed(2))
+      ),
+    [wagerState.requiredTurnover, wagerState.wageredAmount]
+  );
+
+  const isTurnoverMet = useMemo(
+    () => wagerState.depositTotal <= 0 || remainingTurnover <= 0.001,
+    [wagerState.depositTotal, remainingTurnover]
+  );
+
+  const maxWithdrawByDeposit = useMemo(
+    () =>
+      wagerState.depositTotal > 0
+        ? Number((wagerState.depositTotal * 1.7).toFixed(2))
+        : null,
+    [wagerState.depositTotal]
   );
 
   const login = useCallback(
@@ -663,6 +749,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       setBalanceRub(0);
       setTransactions([]);
       setNotifications(DEFAULT_NOTIFICATIONS.map((item) => ({ ...item })));
+      setWagerState({ ...DEFAULT_WAGER_STATE, currency });
       setUser({
         id: newUserId,
         isLoggedIn: true,
@@ -803,6 +890,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
           txStatusUpdates?: {
             txId: string;
             status: string;
+            amount?: number;
             currency?: CurrencyCode;
             type?: "deposit" | "withdraw";
           }[];
@@ -826,6 +914,26 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
               upd.currency
             ) {
               setDepositCurrencyState(upd.currency);
+              if (typeof upd.amount === "number" && upd.amount > 0) {
+                const depAmt = Number(upd.amount.toFixed(2));
+                const depCur = upd.currency;
+                setWagerState((prev) => {
+                  if (prev.currency === depCur && prev.depositTotal > 0) {
+                    const nextDepositTotal = Number((prev.depositTotal + depAmt).toFixed(2));
+                    return {
+                      ...prev,
+                      depositTotal: nextDepositTotal,
+                      requiredTurnover: nextDepositTotal,
+                    };
+                  }
+                  return {
+                    depositTotal: depAmt,
+                    requiredTurnover: depAmt,
+                    wageredAmount: 0,
+                    currency: depCur,
+                  };
+                });
+              }
             }
           }
         }
@@ -875,6 +983,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     setTransactions([]);
     setNotifications(DEFAULT_NOTIFICATIONS.map((item) => ({ ...item })));
     setDepositCurrencyState("RUB");
+    setWagerState({ ...DEFAULT_WAGER_STATE });
     setIsAccountBlocked(false);
     setAccountBlockReason(null);
     setProfileModalOpen(false);
@@ -887,6 +996,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem(STORAGE_KEY_TRANSACTIONS);
       localStorage.removeItem(STORAGE_KEY_NOTIFICATIONS);
       localStorage.removeItem(STORAGE_KEY_DEPOSIT_CURRENCY);
+      localStorage.removeItem(STORAGE_KEY_WAGER);
       sessionStorage.clear();
     } catch {
       // ignore storage errors
@@ -942,6 +1052,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         setCurrency,
         depositCurrency,
         setDepositCurrency,
+        wagerState,
+        remainingTurnover,
+        isTurnoverMet,
+        maxWithdrawByDeposit,
         currencyInfo,
         balance,
         formatMoney,

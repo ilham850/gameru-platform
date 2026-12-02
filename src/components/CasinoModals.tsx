@@ -117,6 +117,10 @@ export default function CasinoModals() {
     currency,
     setCurrency,
     depositCurrency,
+    wagerState,
+    remainingTurnover,
+    isTurnoverMet,
+    maxWithdrawByDeposit,
     currencyInfo,
     convertFromRub,
     addBalance,
@@ -340,9 +344,40 @@ export default function CasinoModals() {
       return;
     }
 
+    // Strict 100% turnover (1x wager) guard before allowing any withdrawal
+    if (wagerState.depositTotal > 0 && !isTurnoverMet) {
+      setCashierError(
+        `Для вывода необходимо выполнить 100% оборот от депозита (${wagerState.requiredTurnover.toLocaleString(
+          "ru-RU",
+          { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+        )} ${wagerState.currency}). Выполнено: ${wagerState.wageredAmount.toLocaleString(
+          "ru-RU",
+          { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+        )} ${wagerState.currency}, осталось: ${remainingTurnover.toLocaleString("ru-RU", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })} ${wagerState.currency}.`
+      );
+      return;
+    }
+
     const numeric = parseFloat(amountInput);
     if (Number.isNaN(numeric) || numeric <= 0) {
       setCashierError("Введите сумму вывода.");
+      return;
+    }
+
+    // Strict 1.70x max withdraw limit from deposit amount
+    if (maxWithdrawByDeposit !== null && numeric > maxWithdrawByDeposit + 0.001) {
+      setCashierError(
+        `Максимальный лимит вывода составляет 1.70x от депозита: ${maxWithdrawByDeposit.toLocaleString(
+          "ru-RU",
+          { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+        )} ${wagerState.currency} (для депозита ${wagerState.depositTotal.toLocaleString(
+          "ru-RU",
+          { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+        )} ${wagerState.currency}).`
+      );
       return;
     }
 
@@ -398,6 +433,8 @@ export default function CasinoModals() {
           depositCurrency,
           destination: cleanTarget,
           username: user.username,
+          depositTotal: wagerState.depositTotal,
+          wageredAmount: wagerState.wageredAmount,
         }),
       });
       const result = (await response.json()) as { ok?: boolean; error?: string };
@@ -414,7 +451,7 @@ export default function CasinoModals() {
       return;
     }
 
-    const ok = deductBalance(numeric);
+    const ok = deductBalance(numeric, "withdraw");
     setIsSubmittingWithdraw(false);
     if (!ok) {
       setCashierError("Не удалось списать средства. Проверьте баланс.");
@@ -674,15 +711,104 @@ export default function CasinoModals() {
                 onSubmit={cashierTab === "deposit" ? handleDepositSubmit : handleWithdrawSubmit}
                 className="mt-4 space-y-4"
               >
-                {/* Withdraw Currency Lock Notice */}
+                {/* Withdraw Currency Lock Notice + 100% Turnover & 1.70x Limit Card */}
                 {cashierTab === "withdraw" && (
-                  <div className="flex items-start gap-2 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3 py-2.5 text-[11px] leading-relaxed text-amber-100">
-                    <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
-                    <div>
-                      <span className="font-extrabold text-amber-300">
-                        Валюта вывода зафиксирована: {depositCurrency}.
-                      </span>{" "}
-                      Вывод средств доступен строго в валюте пополнения ({depositCurrency}) без кросс-валютного обмена.
+                  <div className="space-y-2.5">
+                    <div className="flex items-start gap-2 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3 py-2.5 text-[11px] leading-relaxed text-amber-100">
+                      <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                      <div>
+                        <span className="font-extrabold text-amber-300">
+                          Валюта вывода зафиксирована: {depositCurrency}.
+                        </span>{" "}
+                        Вывод средств доступен строго в валюте пополнения ({depositCurrency}) без кросс-валютного обмена.
+                      </div>
+                    </div>
+
+                    {/* 100% Turnover & 1.70x Max Withdraw Limit Status */}
+                    <div className="rounded-xl border border-white/10 bg-[#080f20] p-3 space-y-2 text-[11px]">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-extrabold uppercase tracking-wider text-slate-300">
+                          Оборот 100% (1x от депозита)
+                        </span>
+                        {wagerState.depositTotal <= 0 ? (
+                          <span className="font-bold text-slate-400">Нет депозита</span>
+                        ) : isTurnoverMet ? (
+                          <span className="font-black text-emerald-400">
+                            Выполнено 100%
+                          </span>
+                        ) : (
+                          <span className="font-black text-amber-300">
+                            {Math.min(
+                              100,
+                              Math.floor(
+                                (wagerState.wageredAmount / wagerState.requiredTurnover) * 100
+                              )
+                            )}
+                            %
+                          </span>
+                        )}
+                      </div>
+
+                      {wagerState.depositTotal > 0 && (
+                        <>
+                          <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                isTurnoverMet
+                                  ? "bg-gradient-to-r from-emerald-400 to-teal-400"
+                                  : "bg-gradient-to-r from-amber-400 to-sky-400"
+                              }`}
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  (wagerState.wageredAmount / wagerState.requiredTurnover) * 100
+                                )}%`,
+                              }}
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] text-slate-300">
+                            <span>
+                              Проставлено:{" "}
+                              <strong className="text-white tabular-nums">
+                                {wagerState.wageredAmount.toLocaleString("ru-RU", {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })}{" "}
+                                /{" "}
+                                {wagerState.requiredTurnover.toLocaleString("ru-RU", {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })}{" "}
+                                {wagerState.currency}
+                              </strong>
+                            </span>
+                            {!isTurnoverMet && (
+                              <span className="text-amber-300 font-bold tabular-nums">
+                                Осталось:{" "}
+                                {remainingTurnover.toLocaleString("ru-RU", {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2,
+                                })}{" "}
+                                {wagerState.currency}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">
+                            <span className="text-slate-400">
+                              Лимит вывода (1.70x от депозита):
+                            </span>
+                            <strong className="font-black tabular-nums text-sky-300">
+                              {maxWithdrawByDeposit?.toLocaleString("ru-RU", {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                              })}{" "}
+                              {wagerState.currency}
+                            </strong>
+                          </div>
+                        </>
+                      )}
                     </div>
                   </div>
                 )}
