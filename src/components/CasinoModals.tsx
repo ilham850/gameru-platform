@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import {
   X,
-  QrCode,
   CheckCircle2,
   User,
   LogOut,
@@ -123,7 +122,6 @@ export default function CasinoModals() {
   const [cashierError, setCashierError] = useState<string | null>(null);
   const [cashierSuccess, setCashierSuccess] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
-  const [qrBtnImgAvailable, setQrBtnImgAvailable] = useState<boolean>(true);
   const [lastCardCurrency, setLastCardCurrency] = useState<"RUB" | "AZN">("RUB");
 
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
@@ -528,31 +526,22 @@ export default function CasinoModals() {
                       />
                     </button>
 
-                    {/* Button 2: QR (uses /buttons/pay_qr.png automatically if present, otherwise royal-gold QR button) */}
+                    {/* Button 2: QR-КОД (PNG asset) */}
                     <button
                       type="button"
                       onClick={handleSelectQrMethod}
-                      className={`flex h-14 items-center justify-center gap-2.5 rounded-xl border-2 px-4 transition cursor-pointer ${
+                      aria-label="QR-КОД"
+                      className={`flex h-14 items-center justify-center rounded-xl px-2 transition cursor-pointer ${
                         isQrSelected
-                          ? "border-amber-400 bg-gradient-to-b from-[#1a1333] via-[#121933] to-[#0a1024] text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.22)]"
-                          : "border-white/10 bg-[#0a1124] text-slate-300 hover:border-amber-400/40 hover:text-amber-200"
+                          ? "scale-[1.02] drop-shadow-[0_0_16px_rgba(251,191,36,0.45)]"
+                          : "opacity-70 hover:opacity-100"
                       }`}
                     >
-                      {qrBtnImgAvailable ? (
-                        <img
-                          src="/buttons/pay_qr.png"
-                          alt="QR"
-                          onError={() => setQrBtnImgAvailable(false)}
-                          className="h-10 w-auto object-contain"
-                        />
-                      ) : (
-                        <>
-                          <QrCode className="h-5 w-5 text-amber-400" />
-                          <span className="text-sm font-black uppercase tracking-widest">
-                            QR
-                          </span>
-                        </>
-                      )}
+                      <img
+                        src="/buttons/pay_qr.png"
+                        alt="QR-КОД"
+                        className="h-12 w-auto max-w-full object-contain"
+                      />
                     </button>
                   </div>
 
