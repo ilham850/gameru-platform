@@ -140,25 +140,31 @@ export default function Header() {
           {/* Balance + Currency Selector (only shown for authenticated user) */}
           {user.isLoggedIn && (
             <div ref={dropdownRef} className="relative hidden sm:flex shrink-0 items-center">
-            <div className="flex items-center rounded-xl border border-amber-400/25 bg-[#0f1830] transition hover:border-amber-400/50">
+            <div className="relative flex h-11 sm:h-12 min-w-[188px] lg:min-w-[208px] items-center justify-between px-4 sm:px-5 transition duration-200 hover:brightness-110">
+              <img
+                src="/buttons/balance_frame.png?v=1"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full object-fill select-none drop-shadow-[0_0_14px_rgba(251,191,36,0.32)]"
+              />
               <button
                 type="button"
                 onClick={() => setDepositModalOpen(true)}
-                className="flex items-center gap-2 py-2 pl-3 pr-2 cursor-pointer"
+                className="relative z-10 flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2 py-1 pr-2 cursor-pointer"
               >
-                <div className="flex h-6 w-6 items-center justify-center rounded-lg bg-amber-400/15 text-amber-400">
+                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-400/15 text-amber-300">
                   <Wallet className="h-3.5 w-3.5" />
                 </div>
-                <div className="flex flex-col items-start leading-tight">
-                  <span className="hidden lg:block text-[9px] font-semibold uppercase tracking-wider text-slate-400">
-                    Баланс
+                <div className="flex min-w-0 flex-col items-start leading-none">
+                  <span className="hidden lg:block text-[8px] font-bold uppercase tracking-wider text-amber-200/75 mb-0.5">
+                    БАЛАНС
                   </span>
-                  <span className="text-xs lg:text-sm font-extrabold tabular-nums text-amber-300 whitespace-nowrap">
+                  <span className="text-xs lg:text-[13px] font-extrabold tabular-nums text-amber-200 whitespace-nowrap drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
                     {balance.toLocaleString("ru-RU", {
                       minimumFractionDigits: 2,
                       maximumFractionDigits: 2,
                     })}{" "}
-                    <span className="text-[11px] font-bold text-amber-400/90">
+                    <span className="text-[11px] font-bold text-amber-400">
                       {currencyInfo.symbol}
                     </span>
                   </span>
@@ -171,7 +177,7 @@ export default function Header() {
                 onClick={() => setCurrencyOpen((v) => !v)}
                 aria-label="Выбрать валюту"
                 aria-expanded={currencyOpen}
-                className="flex h-full items-center gap-1 border-l border-white/10 px-2.5 py-2.5 text-[11px] font-black text-amber-200 transition hover:bg-white/5 hover:text-amber-300 rounded-r-xl cursor-pointer"
+                className="relative z-10 flex h-7 shrink-0 items-center gap-1 border-l border-amber-300/25 pl-2 pr-0.5 text-[10px] sm:text-[11px] font-black text-amber-200 transition hover:text-amber-300 cursor-pointer"
               >
                 <span>{currency}</span>
                 <ChevronDown
@@ -265,18 +271,18 @@ export default function Header() {
           </div>
           )}
 
-          {/* Deposit PNG CTA */}
+          {/* Deposit PNG CTA (RU) */}
           <button
             type="button"
             onClick={() => setDepositModalOpen(true)}
-            aria-label="Пополнить баланс"
-            title="Пополнить баланс"
-            className="flex min-h-[44px] h-11 sm:h-12 shrink-0 items-center justify-center rounded-xl transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98] cursor-pointer"
+            aria-label="Депозит"
+            title="Депозит"
+            className="flex h-11 sm:h-12 shrink-0 items-center justify-center bg-transparent border-0 transition-transform duration-200 hover:scale-[1.03] hover:brightness-110 active:scale-[0.97] cursor-pointer"
           >
             <img
-              src="/buttons/deposit_btn.png"
-              alt="Пополнить"
-              className="h-11 sm:h-12 w-auto object-contain drop-shadow-[0_0_14px_rgba(251,191,36,0.35)]"
+              src="/buttons/deposit_btn.png?v=ru2"
+              alt="Депозит"
+              className="h-11 sm:h-12 w-auto object-contain pointer-events-none select-none drop-shadow-[0_0_14px_rgba(251,191,36,0.38)]"
             />
           </button>
 
@@ -328,19 +334,56 @@ export default function Header() {
           )}
         </div>
 
-        {/* Compact Mobile Currency Selector */}
-        <select
-          aria-label="Валюта"
-          value={currency}
-          onChange={(e) => setCurrency(e.target.value as "RUB" | "USD" | "AZN")}
-          className="h-9 rounded-xl border border-amber-400/30 bg-[#0f1830] px-2.5 text-xs font-black text-amber-300 outline-none sm:hidden"
-        >
-          {CURRENCY_LIST.map((item) => (
-            <option key={item.code} value={item.code} className="bg-[#0b1326] text-white">
-              {item.code} ({item.symbol})
-            </option>
-          ))}
-        </select>
+        {/* Compact Mobile Balance Frame (logged in) or Currency Selector */}
+        {user.isLoggedIn ? (
+          <div className="relative flex h-10 shrink-0 items-center gap-1.5 px-3.5 sm:hidden">
+            <img
+              src="/buttons/balance_frame.png?v=1"
+              alt=""
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full object-fill select-none drop-shadow-[0_0_10px_rgba(251,191,36,0.28)]"
+            />
+            <button
+              type="button"
+              onClick={() => setDepositModalOpen(true)}
+              className="relative z-10 flex items-center gap-1 text-[11px] font-extrabold tabular-nums text-amber-200 whitespace-nowrap cursor-pointer"
+            >
+              <Wallet className="h-3 w-3 text-amber-300 shrink-0" />
+              <span>
+                {balance.toLocaleString("ru-RU", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                {currencyInfo.symbol}
+              </span>
+            </button>
+            <select
+              aria-label="Валюта"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as "RUB" | "USD" | "AZN")}
+              className="relative z-10 border-l border-amber-300/25 bg-transparent pl-1.5 text-[10px] font-black text-amber-300 outline-none cursor-pointer"
+            >
+              {CURRENCY_LIST.map((item) => (
+                <option key={item.code} value={item.code} className="bg-[#0b1326] text-white">
+                  {item.code}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <select
+            aria-label="Валюта"
+            value={currency}
+            onChange={(e) => setCurrency(e.target.value as "RUB" | "USD" | "AZN")}
+            className="h-9 rounded-xl border border-amber-400/30 bg-[#0f1830] px-2.5 text-xs font-black text-amber-300 outline-none sm:hidden"
+          >
+            {CURRENCY_LIST.map((item) => (
+              <option key={item.code} value={item.code} className="bg-[#0b1326] text-white">
+                {item.code} ({item.symbol})
+              </option>
+            ))}
+          </select>
+        )}
       </div>
     </header>
     <NotificationsModal />
