@@ -11,7 +11,6 @@ import {
   AlertCircle,
   CheckCircle2,
   ArrowDownLeft,
-  Star,
 } from "lucide-react";
 import {
   CURRENCIES,
@@ -302,9 +301,11 @@ export default function BonusesPage() {
       <section className="rounded-2xl border border-amber-400/25 bg-gradient-to-br from-[#111c3a] via-[#0c152c] to-[#091022] p-5 shadow-[0_14px_38px_rgba(0,0,0,0.45)] space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-400/15 text-amber-300">
-              <Star className="h-5 w-5" />
-            </div>
+            <img
+              src="/buttons/point_icon.png"
+              alt="Point"
+              className="h-10 w-10 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.55)]"
+            />
             <div>
               <h2 className="text-sm font-black uppercase tracking-wider text-white">
                 Накопление очков (Point)
@@ -315,7 +316,12 @@ export default function BonusesPage() {
             </div>
           </div>
 
-          <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-right">
+          <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-right">
+            <img
+              src="/buttons/point_icon.png"
+              alt="Point"
+              className="h-5 w-5 shrink-0 object-contain"
+            />
             <span className="text-xs font-black tabular-nums text-amber-300">
               {points.toLocaleString("ru-RU")} / {POINTS_TARGET.toLocaleString("ru-RU")} point
             </span>

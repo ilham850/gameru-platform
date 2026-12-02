@@ -293,12 +293,24 @@ export default function BonusWheel() {
             {WHEEL_SECTORS.map((s) => (
               <div
                 key={s.id}
-                className="flex items-center justify-between rounded-xl border border-white/10 bg-[#080e1f]/85 px-2.5 py-2"
+                className="flex items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-[#080e1f]/85 px-2.5 py-2"
               >
-                <span className="text-xs font-black" style={{ color: s.textColor }}>
-                  {s.label}
-                </span>
-                <span className="text-[9px] font-bold uppercase text-slate-400">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  {s.type === "points" && (
+                    <img
+                      src="/buttons/point_icon.png"
+                      alt="Point"
+                      className="h-5 w-5 shrink-0 object-contain drop-shadow-[0_0_6px_rgba(251,191,36,0.55)]"
+                    />
+                  )}
+                  <span
+                    className="truncate text-xs font-black"
+                    style={{ color: s.textColor }}
+                  >
+                    {s.label}
+                  </span>
+                </div>
+                <span className="text-[9px] font-bold uppercase text-slate-400 shrink-0">
                   {s.subLabel}
                 </span>
               </div>
