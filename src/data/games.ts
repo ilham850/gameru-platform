@@ -125,13 +125,13 @@ const FRUIT_SYMBOLS: SlotSymbol[] = [
 ];
 
 const DRAGON_SYMBOLS: SlotSymbol[] = [
-  { id: "dragon", icon: "🐉", label: "Дракон Wild", multiplier3: 6, multiplier4: 25, multiplier5: 90, isWild: true, color: "from-red-500 to-amber-500" },
-  { id: "lantern", icon: "🏮", label: "Императорский фонарь", multiplier3: 4, multiplier4: 14, multiplier5: 45, color: "from-rose-500 to-red-700" },
-  { id: "coin", icon: "🪙", label: "Золотая монета", multiplier3: 3, multiplier4: 10, multiplier5: 32, color: "from-amber-400 to-yellow-600" },
-  { id: "pearl", icon: "🔮", label: "Магическая сфера", multiplier3: 3, multiplier4: 12, multiplier5: 42, isScatter: true, color: "from-sky-400 to-indigo-600" },
-  { id: "fan", icon: "🪭", label: "Красный веер", multiplier3: 2, multiplier4: 6, multiplier5: 18, color: "from-orange-400 to-rose-600" },
-  { id: "ingot", icon: "🏆", label: "Кубок сокровищ", multiplier3: 1.5, multiplier4: 4.5, multiplier5: 14, color: "from-yellow-400 to-amber-600" },
-  { id: "bamboo", icon: "🎋", label: "Бамбук удачи", multiplier3: 1, multiplier4: 3, multiplier5: 9, color: "from-emerald-400 to-green-700" },
+  { id: "dragon", icon: "🐉", imageSrc: "/symbols/dragons-fortune/dragon.png", label: "Дракон Wild", multiplier3: 6, multiplier4: 25, multiplier5: 90, isWild: true, color: "from-red-500 to-amber-500" },
+  { id: "lantern", icon: "🏮", imageSrc: "/symbols/dragons-fortune/lantern.png", label: "Императорский фонарь", multiplier3: 4, multiplier4: 14, multiplier5: 45, color: "from-rose-500 to-red-700" },
+  { id: "coin", icon: "🪙", imageSrc: "/symbols/dragons-fortune/coin.png", label: "Золотая монета", multiplier3: 3, multiplier4: 10, multiplier5: 32, color: "from-amber-400 to-yellow-600" },
+  { id: "pearl", icon: "🔮", imageSrc: "/symbols/dragons-fortune/pearl.png", label: "Магическая сфера", multiplier3: 3, multiplier4: 12, multiplier5: 42, isScatter: true, color: "from-sky-400 to-indigo-600" },
+  { id: "fan", icon: "🪭", imageSrc: "/symbols/dragons-fortune/fan.png", label: "Красный веер", multiplier3: 2, multiplier4: 6, multiplier5: 18, color: "from-orange-400 to-rose-600" },
+  { id: "ingot", icon: "🏆", imageSrc: "/symbols/dragons-fortune/ingot.png", label: "Кубок сокровищ", multiplier3: 1.5, multiplier4: 4.5, multiplier5: 14, color: "from-yellow-400 to-amber-600" },
+  { id: "bamboo", icon: "🎋", imageSrc: "/symbols/dragons-fortune/bamboo.png", label: "Бамбук удачи", multiplier3: 1, multiplier4: 3, multiplier5: 9, color: "from-emerald-400 to-green-700" },
 ];
 
 const COSMIC_CUBES_SYMBOLS: SlotSymbol[] = [
