@@ -109,6 +109,7 @@ function getAwardedFreeSpins(scatterCount: number): number {
 
 function pickWeightedSymbol(symbols: SlotSymbol[]): SlotSymbol {
   const weights = symbols.map((sym, idx) => {
+    if (sym.isWild && sym.isScatter) return 11;
     if (sym.isWild) return 8;
     if (sym.isScatter) return 11;
     return 12 + idx * 3;
@@ -142,7 +143,7 @@ function evaluateGrid(
     const lineSymbols = line.map((row, col) => grid[col][row]);
     const baseSym = lineSymbols.find((s) => !s.isWild && !s.isScatter);
     const targetSym = baseSym ?? lineSymbols[0];
-    if (targetSym.isScatter) continue;
+    if (targetSym.isScatter && !targetSym.isWild) continue;
 
     let matchCount = 0;
     for (let col = 0; col < 5; col++) {
@@ -853,16 +854,19 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                           </span>
                         )}
 
-                        {sym.isWild && (
+                        {sym.isWild && sym.isScatter ? (
+                          <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-amber-400 via-yellow-400 to-fuchsia-400 px-1 sm:px-1.5 py-0.5 text-[6px] sm:text-[8px] font-black uppercase tracking-wider text-slate-950 shadow whitespace-nowrap">
+                            WILD • SCATTER
+                          </span>
+                        ) : sym.isWild ? (
                           <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-amber-400 to-yellow-500 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
                             WILD
                           </span>
-                        )}
-                        {sym.isScatter && (
+                        ) : sym.isScatter ? (
                           <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-fuchsia-500 to-amber-400 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
                             SCATTER
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     );
                   })}
