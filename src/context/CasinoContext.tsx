@@ -141,6 +141,7 @@ interface CasinoContextValue {
   ) => { ok: boolean; error?: string };
   logout: () => void;
   updateAvatar: (dataUrl: string) => void;
+  updateProfile: (username: string, email: string) => { ok: boolean; error?: string };
   recordSpinStats: (wonAmountInCurrentCurrency: number, gameTitle?: string, gameSlug?: string) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
@@ -1013,6 +1014,23 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const updateProfile = useCallback((username: string, email: string) => {
+    const cleanUser = username.trim();
+    const cleanEmail = email.trim();
+    if (cleanUser.length < 3) {
+      return { ok: false, error: "Имя пользователя должно содержать минимум 3 символа." };
+    }
+    if (!cleanEmail.includes("@")) {
+      return { ok: false, error: "Введите корректный адрес электронной почты." };
+    }
+    setUser((prev) => ({
+      ...prev,
+      username: cleanUser,
+      email: cleanEmail,
+    }));
+    return { ok: true };
+  }, []);
+
   const openCashier = useCallback((tab: CashierTab = "deposit") => {
     setCashierTab(tab);
     setDepositModalOpen(true);
@@ -1072,6 +1090,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         register,
         logout,
         updateAvatar,
+        updateProfile,
         recordSpinStats,
         searchQuery,
         setSearchQuery,
