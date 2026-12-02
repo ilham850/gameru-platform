@@ -558,6 +558,8 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
     addBalance,
     recordSpinStats,
     setDepositModalOpen,
+    promoFs,
+    canUseBonusBuy,
   } = useCasino();
 
   const betSteps = useMemo(
@@ -1067,6 +1069,14 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
 
   const handleBuyBonus = useCallback(() => {
     if (spinLockRef.current || isSpinning || isFreeSpinMode) return;
+    const buyCheck = canUseBonusBuy(buyBonusCost);
+    if (!buyCheck.ok) {
+      setStatusMsg(
+        buyCheck.reason ||
+          "Покупка бонуса за средства, выигранные с фриспинов (FS), недоступна."
+      );
+      return;
+    }
     if (balance < buyBonusCost) {
       setStatusMsg(
         `Недостаточно средств для покупки бонуса (требуется ${formatAmount(buyBonusCost)})`
@@ -1241,6 +1251,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
     setDepositModalOpen,
     deductBalance,
     recordSpinStats,
+    canUseBonusBuy,
     soundEnabled,
   ]);
 
@@ -1427,6 +1438,29 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
           <div className="text-right text-[11px] sm:text-xs font-black text-emerald-300">
             БАНК FS: {formatAmount(freeSpinTotalWin)}
           </div>
+        </div>
+      )}
+
+      {/* Promo FS Notice (FS are only playable in FRUIT BLAZE DELUXE) */}
+      {promoFs && promoFs.status !== "completed" && (
+        <div className="relative z-10 mx-auto mt-1 flex w-full max-w-[880px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/45 bg-black/70 px-3.5 py-1.5 text-[11px] backdrop-blur-md">
+          {promoFs.status === "spinning" && promoFs.remainingSpins > 0 ? (
+            <>
+              <span className="font-bold text-amber-200">
+                Пакет {promoFs.remainingSpins} FS доступен только в слоте <b>FRUIT BLAZE DELUXE</b>
+              </span>
+              <Link
+                href="/game/fruit-blaze-deluxe"
+                className="rounded-lg bg-amber-400 px-2.5 py-0.5 text-[10px] font-black uppercase text-slate-950 hover:brightness-110"
+              >
+                Перейти в FRUIT BLAZE DELUXE
+              </Link>
+            </>
+          ) : (
+            <span className="font-bold text-amber-200">
+              Отыгрыш FS ({promoFs.wagerMultiplier}x): ${promoFs.wagerCompletedUsd.toFixed(2)} / ${promoFs.wagerRequiredUsd.toFixed(2)} • Макс. ${promoFs.maxPostWagerUsd} • Bonus Buy отключён
+            </span>
+          )}
         </div>
       )}
 

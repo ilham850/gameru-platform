@@ -322,11 +322,17 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     addBalance,
     recordSpinStats,
     setDepositModalOpen,
+    promoFs,
+    recordPromoFsSpin,
+    canUseBonusBuy,
   } = useCasino();
 
   const isBookGame = game.slug === "book-of-gameru";
   const isCosmicGame = game.slug === "cosmic-cubes";
+  const isFruitBlaze = game.slug === "fruit-blaze-deluxe";
   const hasBonusFreeSpins = isBookGame || isCosmicGame;
+  const isPromoFsSpinning =
+    isFruitBlaze && !!promoFs && promoFs.status === "spinning" && promoFs.remainingSpins > 0;
 
   const fsStorageKey = useMemo(() => {
     const slugKey = game.slug.replace(/-/g, "_");
@@ -712,9 +718,10 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
     const inFreeSpins =
       freeSpinsStateRef.current.active && freeSpinsStateRef.current.remaining > 0;
+    const usingPromoFs = !inFreeSpins && isPromoFsSpinning;
 
     let remainingForThisSpin = 0;
-    if (!inFreeSpins) {
+    if (!inFreeSpins && !usingPromoFs) {
       if (balance < bet) {
         setAutoSpin(false);
         setStatusMessage("Недостаточно средств на балансе!");
@@ -723,7 +730,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       }
       const ok = deductBalance(bet);
       if (!ok) return;
-    } else {
+    } else if (inFreeSpins) {
       remainingForThisSpin = Math.max(0, freeSpinsStateRef.current.remaining - 1);
       freeSpinsStateRef.current.remaining = remainingForThisSpin;
       setFreeSpinsRemaining(remainingForThisSpin);
@@ -1082,10 +1089,23 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             );
           } else {
             // Normal spin mode
-            if (lineWin > 0) {
-              addBalance(lineWin);
+            if (usingPromoFs) {
+              const fsRes = recordPromoFsSpin(lineWin);
+              recordSpinStats(lineWin, game.title, game.slug);
+              if (fsRes.finished) {
+                setAutoSpin(false);
+                setStatusMessage(
+                  fsRes.creditedUsd > 0
+                    ? `FS завершены! Выигрыш $${fsRes.creditedUsd.toFixed(2)} • Вейджер ${fsRes.wagerMultiplier}x ($${fsRes.wagerRequiredUsd.toFixed(2)})`
+                    : "Пакет фриспинов завершён."
+                );
+              }
+            } else {
+              if (lineWin > 0) {
+                addBalance(lineWin);
+              }
+              recordSpinStats(lineWin, game.title, game.slug);
             }
-            recordSpinStats(lineWin, game.title, game.slug);
 
             const awarded = isBookGame
               ? getAwardedFreeSpins(result.scatterCount)
@@ -1154,6 +1174,14 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       !!bookPicker ||
       fsSummaryWin !== null
     ) {
+      return;
+    }
+    const buyCheck = canUseBonusBuy(buyBonusCost);
+    if (!buyCheck.ok) {
+      setStatusMessage(
+        buyCheck.reason ||
+          "Покупка бонуса за средства, выигранные с фриспинов (FS), недоступна."
+      );
       return;
     }
     if (balance < buyBonusCost) {
@@ -1317,6 +1345,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setDepositModalOpen,
     deductBalance,
     recordSpinStats,
+    canUseBonusBuy,
     isCosmicGame,
     isBookGame,
     triggerBookPicker,
@@ -1561,6 +1590,43 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 {currencyInfo.symbol}
               </p>
             </div>
+          </div>
+        )}
+
+        {/* Promo FS HUD Banner: active FS in FRUIT BLAZE DELUXE / restriction notice in other slots / active FS wager */}
+        {promoFs && promoFs.status !== "completed" && (
+          <div className="relative z-10 mx-auto mt-1 flex w-full max-w-[820px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/45 bg-gradient-to-r from-[#192344]/92 via-[#101830]/92 to-[#241608]/92 px-3.5 py-2 text-[11px] sm:text-xs shadow-lg backdrop-blur-md">
+            {isPromoFsSpinning ? (
+              <>
+                <span className="font-black text-amber-300">
+                  Пакет FS: осталось {promoFs.remainingSpins} / {promoFs.packageSpins} FS • Выигрыш: ${promoFs.fsRawWinUsd.toFixed(2)}
+                </span>
+                <span className="font-bold text-slate-200">
+                  Вейджер {promoFs.wagerMultiplier}x • Макс. после вейджера ${promoFs.maxPostWagerUsd} (лимит ${promoFs.maxTotalWinUsd})
+                </span>
+              </>
+            ) : promoFs.status === "spinning" && promoFs.remainingSpins > 0 ? (
+              <>
+                <span className="font-bold text-amber-200">
+                  Пакет {promoFs.remainingSpins} FS доступен только в слоте <b>FRUIT BLAZE DELUXE</b>
+                </span>
+                <Link
+                  href="/game/fruit-blaze-deluxe"
+                  className="rounded-lg bg-amber-400 px-2.5 py-1 text-[10px] font-black uppercase text-slate-950 hover:brightness-110"
+                >
+                  Перейти в FRUIT BLAZE DELUXE
+                </Link>
+              </>
+            ) : (
+              <>
+                <span className="font-black text-amber-300">
+                  Отыгрыш FS ({promoFs.wagerMultiplier}x): ${promoFs.wagerCompletedUsd.toFixed(2)} / ${promoFs.wagerRequiredUsd.toFixed(2)}
+                </span>
+                <span className="font-bold text-slate-300">
+                  Макс. после вейджера ${promoFs.maxPostWagerUsd} • Bonus Buy отключён
+                </span>
+              </>
+            )}
           </div>
         )}
 

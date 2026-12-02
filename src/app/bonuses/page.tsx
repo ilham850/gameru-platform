@@ -30,6 +30,7 @@ export default function BonusesPage() {
     userBonuses,
     points,
     exchangePoints,
+    promoFs,
     currency,
     currencyInfo,
   } = useCasino();
@@ -137,6 +138,66 @@ export default function BonusesPage() {
       {/* Wheel of Fortune (WHEEL / ЧАРХ) */}
       <BonusWheel />
 
+      {/* Active Promo Free Spins (FS) Tracker: FRUIT BLAZE DELUXE Only, 15x/30x Wager, $5/$10 & $20/$30 Caps */}
+      {promoFs && promoFs.status !== "completed" && (
+        <section className="rounded-3xl border border-amber-400/40 bg-gradient-to-br from-[#162040] via-[#0e162e] to-[#090f20] p-5 shadow-[0_18px_50px_rgba(0,0,0,0.5)] space-y-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-amber-400/15 px-3 py-0.5 text-[10px] font-black uppercase tracking-widest text-amber-300">
+                <Sparkles className="h-3 w-3" />
+                <span>
+                  {promoFs.status === "spinning"
+                    ? `АКТИВНЫЕ ФРИСПИНЫ: ${promoFs.remainingSpins} / ${promoFs.packageSpins} FS`
+                    : `ОТЫГРЫШ ВЕЙДЖЕРА FS (${promoFs.wagerMultiplier}x)`}
+                </span>
+              </span>
+              <h2 className="mt-1.5 text-base sm:text-lg font-black text-white">
+                Пакет {promoFs.packageSpins} FS — только в слоте FRUIT BLAZE DELUXE
+              </h2>
+              <p className="text-xs text-slate-300">
+                Вейджер выигрыша: <b className="text-amber-300">{promoFs.wagerMultiplier}x</b> • Макс. после вейджера:{" "}
+                <b className="text-emerald-300">${promoFs.maxPostWagerUsd}</b> • Макс. лимит выигрыша:{" "}
+                <b className="text-sky-300">${promoFs.maxTotalWinUsd}</b> • Покупка бонуса (100x) за FS-выигрыш запрещена.
+              </p>
+            </div>
+
+            <Link
+              href="/game/fruit-blaze-deluxe"
+              className="glow-gold inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 px-5 text-xs font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110"
+            >
+              <span>Играть в FRUIT BLAZE DELUXE</span>
+            </Link>
+          </div>
+
+          {promoFs.status === "wagering" && promoFs.wagerRequiredUsd > 0 && (
+            <div className="space-y-1.5">
+              <div className="h-2.5 w-full overflow-hidden rounded-full border border-white/10 bg-[#060b18]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-emerald-400 transition-all duration-300"
+                  style={{
+                    width: `${Math.min(
+                      100,
+                      Math.floor((promoFs.wagerCompletedUsd / promoFs.wagerRequiredUsd) * 100)
+                    )}%`,
+                  }}
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-300">
+                <span>
+                  Выигрыш FS: <b className="text-amber-300">${promoFs.fsRawWinUsd.toFixed(2)}</b>
+                </span>
+                <span>
+                  Отыграно вейджера:{" "}
+                  <b className="text-emerald-300">
+                    ${promoFs.wagerCompletedUsd.toFixed(2)} / ${promoFs.wagerRequiredUsd.toFixed(2)}
+                  </b>
+                </span>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Sequential Deposit Bonus Card (ONLY current unlocked stage is displayed: 1st -> 2nd -> 3rd) */}
       {activeDepositBonusStage && (
         <section className="space-y-3">
@@ -220,10 +281,10 @@ export default function BonusesPage() {
                 </div>
 
                 <Link
-                  href="/game/golden-olympus"
+                  href="/game/fruit-blaze-deluxe"
                   className="inline-flex h-9 w-full items-center justify-center rounded-xl border border-amber-400/35 bg-amber-400/10 text-xs font-extrabold text-amber-200 transition hover:bg-amber-400/20"
                 >
-                  Перейти к играм
+                  Отыграть в FRUIT BLAZE DELUXE
                 </Link>
               </div>
             ))}

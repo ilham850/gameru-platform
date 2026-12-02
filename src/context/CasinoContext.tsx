@@ -155,6 +155,24 @@ export const DEPOSIT_BONUS_STAGES: DepositBonusStage[] = [
   },
 ];
 
+export const PROMO_FS_ALLOWED_SLUG = "fruit-blaze-deluxe";
+export const PROMO_FS_ALLOWED_TITLE = "FRUIT BLAZE DELUXE";
+
+export interface PromoFreeSpinsState {
+  id: string;
+  packageSpins: number;
+  remainingSpins: number;
+  status: "spinning" | "wagering" | "completed";
+  wagerMultiplier: number; // 15x for <=20 FS, 30x for >=50 FS
+  maxPostWagerUsd: number; // $5 for <=20 FS, $10 for >=50 FS
+  maxTotalWinUsd: number; // $20 for <=20 FS, $30 for >=50 FS
+  fsRawWinUsd: number;
+  wagerRequiredUsd: number;
+  wagerCompletedUsd: number;
+  fsFundsLockedUsd: number;
+  sourceLabel: string;
+}
+
 export interface UserBonusItem {
   id: string;
   title: string;
@@ -197,6 +215,18 @@ interface CasinoContextValue {
     currency?: CurrencyCode;
     symbol?: string;
     error?: string;
+  };
+  promoFs: PromoFreeSpinsState | null;
+  grantPromoFreeSpins: (spins: number, sourceLabel?: string) => void;
+  recordPromoFsSpin: (winInCurrentCurrency: number) => {
+    finished: boolean;
+    creditedUsd: number;
+    wagerRequiredUsd: number;
+    wagerMultiplier: number;
+  };
+  canUseBonusBuy: (costInCurrentCurrency: number) => {
+    ok: boolean;
+    reason?: string;
   };
   currencyInfo: CurrencyMeta;
   balance: number; // Balance in currently selected currency
@@ -280,6 +310,7 @@ const STORAGE_KEY_WAGER = "gameru_wager_state_v1";
 const STORAGE_KEY_USER_BONUSES = "gameru_user_bonuses_v1";
 const STORAGE_KEY_CONFIRMED_DEPOSITS = "gameru_confirmed_deposits_v1";
 const STORAGE_KEY_POINTS = "gameru_points_v1";
+const STORAGE_KEY_PROMO_FS = "gameru_promo_fs_v1";
 
 export const POINTS_TARGET = 1200;
 export const POINTS_REWARD_USD = 8;
@@ -365,6 +396,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [confirmedDepositsCount, setConfirmedDepositsCount] = useState<number>(0);
   const [userBonuses, setUserBonuses] = useState<UserBonusItem[]>([]);
   const [points, setPoints] = useState<number>(0);
+  const [promoFs, setPromoFs] = useState<PromoFreeSpinsState | null>(null);
   const lastBetTsRef = React.useRef<number>(0);
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
   const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
@@ -438,6 +470,13 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         const parsedPoints = parseInt(savedPoints, 10);
         if (!Number.isNaN(parsedPoints) && parsedPoints >= 0) {
           setPoints(parsedPoints);
+        }
+      }
+      const savedPromoFs = localStorage.getItem(STORAGE_KEY_PROMO_FS);
+      if (savedPromoFs) {
+        const parsedFs = JSON.parse(savedPromoFs) as PromoFreeSpinsState | null;
+        if (parsedFs && typeof parsedFs.packageSpins === "number") {
+          setPromoFs(parsedFs);
         }
       }
       const savedUser = localStorage.getItem(STORAGE_KEY_USER);
@@ -542,6 +581,18 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
   }, [points]);
+
+  useEffect(() => {
+    try {
+      if (promoFs) {
+        localStorage.setItem(STORAGE_KEY_PROMO_FS, JSON.stringify(promoFs));
+      } else {
+        localStorage.removeItem(STORAGE_KEY_PROMO_FS);
+      }
+    } catch {
+      // ignore
+    }
+  }, [promoFs]);
 
   const activeDepositBonusStage = useMemo<DepositBonusStage | null>(() => {
     if (confirmedDepositsCount === 0) return DEPOSIT_BONUS_STAGES[0]; // 1st: 100% + 70 FS
@@ -764,9 +815,17 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     (amountInCurrentCurrency: number) => {
       if (amountInCurrentCurrency <= 0) return;
       const rubDelta = amountInCurrentCurrency / currencyInfo.rateFromRub;
-      setBalanceRub((prev) => Number((prev + rubDelta).toFixed(2)));
+      setBalanceRub((prev) => {
+        const nextRub = Number((prev + rubDelta).toFixed(2));
+        // If wagering an active FS package, enforce maxTotalWinUsd ceiling ($20 for 20 FS, $30 for 50 FS)
+        if (promoFs && promoFs.status === "wagering") {
+          const maxRubCap = promoFs.maxTotalWinUsd / CURRENCIES.USD.rateFromRub;
+          return Number(Math.min(nextRub, maxRubCap).toFixed(2));
+        }
+        return nextRub;
+      });
     },
-    [currencyInfo.rateFromRub]
+    [currencyInfo.rateFromRub, promoFs]
   );
 
   const exchangePoints = useCallback(() => {
@@ -830,6 +889,149 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     wagerState.depositTotal,
   ]);
 
+  const grantPromoFreeSpins = useCallback(
+    (spins: number, sourceLabel = "Колесо фортуны") => {
+      if (spins <= 0) return;
+      const is20Tier = spins <= 20;
+      const wagerMultiplier = is20Tier ? 15 : 30;
+      const maxPostWagerUsd = is20Tier ? 5 : 10;
+      const maxTotalWinUsd = is20Tier ? 20 : 30;
+      const nowStr = new Date().toLocaleTimeString("ru-RU", {
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+
+      setPromoFs({
+        id: `pfs-${Date.now()}`,
+        packageSpins: spins,
+        remainingSpins: spins,
+        status: "spinning",
+        wagerMultiplier,
+        maxPostWagerUsd,
+        maxTotalWinUsd,
+        fsRawWinUsd: 0,
+        wagerRequiredUsd: 0,
+        wagerCompletedUsd: 0,
+        fsFundsLockedUsd: 0,
+        sourceLabel,
+      });
+
+      setUserBonuses((prev) => [
+        {
+          id: `promo-fs-${Date.now()}`,
+          title: `${sourceLabel}: +${spins} FS (FRUIT BLAZE DELUXE)`,
+          description: `Доступно только в слоте FRUIT BLAZE DELUXE. Вейджер выигрыша: ${wagerMultiplier}x • Макс. после вейджера: $${maxPostWagerUsd} • Макс. лимит: $${maxTotalWinUsd}. Покупка бонуса (100x) за FS-выигрыш запрещена.`,
+          badge: `${spins} FS • ${wagerMultiplier}x`,
+          freeSpins: spins,
+          source: "wheel",
+          createdAt: `Сегодня, ${nowStr}`,
+        },
+        ...prev,
+      ]);
+    },
+    []
+  );
+
+  const recordPromoFsSpin = useCallback(
+    (winInCurrentCurrency: number) => {
+      if (!promoFs || promoFs.status !== "spinning" || promoFs.remainingSpins <= 0) {
+        return {
+          finished: false,
+          creditedUsd: 0,
+          wagerRequiredUsd: 0,
+          wagerMultiplier: 15,
+        };
+      }
+
+      const rubWin = winInCurrentCurrency / currencyInfo.rateFromRub;
+      const winUsd = Number((rubWin * CURRENCIES.USD.rateFromRub).toFixed(2));
+      const nextRawUsd = Math.min(
+        promoFs.maxTotalWinUsd,
+        Number((promoFs.fsRawWinUsd + Math.max(0, winUsd)).toFixed(2))
+      );
+      const nextRemaining = Math.max(0, promoFs.remainingSpins - 1);
+
+      if (nextRemaining === 0) {
+        // FS spins finished: credit capped FS win to balance (locked as FS funds for wagering)
+        const cappedCreditUsd = Math.min(promoFs.maxTotalWinUsd, nextRawUsd);
+        const wagerRequiredUsd = Number(
+          (cappedCreditUsd * promoFs.wagerMultiplier).toFixed(2)
+        );
+        if (cappedCreditUsd > 0) {
+          const creditInCurrent = Number(
+            (
+              (cappedCreditUsd / CURRENCIES.USD.rateFromRub) *
+              currencyInfo.rateFromRub
+            ).toFixed(2)
+          );
+          addBalance(creditInCurrent);
+        }
+
+        setPromoFs({
+          ...promoFs,
+          remainingSpins: 0,
+          fsRawWinUsd: cappedCreditUsd,
+          status: cappedCreditUsd > 0 ? "wagering" : "completed",
+          wagerRequiredUsd,
+          wagerCompletedUsd: 0,
+          fsFundsLockedUsd: cappedCreditUsd,
+        });
+
+        return {
+          finished: true,
+          creditedUsd: cappedCreditUsd,
+          wagerRequiredUsd,
+          wagerMultiplier: promoFs.wagerMultiplier,
+        };
+      }
+
+      setPromoFs({
+        ...promoFs,
+        remainingSpins: nextRemaining,
+        fsRawWinUsd: nextRawUsd,
+      });
+
+      return {
+        finished: false,
+        creditedUsd: nextRawUsd,
+        wagerRequiredUsd: 0,
+        wagerMultiplier: promoFs.wagerMultiplier,
+      };
+    },
+    [promoFs, currencyInfo.rateFromRub, addBalance]
+  );
+
+  const canUseBonusBuy = useCallback(
+    (costInCurrentCurrency: number) => {
+      if (!promoFs) return { ok: true };
+      if (promoFs.status === "spinning" || promoFs.status === "wagering") {
+        return {
+          ok: false,
+          reason:
+            "Покупка бонуса (100x) недоступна во время активного пакета фриспинов (FS) и отыгрыша его вейджера.",
+        };
+      }
+      if (promoFs.fsFundsLockedUsd > 0) {
+        const lockedInCurrent = Number(
+          (
+            (promoFs.fsFundsLockedUsd / CURRENCIES.USD.rateFromRub) *
+            currencyInfo.rateFromRub
+          ).toFixed(2)
+        );
+        const nonFsBalance = Math.max(0, Number((balance - lockedInCurrent).toFixed(2)));
+        if (nonFsBalance < costInCurrentCurrency) {
+          return {
+            ok: false,
+            reason:
+              "Покупка бонуса (100x) за средства, выигранные с фриспинов (FS), запрещена правилами платформы.",
+          };
+        }
+      }
+      return { ok: true };
+    },
+    [promoFs, balance, currencyInfo.rateFromRub]
+  );
+
   const awardWheelPrize = useCallback(
     (prize: { type: "points" | "fs" | "usd" | "btc"; amount: number; label: string }) => {
       if (isAccountBlocked) {
@@ -843,22 +1045,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (prize.type === "fs") {
-        const nowStr = new Date().toLocaleTimeString("ru-RU", {
-          hour: "2-digit",
-          minute: "2-digit",
-        });
-        setUserBonuses((prev) => [
-          {
-            id: `wheel-fs-${Date.now()}`,
-            title: `Колесо фортуны: +${prize.amount} фриспинов`,
-            description: `Награда ${prize.label} из колеса фортуны GAMERU. Используйте фриспины в слотах платформы.`,
-            badge: "WHEEL FS",
-            freeSpins: prize.amount,
-            source: "wheel",
-            createdAt: `Сегодня, ${nowStr}`,
-          },
-          ...prev,
-        ]);
+        grantPromoFreeSpins(prize.amount, "Колесо фортуны");
         // +1 point for winning spin
         setPoints((prev) => prev + 1);
         return { ok: true, creditedAmount: prize.amount };
@@ -912,6 +1099,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       currencyInfo.symbol,
       addBalance,
       wagerState.depositTotal,
+      grantPromoFreeSpins,
     ]
   );
 
@@ -922,7 +1110,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       const rubDelta = amountInCurrentCurrency / currencyInfo.rateFromRub;
       setBalanceRub((prev) => Number(Math.max(0, prev - rubDelta).toFixed(2)));
 
-      // Count real slot bets toward 100% deposit turnover (with anti-duplicate throttle)
+      // Count real slot bets toward 100% deposit turnover AND active FS wager (15x / 30x)
       if (source === "bet") {
         const now = Date.now();
         if (now - lastBetTsRef.current >= 150) {
@@ -937,6 +1125,34 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
             return {
               ...prev,
               wageredAmount: Number((prev.wageredAmount + betInDepositCurrency).toFixed(2)),
+            };
+          });
+
+          // Advance FS wager (15x for 20 FS / 30x for 50 FS) and enforce post-wager cap ($5 / $10) & max total cap ($20 / $30)
+          const betUsd = Number((rubDelta * CURRENCIES.USD.rateFromRub).toFixed(2));
+          setPromoFs((prev) => {
+            if (!prev || prev.status !== "wagering") return prev;
+            const nextCompleted = Number((prev.wagerCompletedUsd + betUsd).toFixed(2));
+            if (nextCompleted >= prev.wagerRequiredUsd) {
+              // Enforce post-wager conversion ceiling ($5 for 20 FS, $10 for 50 FS)
+              const excessUsd = Math.max(
+                0,
+                Number((prev.fsFundsLockedUsd - prev.maxPostWagerUsd).toFixed(2))
+              );
+              if (excessUsd > 0) {
+                const excessRub = excessUsd / CURRENCIES.USD.rateFromRub;
+                setBalanceRub((b) => Number(Math.max(0, b - excessRub).toFixed(2)));
+              }
+              return {
+                ...prev,
+                status: "completed",
+                wagerCompletedUsd: prev.wagerRequiredUsd,
+                fsFundsLockedUsd: Math.min(prev.fsFundsLockedUsd, prev.maxPostWagerUsd),
+              };
+            }
+            return {
+              ...prev,
+              wagerCompletedUsd: nextCompleted,
             };
           });
         }
@@ -1523,6 +1739,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         points,
         exchangePoints,
         awardWheelPrize,
+        promoFs,
+        grantPromoFreeSpins,
+        recordPromoFsSpin,
+        canUseBonusBuy,
         currencyInfo,
         balance,
         formatMoney,
