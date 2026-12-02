@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import type { GameItem } from "@/data/games";
 import { CURRENCY_LIST, type CurrencyCode, useCasino } from "@/context/CasinoContext";
+import BonusBuyConfirmModal from "@/components/BonusBuyConfirmModal";
 
 const COLS = 6;
 const ROWS = 5;
@@ -335,6 +336,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
   const [autoSpin, setAutoSpin] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [showPaytable, setShowPaytable] = useState(false);
+  const [buyConfirmOpen, setBuyConfirmOpen] = useState(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
 
   // Free Spins state (15 FS + accumulating Total Multiplier)
@@ -1466,7 +1468,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
             <button
               type="button"
               disabled={isSpinning || freeSpinsActive || !!fsIntro || fsSummaryWin !== null}
-              onClick={handleBuyBonus}
+              onClick={() => setBuyConfirmOpen(true)}
               title={`Купить 15 Free Spins за 100x (${buyBonusCost.toLocaleString("ru-RU", {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
@@ -1754,6 +1756,28 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
           </div>
         </div>
       )}
+
+      {/* Bonus Buy Confirmation Modal (ДА / НЕТ) */}
+      <BonusBuyConfirmModal
+        open={buyConfirmOpen}
+        gameTitle={game.title}
+        scatterImageSrc={OLYMPUS_SCATTER.imageSrc}
+        scatterGlyph={OLYMPUS_SCATTER.icon}
+        betFormatted={`${bet.toLocaleString("ru-RU", {
+          minimumFractionDigits: bet < 10 ? 2 : 0,
+          maximumFractionDigits: 2,
+        })} ${currencyInfo.symbol}`}
+        costFormatted={`${buyBonusCost.toLocaleString("ru-RU", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })} ${currencyInfo.symbol}`}
+        fsLabel={`${OLYMPUS_FS_CONFIG.awardedSpins} Free Spins • Накопительный множитель`}
+        onConfirm={() => {
+          setBuyConfirmOpen(false);
+          handleBuyBonus();
+        }}
+        onCancel={() => setBuyConfirmOpen(false)}
+      />
 
       {/* Paytable Modal */}
       {showPaytable && (

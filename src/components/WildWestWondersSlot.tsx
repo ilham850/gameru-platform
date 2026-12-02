@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { GameItem } from "@/data/games";
 import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
+import BonusBuyConfirmModal from "@/components/BonusBuyConfirmModal";
 
 type WWSymbolId =
   | "cowboy_gold"
@@ -600,6 +601,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
   const [rulesOpen, setRulesOpen] = useState<boolean>(false);
   const [rulesPage, setRulesPage] = useState<number>(1);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [buyConfirmOpen, setBuyConfirmOpen] = useState<boolean>(false);
   const [betMenuOpen, setBetMenuOpen] = useState<boolean>(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState<boolean>(false);
 
@@ -1569,7 +1571,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
           <button
             type="button"
             disabled={isSpinning || isFreeSpinMode}
-            onClick={handleBuyBonus}
+            onClick={() => setBuyConfirmOpen(true)}
             title={`Купить раунд FREESPIN за 100x (${formatAmount(buyBonusCost)})`}
             className="group flex items-center gap-2 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-[#231409]/95 via-[#181024]/95 to-[#2b1708]/95 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-left shadow-[0_0_20px_rgba(251,191,36,0.22)] transition hover:border-amber-300 hover:brightness-110 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
           >
@@ -1830,6 +1832,22 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
           </div>
         </div>
       </div>
+
+      {/* Bonus Buy Confirmation Modal (ДА / НЕТ) */}
+      <BonusBuyConfirmModal
+        open={buyConfirmOpen}
+        gameTitle={game.title}
+        scatterImageSrc={WW_SYMBOLS.scatter.imageSrc}
+        scatterGlyph={WW_SYMBOLS.scatter.glyph}
+        betFormatted={formatAmount(currentBet)}
+        costFormatted={formatAmount(buyBonusCost)}
+        fsLabel={`${INITIAL_FREE_SPINS} фриспинов • Залипающие WILD 2x/3x/5x`}
+        onConfirm={() => {
+          setBuyConfirmOpen(false);
+          handleBuyBonus();
+        }}
+        onCancel={() => setBuyConfirmOpen(false)}
+      />
 
       {/* Settings Modal */}
       {settingsOpen && (

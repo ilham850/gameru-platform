@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { GameItem, SlotSymbol } from "@/data/games";
 import { CURRENCY_LIST, type CurrencyCode, useCasino } from "@/context/CasinoContext";
+import BonusBuyConfirmModal from "@/components/BonusBuyConfirmModal";
 
 interface PersistedFreeSpins {
   remainingSpins: number;
@@ -416,6 +417,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const [autoSpin, setAutoSpin] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [showPaytable, setShowPaytable] = useState<boolean>(false);
+  const [buyConfirmOpen, setBuyConfirmOpen] = useState<boolean>(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState<boolean>(false);
 
   // Free Spins + Expanding Symbol + Sticky Cubes (Cosmic Cubes) state
@@ -1806,7 +1808,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                   !!bookPicker ||
                   fsSummaryWin !== null
                 }
-                onClick={handleBuyBonus}
+                onClick={() => setBuyConfirmOpen(true)}
                 title={`Купить бонус фриспинов за 100x (${buyBonusCost.toLocaleString("ru-RU", {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
@@ -2198,6 +2200,32 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           </div>
         </div>
       )}
+
+      {/* Bonus Buy Confirmation Modal (ДА / НЕТ) */}
+      <BonusBuyConfirmModal
+        open={buyConfirmOpen}
+        gameTitle={game.title}
+        scatterImageSrc={scatterSymbol?.imageSrc}
+        scatterGlyph={scatterSymbol?.icon}
+        betFormatted={`${bet.toLocaleString("ru-RU", {
+          minimumFractionDigits: bet < 10 ? 2 : 0,
+          maximumFractionDigits: 2,
+        })} ${currencyInfo.symbol}`}
+        costFormatted={`${buyBonusCost.toLocaleString("ru-RU", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })} ${currencyInfo.symbol}`}
+        fsLabel={`${
+          isCosmicGame
+            ? FREE_SPINS_CONFIG.cosmicAwardedSpins
+            : FREE_SPINS_CONFIG.awardedSpins
+        } бесплатных вращений (FS)`}
+        onConfirm={() => {
+          setBuyConfirmOpen(false);
+          handleBuyBonus();
+        }}
+        onCancel={() => setBuyConfirmOpen(false)}
+      />
 
       {/* Free Spins Final Win Summary Overlay */}
       {fsSummaryWin !== null && (
