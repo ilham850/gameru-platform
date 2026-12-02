@@ -2,7 +2,7 @@
 
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X, ChevronRight, Sparkles } from "lucide-react";
+import { X, ChevronRight, Sparkles, Send } from "lucide-react";
 import { useCasino, type NavSection } from "@/context/CasinoContext";
 import { GAMES } from "@/data/games";
 
@@ -77,7 +77,7 @@ export default function SidebarNav() {
       )}
 
       <aside
-        className={`fixed left-0 top-20 bottom-0 z-30 flex w-60 flex-col border-r border-white/10 bg-[#090f1f]/95 backdrop-blur-xl transition-all duration-300 lg:sticky lg:top-20 lg:h-[calc(100vh-5rem)] lg:shrink-0 ${
+        className={`fixed left-0 top-20 bottom-0 z-30 flex w-60 flex-col border-r border-white/10 bg-[#090f1f]/95 backdrop-blur-xl transition-all duration-300 lg:sticky lg:top-20 lg:h-[calc(100dvh-5rem)] lg:shrink-0 ${
           sidebarOpen
             ? "translate-x-0 lg:w-60 lg:opacity-100"
             : "-translate-x-full lg:w-0 lg:overflow-hidden lg:border-r-0 lg:opacity-0"
@@ -149,23 +149,59 @@ export default function SidebarNav() {
           })}
         </nav>
 
-        <div className="border-t border-white/10 p-3">
+        <div className="border-t border-white/10 p-3 space-y-2.5">
+          {/* VIP Бонус / Акции */}
           <div className="rounded-2xl border border-amber-400/25 bg-gradient-to-br from-amber-500/15 via-[#0f1830] to-sky-500/10 p-3.5 text-center space-y-2">
             <div className="inline-flex items-center gap-1 rounded-full bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-amber-300">
               <Sparkles className="h-3 w-3" />
-              VIP Бонус
+              VIP Бонус / Акции
             </div>
             <p className="text-xs font-extrabold text-white">
               200% Бонус на первый депозит
             </p>
-            <button
-              type="button"
-              onClick={() => setDepositModalOpen(true)}
-              className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 py-2 text-[11px] font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110 cursor-pointer"
-            >
-              Получить бонус
-            </button>
+            <div className="grid grid-cols-1 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setDepositModalOpen(true);
+                  if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                    setSidebarOpen(false);
+                  }
+                }}
+                className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 py-2 text-[11px] font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110 cursor-pointer"
+              >
+                Получить VIP-бонус
+              </button>
+              <button
+                type="button"
+                onClick={() => handleNavClick("PROMOTIONS")}
+                className="w-full rounded-xl border border-amber-400/30 bg-white/5 py-1.5 text-[10px] font-bold text-amber-200 transition hover:bg-amber-400/15 hover:text-amber-100 cursor-pointer"
+              >
+                Все акции и турниры
+              </button>
+            </div>
           </div>
+
+          {/* Telegram поддержка (@sharmtu) directly under VIP Бонус / Акции */}
+          <a
+            href="https://t.me/sharmtu"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex w-full items-center gap-2.5 rounded-2xl border border-sky-400/35 bg-gradient-to-r from-sky-500/20 via-[#0e1b36] to-cyan-500/15 px-3.5 py-2.5 text-left transition-all hover:border-sky-300/70 hover:shadow-[0_0_20px_rgba(56,189,248,0.28)]"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-400/20 text-sky-300 transition group-hover:scale-105 group-hover:bg-sky-400/30">
+              <Send className="h-4 w-4" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-black text-white group-hover:text-sky-200">
+                Telegram поддержка
+              </p>
+              <p className="truncate text-[10px] font-semibold text-sky-300/85">
+                @sharmtu • 24/7
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-sky-300/70 transition group-hover:translate-x-0.5 group-hover:text-sky-200" />
+          </a>
         </div>
       </aside>
     </>
