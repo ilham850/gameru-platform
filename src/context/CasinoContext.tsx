@@ -53,11 +53,14 @@ export const CURRENCY_LIST: CurrencyMeta[] = [
   CURRENCIES.AZN,
 ];
 
+export type SocialAuthProvider = "google" | "steam" | "telegram" | "facebook";
+
 export interface RegisteredAccount {
   id?: string;
   username: string;
   email: string;
   password: string;
+  provider?: SocialAuthProvider;
 }
 
 export interface TransactionRecord {
@@ -122,6 +125,7 @@ interface CasinoContextValue {
     email: string,
     password: string
   ) => { ok: boolean; error?: string };
+  socialAuth: (provider: SocialAuthProvider) => { ok: boolean };
   logout: () => void;
   updateAvatar: (dataUrl: string) => void;
   recordSpinStats: (wonAmountInCurrentCurrency: number, gameTitle?: string, gameSlug?: string) => void;
@@ -213,6 +217,16 @@ const DEFAULT_USER: UserProfile = {
 
 function generateUserId(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+function generateStrongInternalPassword(): string {
+  const chars =
+    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*";
+  let result = "";
+  for (let i = 0; i < 20; i++) {
+    result += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return result;
 }
 
 function cleanUserNoticeText(text: string): string {
@@ -611,8 +625,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       if (!cleanEmail.includes("@")) {
         return { ok: false, error: "Введите корректный адрес электронной почты." };
       }
-      if (password.length < 4) {
-        return { ok: false, error: "Пароль должен содержать минимум 4 символа." };
+      if (password.length < 8) {
+        return { ok: false, error: "Пароль должен содержать минимум 8 символов." };
       }
 
       const exists = accounts.some(
@@ -658,6 +672,82 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
           userId: newUserId,
           username: cleanUser,
           email: cleanEmail,
+          currency,
+        }),
+      }).catch(() => {
+        // non-blocking
+      });
+
+      return { ok: true };
+    },
+    [accounts, currency]
+  );
+
+  const socialAuth = useCallback(
+    (provider: SocialAuthProvider) => {
+      const existing = accounts.find((acc) => acc.provider === provider);
+      if (existing) {
+        const resolvedId = existing.id || generateUserId();
+        setUser({
+          id: resolvedId,
+          isLoggedIn: true,
+          username: existing.username,
+          email: existing.email,
+          vipLevel: "GOLD VIP",
+          totalSpins: 0,
+          totalWonRub: 0,
+        });
+        return { ok: true };
+      }
+
+      const providerMeta: Record<
+        SocialAuthProvider,
+        { prefix: string; domain: string }
+      > = {
+        google: { prefix: "Google", domain: "gmail.com" },
+        steam: { prefix: "Steam", domain: "steam.gameru.vip" },
+        telegram: { prefix: "Telegram", domain: "t.me" },
+        facebook: { prefix: "Facebook", domain: "fb.gameru.vip" },
+      };
+
+      const meta = providerMeta[provider];
+      const newUserId = generateUserId();
+      const shortTag = newUserId.slice(-4);
+      const username = `${meta.prefix}_${shortTag}`;
+      const email = `${provider}_${shortTag}@${meta.domain}`;
+      const autoPassword = generateStrongInternalPassword();
+
+      const newAcc: RegisteredAccount = {
+        id: newUserId,
+        username,
+        email,
+        password: autoPassword,
+        provider,
+      };
+
+      setAccounts((prev) => [...prev, newAcc]);
+      setBalanceRub(0);
+      setTransactions([]);
+      setNotifications(DEFAULT_NOTIFICATIONS.map((item) => ({ ...item })));
+      setUser({
+        id: newUserId,
+        isLoggedIn: true,
+        username,
+        email,
+        vipLevel: "GOLD VIP",
+        totalSpins: 0,
+        totalWonRub: 0,
+      });
+
+      fetch("/api/events/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "registration",
+          eventId: `reg-${provider}-${Date.now()}-${newUserId}`,
+          userId: newUserId,
+          username,
+          email,
           currency,
         }),
       }).catch(() => {
@@ -826,6 +916,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         accountBlockReason,
         login,
         register,
+        socialAuth,
         logout,
         updateAvatar,
         recordSpinStats,

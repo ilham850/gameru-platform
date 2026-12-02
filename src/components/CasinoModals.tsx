@@ -18,7 +18,11 @@ import {
   History,
   Lock,
 } from "lucide-react";
-import { type CurrencyCode, useCasino } from "@/context/CasinoContext";
+import {
+  type CurrencyCode,
+  type SocialAuthProvider,
+  useCasino,
+} from "@/context/CasinoContext";
 import ProfileModal from "@/components/ProfileModal";
 
 interface PaymentChannelConfig {
@@ -121,6 +125,7 @@ export default function CasinoModals() {
     accountBlockReason,
     login,
     register,
+    socialAuth,
     logout,
     depositModalOpen,
     setDepositModalOpen,
@@ -401,6 +406,10 @@ export default function CasinoModals() {
   const handleRegisterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setAuthError(null);
+    if (regPassword.length < 8) {
+      setAuthError("Пароль должен содержать минимум 8 символов.");
+      return;
+    }
     if (regPassword !== regConfirm) {
       setAuthError("Пароли не совпадают.");
       return;
@@ -412,6 +421,12 @@ export default function CasinoModals() {
     }
     setRegPassword("");
     setRegConfirm("");
+    setAuthModalOpen(false);
+  };
+
+  const handleSocialQuickAuth = (provider: SocialAuthProvider) => {
+    setAuthError(null);
+    socialAuth(provider);
     setAuthModalOpen(false);
   };
 
@@ -897,7 +912,7 @@ export default function CasinoModals() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-amber-400/30 bg-[#0c1428] p-6 shadow-[0_0_50px_rgba(251,191,36,0.16)]"
+            className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl border border-amber-400/30 bg-[#0c1428] p-5 sm:p-6 shadow-[0_0_50px_rgba(251,191,36,0.16)]"
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
               <div className="flex items-center gap-2.5">
@@ -1092,14 +1107,17 @@ export default function CasinoModals() {
                     </div>
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
-                        <label className="text-xs font-bold text-slate-300">Пароль</label>
+                        <label className="text-xs font-bold text-slate-300">
+                          Пароль (мин. 8)
+                        </label>
                         <input
                           type="password"
                           required
-                          placeholder="••••••"
+                          minLength={8}
+                          placeholder="Минимум 8 символов"
                           value={regPassword}
                           onChange={(e) => setRegPassword(e.target.value)}
-                          className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                          className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-xs sm:text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
                         />
                       </div>
                       <div>
@@ -1109,10 +1127,11 @@ export default function CasinoModals() {
                         <input
                           type="password"
                           required
-                          placeholder="••••••"
+                          minLength={8}
+                          placeholder="••••••••"
                           value={regConfirm}
                           onChange={(e) => setRegConfirm(e.target.value)}
-                          className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                          className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-xs sm:text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
                         />
                       </div>
                     </div>
@@ -1124,6 +1143,72 @@ export default function CasinoModals() {
                     </button>
                   </form>
                 )}
+
+                {/* Quick OAuth / Social Auth Buttons (Google, Steam, Telegram, Facebook) on BOTH tabs */}
+                <div className="pt-1 space-y-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-px flex-1 bg-white/10" />
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      {authTab === "login"
+                        ? "Быстрый вход без пароля"
+                        : "Быстрая регистрация без пароля"}
+                    </span>
+                    <div className="h-px flex-1 bg-white/10" />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    {/* Google */}
+                    <button
+                      type="button"
+                      onClick={() => handleSocialQuickAuth("google")}
+                      className="flex h-10 items-center justify-center gap-2 rounded-xl border border-white/12 bg-[#111b35] px-3 text-xs font-extrabold text-white transition hover:border-amber-400/50 hover:bg-[#162344] cursor-pointer"
+                    >
+                      <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill="#EA4335"
+                          d="M12 10.2v3.9h5.5c-.2 1.3-1.5 3.8-5.5 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12s4.3 9.6 9.6 9.6c5.5 0 9.2-3.9 9.2-9.4 0-.6-.1-1.1-.2-1.6H12z"
+                        />
+                      </svg>
+                      <span>Google</span>
+                    </button>
+
+                    {/* Steam */}
+                    <button
+                      type="button"
+                      onClick={() => handleSocialQuickAuth("steam")}
+                      className="flex h-10 items-center justify-center gap-2 rounded-xl border border-white/12 bg-[#111b35] px-3 text-xs font-extrabold text-white transition hover:border-amber-400/50 hover:bg-[#162344] cursor-pointer"
+                    >
+                      <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="#cbd5e1" aria-hidden="true">
+                        <path d="M12 2a10 10 0 0 0-9.9 8.6l5.3 2.2a2.9 2.9 0 0 1 1.6-.5l2.4-3.5a3.8 3.8 0 1 1 3.8 3.9h-.1l-3.4 2.4a2.9 2.9 0 0 1-5.8.3L2.2 13.8A10 10 0 1 0 12 2zm3.2 4.6a2.3 2.3 0 1 0 0 4.6 2.3 2.3 0 0 0 0-4.6z" />
+                      </svg>
+                      <span>Steam</span>
+                    </button>
+
+                    {/* Telegram */}
+                    <button
+                      type="button"
+                      onClick={() => handleSocialQuickAuth("telegram")}
+                      className="flex h-10 items-center justify-center gap-2 rounded-xl border border-white/12 bg-[#111b35] px-3 text-xs font-extrabold text-white transition hover:border-sky-400/55 hover:bg-[#162344] cursor-pointer"
+                    >
+                      <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="#38bdf8" aria-hidden="true">
+                        <path d="M21.9 4.3c.3-1.2-.5-1.7-1.5-1.3L2.7 9.8c-1.2.5-1.2 1.2-.2 1.5l4.5 1.4 10.5-6.6c.5-.3.9-.1.6.2L9.6 14l-.3 4.7c.5 0 .7-.2 1-.5l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l2.9-14.4z" />
+                      </svg>
+                      <span>Telegram</span>
+                    </button>
+
+                    {/* Facebook */}
+                    <button
+                      type="button"
+                      onClick={() => handleSocialQuickAuth("facebook")}
+                      className="flex h-10 items-center justify-center gap-2 rounded-xl border border-white/12 bg-[#111b35] px-3 text-xs font-extrabold text-white transition hover:border-blue-400/55 hover:bg-[#162344] cursor-pointer"
+                    >
+                      <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="#60a5fa" aria-hidden="true">
+                        <path d="M13.5 21.5v-8.2h2.8l.4-3.2h-3.2V8c0-.9.3-1.6 1.6-1.6h1.7V3.5c-.3 0-1.3-.1-2.5-.1-2.5 0-4.1 1.5-4.1 4.2v2.4H7.5v3.2h2.7v8.2h3.3z" />
+                      </svg>
+                      <span>Facebook</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </div>
