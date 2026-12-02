@@ -1657,9 +1657,17 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                         : "border-amber-300 bg-gradient-to-br from-cyan-400/30 via-sky-500/20 to-amber-400/30 shadow-[0_0_32px_rgba(34,211,238,0.7)]"
                     }`}
                   >
-                    <span className="text-5xl sm:text-6xl">
-                      {bookPicker.displaySymbol.icon}
-                    </span>
+                    {bookPicker.displaySymbol.imageSrc ? (
+                      <img
+                        src={bookPicker.displaySymbol.imageSrc}
+                        alt={bookPicker.displaySymbol.label}
+                        className="h-20 w-20 sm:h-24 sm:w-24 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.65)]"
+                      />
+                    ) : (
+                      <span className="text-5xl sm:text-6xl">
+                        {bookPicker.displaySymbol.icon}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-2.5 text-sm font-black uppercase tracking-wider text-cyan-200">
                     {bookPicker.displaySymbol.label}
