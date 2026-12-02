@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Search, Sparkles, SearchX, Trophy, X, Zap } from "lucide-react";
 import { GAMES, type GameItem } from "@/data/games";
 import { useCasino } from "@/context/CasinoContext";
@@ -121,14 +121,18 @@ export default function GameCatalog() {
     setDepositModalOpen,
   } = useCasino();
   const [selectedFilter, setSelectedFilter] = useState<CatalogFilter>("all");
+  const prevActiveNavRef = useRef(activeNav);
 
+  // Only sync catalog filter when user explicitly switches left sidebar navigation
   useEffect(() => {
+    if (prevActiveNavRef.current === activeNav) return;
+    prevActiveNavRef.current = activeNav;
     if (activeNav === "LIVE CASINO") {
       setSelectedFilter("live");
-    } else if (activeNav === "SLOTS" && selectedFilter === "live") {
+    } else if (activeNav === "SLOTS") {
       setSelectedFilter("all");
     }
-  }, [activeNav, selectedFilter]);
+  }, [activeNav]);
 
   const categoryFilteredGames = useMemo(() => {
     return GAMES.filter((game) => {
@@ -168,8 +172,8 @@ export default function GameCatalog() {
   return (
     <div className="space-y-8">
       {/* Game Catalog Section */}
-      <section id="game-catalog" className="space-y-4">
-        <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+      <section id="game-catalog" className="relative z-10 space-y-4">
+        <div className="relative z-10 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
           {/* Catalog Title */}
           <div className="flex items-center gap-2.5 shrink-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400/20 to-sky-500/20 border border-amber-400/30">
@@ -200,7 +204,12 @@ export default function GameCatalog() {
                   <button
                     key={filter.id}
                     type="button"
-                    onClick={() => setSelectedFilter(filter.id)}
+                    onClick={() => {
+                      setSelectedFilter(filter.id);
+                      if (trimmedQuery.length === 0) {
+                        setSearchActive(false);
+                      }
+                    }}
                     className={`rounded-xl px-3.5 py-2 text-xs font-extrabold transition cursor-pointer ${
                       active
                         ? "bg-gradient-to-r from-amber-400 to-sky-400 text-slate-950 shadow-[0_0_16px_rgba(56,189,248,0.3)]"
@@ -218,8 +227,11 @@ export default function GameCatalog() {
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
+                autoComplete="off"
+                spellCheck={false}
                 value={searchQuery}
                 onFocus={() => setSearchActive(true)}
+                onClick={() => setSearchActive(true)}
                 onChange={(e) => {
                   setSearchActive(true);
                   setSearchQuery(e.target.value);

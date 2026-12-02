@@ -287,8 +287,11 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [isAccountBlocked, setIsAccountBlocked] = useState(false);
   const [accountBlockReason, setAccountBlockReason] = useState<string | null>(null);
 
-  // Hydrate persisted state from localStorage
+  // Hydrate persisted state from localStorage + collapse sidebar on mobile screens
   useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
     try {
       const savedBalance = localStorage.getItem(STORAGE_KEY_BALANCE_RUB);
       if (savedBalance !== null) {
