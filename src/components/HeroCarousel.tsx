@@ -205,6 +205,7 @@ export default function HeroCarousel() {
                       <img
                         src={`/games/${slide.gameSlug}.png`}
                         alt={slide.title}
+                        decoding="async"
                         draggable={false}
                         className="h-full w-full object-cover object-center"
                       />

@@ -145,6 +145,40 @@ function playWheelTone(freq: number, dur = 0.08, vol = 0.05) {
   }
 }
 
+const WheelCountdown = React.memo(function WheelCountdown({
+  targetTs,
+  onComplete,
+}: {
+  targetTs: number;
+  onComplete: () => void;
+}) {
+  const [remainingMs, setRemainingMs] = useState<number>(() =>
+    Math.max(0, targetTs - Date.now())
+  );
+
+  useEffect(() => {
+    const update = () => {
+      const left = Math.max(0, targetTs - Date.now());
+      setRemainingMs(left);
+      if (left <= 0) {
+        onComplete();
+      }
+    };
+    update();
+    const interval = setInterval(update, 1000);
+    return () => clearInterval(interval);
+  }, [targetTs, onComplete]);
+
+  return (
+    <>
+      <Clock className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 stroke-[2.6]" />
+      <span className="text-base sm:text-lg font-black tabular-nums tracking-wider">
+        {formatCountdown(remainingMs)}
+      </span>
+    </>
+  );
+});
+
 export default function BonusWheel() {
   const { user, setAuthModalOpen, awardWheelPrize, currencyInfo } = useCasino();
 
@@ -154,7 +188,7 @@ export default function BonusWheel() {
   );
 
   const [lastSpinTs, setLastSpinTs] = useState<number>(0);
-  const [nowTs, setNowTs] = useState<number>(() => Date.now());
+  const [cooldownDoneTick, setCooldownDoneTick] = useState<number>(0);
   const [rotation, setRotation] = useState<number>(0);
   const [isSpinning, setIsSpinning] = useState<boolean>(false);
   const [resultBanner, setResultBanner] = useState<{
@@ -174,18 +208,19 @@ export default function BonusWheel() {
   }, [storageKey]);
 
   useEffect(() => {
-    const interval = setInterval(() => setNowTs(Date.now()), 1000);
-    return () => clearInterval(interval);
-  }, []);
-
-  useEffect(() => {
     return () => {
       if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
     };
   }, []);
 
-  const remainingMs = Math.max(0, lastSpinTs + COOLDOWN_MS - nowTs);
-  const canSpin = !isSpinning && remainingMs <= 0;
+  const targetCooldownTs = lastSpinTs + COOLDOWN_MS;
+  const isCoolingDown =
+    lastSpinTs > 0 && targetCooldownTs > Date.now() && cooldownDoneTick >= 0;
+  const canSpin = !isSpinning && !isCoolingDown;
+
+  const handleCooldownComplete = React.useCallback(() => {
+    setCooldownDoneTick((v) => v + 1);
+  }, []);
 
   const handleSpin = () => {
     if (!user.isLoggedIn) {
@@ -212,7 +247,6 @@ export default function BonusWheel() {
 
     const spinTs = Date.now();
     setLastSpinTs(spinTs);
-    setNowTs(spinTs);
     try {
       localStorage.setItem(storageKey, String(spinTs));
     } catch {
@@ -277,13 +311,14 @@ export default function BonusWheel() {
             <img
               src="/bonuses/wheel-scene.webp"
               alt="Колесо фортуны GAMERU"
+              decoding="async"
               draggable={false}
               className="h-full w-full object-cover select-none pointer-events-none"
             />
 
             {/* Exact Inner Spinning Wheel Disc (aligned to cx=50%, cy=48.3%, d=62.4%) */}
             <div
-              className="absolute z-10 rounded-full overflow-hidden"
+              className="absolute z-10 rounded-full overflow-hidden will-change-transform"
               style={{
                 left: "50%",
                 top: "48.3%",
@@ -298,6 +333,7 @@ export default function BonusWheel() {
               <img
                 src="/bonuses/wheel-disc.png"
                 alt="Секторы колеса фортуны"
+                decoding="async"
                 draggable={false}
                 className="h-full w-full object-contain select-none pointer-events-none"
               />
@@ -389,12 +425,10 @@ export default function BonusWheel() {
                     КРУТИТЬ
                   </span>
                 ) : (
-                  <>
-                    <Clock className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 stroke-[2.6]" />
-                    <span className="text-base sm:text-lg font-black tabular-nums tracking-wider">
-                      {formatCountdown(remainingMs)}
-                    </span>
-                  </>
+                  <WheelCountdown
+                    targetTs={targetCooldownTs}
+                    onComplete={handleCooldownComplete}
+                  />
                 )}
               </span>
             </button>

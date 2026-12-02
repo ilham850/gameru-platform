@@ -32,7 +32,7 @@ interface GameCardProps {
   game: GameItem;
 }
 
-export default function GameCard({ game }: GameCardProps) {
+function GameCard({ game }: GameCardProps) {
   const locked = isGameLocked(game);
   const [lockedNotice, setLockedNotice] = useState<boolean>(false);
   const [onlineCount, setOnlineCount] = useState<number>(() =>
@@ -75,7 +75,7 @@ export default function GameCard({ game }: GameCardProps) {
           setTimeout(() => setLockedNotice(false), 2400);
         }}
         aria-disabled="true"
-        className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#090f1f] text-left opacity-80 transition-all duration-200 hover:border-amber-400/30 cursor-not-allowed"
+        className="game-card-perf group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#090f1f] text-left opacity-80 transition-transform duration-200 hover:border-amber-400/30 cursor-not-allowed"
       >
         {/* Dimmed Game Cover Image */}
         <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#070b14]">
@@ -83,6 +83,7 @@ export default function GameCard({ game }: GameCardProps) {
             src={`/games/${game.slug}.png`}
             alt={game.title}
             loading="lazy"
+            decoding="async"
             className="h-full w-full object-cover object-center brightness-[0.45] grayscale-[35%]"
           />
 
@@ -118,6 +119,8 @@ export default function GameCard({ game }: GameCardProps) {
             <img
               src="/buttons/play_btn.png"
               alt="Недоступно"
+              loading="lazy"
+              decoding="async"
               draggable={false}
               className="h-9 sm:h-10 w-full object-contain opacity-35 grayscale pointer-events-none select-none"
             />
@@ -130,7 +133,7 @@ export default function GameCard({ game }: GameCardProps) {
   return (
     <Link
       href={`/game/${game.slug}`}
-      className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#090f1f] transition-all duration-300 hover:-translate-y-1.5 hover:border-amber-400/55 hover:shadow-[0_14px_34px_rgba(0,0,0,0.65),0_0_24px_rgba(251,191,36,0.18)]"
+      className="game-card-perf group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#090f1f] transition-transform duration-200 sm:hover:-translate-y-1.5 hover:border-amber-400/55 sm:hover:shadow-[0_14px_34px_rgba(0,0,0,0.65),0_0_24px_rgba(251,191,36,0.18)]"
     >
       {/* Full-bleed Game Cover Image */}
       <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#070b14]">
@@ -138,7 +141,8 @@ export default function GameCard({ game }: GameCardProps) {
           src={`/games/${game.slug}.png`}
           alt={game.title}
           loading="lazy"
-          className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+          decoding="async"
+          className="h-full w-full object-cover object-center transition-transform duration-300 sm:group-hover:scale-105"
         />
 
         {/* Subtle Top/Bottom Readability Vignette */}
@@ -183,7 +187,7 @@ export default function GameCard({ game }: GameCardProps) {
               className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums leading-none text-emerald-300"
             >
               <span className="relative flex h-1.5 w-1.5">
-                <span className="animate-online-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="animate-online-ping hidden sm:inline-flex absolute h-full w-full rounded-full bg-emerald-400 opacity-75" />
                 <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
               </span>
               <span>{onlineCount}</span>
@@ -198,11 +202,15 @@ export default function GameCard({ game }: GameCardProps) {
           <img
             src="/buttons/play_btn.png"
             alt="ИГРАТЬ"
+            loading="lazy"
+            decoding="async"
             draggable={false}
-            className="h-9 sm:h-10 w-full object-contain drop-shadow-[0_4px_10px_rgba(251,191,36,0.28)] transition-all duration-200 group-hover:scale-[1.03] group-hover:brightness-110 group-hover:drop-shadow-[0_0_16px_rgba(251,191,36,0.5)] group-active:scale-[0.97] pointer-events-none select-none"
+            className="h-9 sm:h-10 w-full object-contain sm:drop-shadow-[0_4px_10px_rgba(251,191,36,0.28)] transition-transform duration-200 group-hover:scale-[1.03] group-active:scale-[0.97] pointer-events-none select-none"
           />
         </div>
       </div>
     </Link>
   );
 }
+
+export default React.memo(GameCard);

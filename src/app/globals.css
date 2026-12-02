@@ -21,6 +21,23 @@
     color: #f8fafc;
     font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
     overflow-x: clip;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Mobile GPU performance optimizations (100dvh, max-width: 768px) */
+@media (max-width: 768px) {
+  .backdrop-blur-sm,
+  .backdrop-blur-md,
+  .backdrop-blur-lg,
+  .backdrop-blur-xl {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .game-card-perf {
+    content-visibility: auto;
+    contain-intrinsic-size: 180px 310px;
   }
 }
 
