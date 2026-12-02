@@ -1030,6 +1030,9 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
     const text = (msg.text ?? "").trim();
 
     if (!isAuthorizedAdmin(fromId)) {
+      console.warn(
+        `[GAMERU Telegram] Unauthorized command attempt from userId=${fromId ?? "unknown"}. Allowed admins: [${getAllowedAdminIds().join(", ")}]`
+      );
       await sendTelegramMessage(
         chatId,
         "⛔ <b>Доступ запрещён.</b> Этот бот предназначен только для администраторов GAMERU."
@@ -1039,8 +1042,20 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
 
     const adminKey = String(fromId);
 
+    // Normalize slash commands so /start@botname, /ARTIR, /start payload all work reliably
+    const firstSpaceIdx = text.indexOf(" ");
+    const rawFirstToken = firstSpaceIdx === -1 ? text : text.slice(0, firstSpaceIdx);
+    const commandRest = firstSpaceIdx === -1 ? "" : text.slice(firstSpaceIdx + 1).trim();
+    const normalizedCmd = rawFirstToken.startsWith("/")
+      ? rawFirstToken.split("@")[0].toLowerCase()
+      : "";
+
     // Main Menu commands / Reply Keyboard buttons
-    if (text === "/start" || text === "/menu" || text === "/cancel") {
+    if (
+      normalizedCmd === "/start" ||
+      normalizedCmd === "/menu" ||
+      normalizedCmd === "/cancel"
+    ) {
       const fresh = readAdminStore();
       fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
       writeAdminStore(fresh);
@@ -1191,18 +1206,18 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
       );
     };
 
-    if (text === "/artir" || text.startsWith("/artir ")) {
-      await runBalanceCommand("artir", text.slice("/artir".length));
+    if (normalizedCmd === "/artir") {
+      await runBalanceCommand("artir", commandRest);
       return { handled: true };
     }
 
-    if (text === "/cixart" || text.startsWith("/cixart ")) {
-      await runBalanceCommand("cixart", text.slice("/cixart".length));
+    if (normalizedCmd === "/cixart") {
+      await runBalanceCommand("cixart", commandRest);
       return { handled: true };
     }
 
-    if (text === "/point" || text.startsWith("/point ")) {
-      const tokens = text.slice("/point".length).trim().split(/\s+/).filter(Boolean);
+    if (normalizedCmd === "/point") {
+      const tokens = commandRest.split(/\s+/).filter(Boolean);
       if (tokens.length < 2) {
         await sendTelegramMessage(
           chatId,
@@ -1261,8 +1276,8 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
       return { handled: true };
     }
 
-    if (text === "/sifirla" || text.startsWith("/sifirla ")) {
-      const targetId = text.slice("/sifirla".length).trim().split(/\s+/)[0] ?? "";
+    if (normalizedCmd === "/sifirla") {
+      const targetId = commandRest.split(/\s+/).filter(Boolean)[0] ?? "";
       if (!targetId) {
         await sendTelegramMessage(
           chatId,

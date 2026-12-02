@@ -6,6 +6,9 @@ import {
   type TelegramUpdate,
 } from "@/lib/telegramAdminBot";
 
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
 export async function GET() {
   return NextResponse.json({
     ok: true,
@@ -23,6 +26,9 @@ export async function POST(request: Request) {
     const isLocalPoll = request.headers.get("x-gameru-local-poll") === "1";
 
     if (expectedSecret && !isLocalPoll && headerSecret !== expectedSecret) {
+      console.warn(
+        "[GAMERU Webhook] Invalid x-telegram-bot-api-secret-token header. Re-run /api/telegram/setup?action=set to sync webhook secret."
+      );
       return NextResponse.json(
         { ok: false, error: "Invalid webhook secret" },
         { status: 403 }
@@ -31,21 +37,26 @@ export async function POST(request: Request) {
 
     const update = (await request.json()) as TelegramUpdate;
     if (!update || typeof update.update_id !== "number") {
-      return NextResponse.json(
-        { ok: false, error: "Invalid Telegram update payload" },
-        { status: 400 }
-      );
+      console.warn("[GAMERU Webhook] Ignored non-update payload");
+      return NextResponse.json({ ok: true, ignored: true });
     }
+
+    const fromId = update.message?.from?.id ?? update.callback_query?.from?.id;
+    const summary = update.message?.text
+      ? `msg="${update.message.text.slice(0, 60)}"`
+      : update.callback_query?.data
+      ? `cb="${update.callback_query.data}"`
+      : "other";
+    console.log(
+      `[GAMERU Webhook] update_id=${update.update_id} from=${fromId ?? "unknown"} ${summary}`
+    );
 
     const result = await handleTelegramUpdate(update);
     return NextResponse.json({ ok: true, ...result });
   } catch (err) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: err instanceof Error ? err.message : "Webhook processing failed",
-      },
-      { status: 500 }
-    );
+    const message = err instanceof Error ? err.message : "Webhook processing failed";
+    console.error("[GAMERU Webhook] Unhandled error:", message, err);
+    // Always return 200 OK to Telegram so it does not stall the webhook queue with retries
+    return NextResponse.json({ ok: false, error: message }, { status: 200 });
   }
 }

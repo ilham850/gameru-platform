@@ -7,6 +7,9 @@ import {
   getTelegramBotToken,
 } from "@/lib/telegramAdminBot";
 
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
 function resolveDeploymentOrigin(request: Request): string {
   const prodUrl = (process.env.VERCEL_PROJECT_PRODUCTION_URL ?? "").trim();
   if (prodUrl) {
