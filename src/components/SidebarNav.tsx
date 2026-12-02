@@ -2,7 +2,7 @@
 
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X, ChevronRight, Sparkles, Send, LogIn } from "lucide-react";
+import { X, ChevronRight, Sparkles, Send } from "lucide-react";
 import { useCasino, type NavSection } from "@/context/CasinoContext";
 import { GAMES } from "@/data/games";
 
@@ -155,10 +155,15 @@ export default function SidebarNav() {
                   setSidebarOpen(false);
                 }
               }}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-sky-400 px-4 py-3 text-xs font-black uppercase tracking-wider text-slate-950 shadow-[0_0_20px_rgba(251,191,36,0.28)] transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
+              aria-label="Войти"
+              className="group flex w-full items-center justify-center transition-all duration-200 hover:scale-[1.03] hover:brightness-110 active:scale-[0.97] cursor-pointer"
             >
-              <LogIn className="h-4 w-4 shrink-0" />
-              <span>Войти</span>
+              <img
+                src="/buttons/login_btn.png"
+                alt="ВОЙТИ"
+                draggable={false}
+                className="h-12 w-full object-contain drop-shadow-[0_4px_14px_rgba(251,191,36,0.35)] pointer-events-none select-none"
+              />
             </button>
           )}
         </div>

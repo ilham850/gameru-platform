@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Clock, Gift, CheckCircle2, Lock } from "lucide-react";
+import { Clock, CheckCircle2 } from "lucide-react";
 import { useCasino } from "@/context/CasinoContext";
 
 interface WheelSector {
@@ -345,33 +345,60 @@ export default function BonusWheel() {
           </div>
         </div>
 
-        {/* Centered Spin CTA Button directly below Wheel */}
+        {/* Centered 3D Golden PNG Spin CTA / Timer Button directly below Wheel */}
         <div className="flex flex-col items-center gap-3 w-full max-w-sm">
-          <button
-            type="button"
-            disabled={isSpinning || (user.isLoggedIn && !canSpin)}
-            onClick={handleSpin}
-            className="glow-gold inline-flex h-12 min-w-[220px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-8 text-xs sm:text-sm font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50 cursor-pointer"
-          >
-            {isSpinning ? (
-              <span>КРУТИТСЯ...</span>
-            ) : !user.isLoggedIn ? (
-              <>
-                <Lock className="h-4 w-4" />
-                <span>ВОЙТИ И КРУТИТЬ</span>
-              </>
-            ) : canSpin ? (
-              <>
-                <Gift className="h-4 w-4" />
-                <span>КРУТИТЬ</span>
-              </>
-            ) : (
-              <>
-                <Clock className="h-4 w-4" />
-                <span>{formatCountdown(remainingMs)}</span>
-              </>
-            )}
-          </button>
+          {!user.isLoggedIn ? (
+            <button
+              type="button"
+              onClick={handleSpin}
+              aria-label="Войти и крутить"
+              className="group inline-flex items-center justify-center transition-all duration-200 hover:scale-[1.03] hover:brightness-110 active:scale-[0.97] cursor-pointer"
+            >
+              <img
+                src="/buttons/login_spin_btn.png"
+                alt="ВОЙТИ И КРУТИТЬ"
+                draggable={false}
+                className="h-14 sm:h-16 w-auto max-w-[260px] object-contain drop-shadow-[0_6px_18px_rgba(251,191,36,0.4)] pointer-events-none select-none"
+              />
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={isSpinning || !canSpin}
+              onClick={handleSpin}
+              aria-label={canSpin ? "Крутить колесо" : "Доступно через 24 часа"}
+              className={`group relative inline-flex h-14 sm:h-16 w-[240px] sm:w-[260px] items-center justify-center transition-all duration-200 ${
+                canSpin && !isSpinning
+                  ? "hover:scale-[1.03] hover:brightness-110 active:scale-[0.97] cursor-pointer"
+                  : "opacity-90 cursor-not-allowed"
+              }`}
+            >
+              <img
+                src="/buttons/gold_blank_btn.png"
+                alt=""
+                draggable={false}
+                className="h-full w-full object-contain drop-shadow-[0_6px_18px_rgba(251,191,36,0.38)] pointer-events-none select-none"
+              />
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-[#0c2364] drop-shadow-[0_1px_0_rgba(255,236,179,0.75)]">
+                {isSpinning ? (
+                  <span className="text-sm sm:text-base font-black uppercase tracking-widest">
+                    КРУТИТСЯ...
+                  </span>
+                ) : canSpin ? (
+                  <span className="text-base sm:text-lg font-black uppercase tracking-widest">
+                    КРУТИТЬ
+                  </span>
+                ) : (
+                  <>
+                    <Clock className="h-4 w-4 sm:h-5 sm:w-5 shrink-0 stroke-[2.6]" />
+                    <span className="text-base sm:text-lg font-black tabular-nums tracking-wider">
+                      {formatCountdown(remainingMs)}
+                    </span>
+                  </>
+                )}
+              </span>
+            </button>
+          )}
 
           {resultBanner && (
             <div className="flex w-full items-start gap-2.5 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-left text-xs sm:text-sm text-emerald-100">
