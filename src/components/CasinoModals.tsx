@@ -3,8 +3,6 @@
 import React, { useEffect, useState } from "react";
 import {
   X,
-  Wallet,
-  CreditCard,
   QrCode,
   CheckCircle2,
   User,
@@ -358,10 +356,12 @@ export default function CasinoModals() {
           >
             {/* Header */}
             <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400/15 text-amber-400">
-                  <Wallet className="h-5 w-5" />
-                </div>
+              <div className="flex items-center gap-3">
+                <img
+                  src="/icons/wallet.png"
+                  alt="Кошелёк"
+                  className="h-10 w-10 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.35)]"
+                />
                 <div>
                   <h3 className="text-base font-black text-white">
                     {cashierTab === "withdraw"
@@ -510,20 +510,22 @@ export default function CasinoModals() {
                     Способ оплаты
                   </label>
                   <div className="mt-2 grid grid-cols-2 gap-2.5">
-                    {/* Button 1: КАРТА */}
+                    {/* Button 1: КАРТА (PNG asset) */}
                     <button
                       type="button"
                       onClick={handleSelectCardMethod}
-                      className={`flex h-14 items-center justify-center gap-2.5 rounded-xl border-2 px-4 transition cursor-pointer ${
+                      aria-label="КАРТА"
+                      className={`flex h-14 items-center justify-center rounded-xl px-2 transition cursor-pointer ${
                         !isQrSelected
-                          ? "border-amber-400 bg-gradient-to-b from-[#1a1333] via-[#121933] to-[#0a1024] text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.22)]"
-                          : "border-white/10 bg-[#0a1124] text-slate-300 hover:border-amber-400/40 hover:text-amber-200"
+                          ? "scale-[1.02] drop-shadow-[0_0_16px_rgba(251,191,36,0.45)]"
+                          : "opacity-70 hover:opacity-100"
                       }`}
                     >
-                      <CreditCard className="h-5 w-5 text-amber-400" />
-                      <span className="text-sm font-black uppercase tracking-widest">
-                        КАРТА
-                      </span>
+                      <img
+                        src="/buttons/pay_card.png"
+                        alt="КАРТА"
+                        className="h-12 w-auto max-w-full object-contain"
+                      />
                     </button>
 
                     {/* Button 2: QR (uses /buttons/pay_qr.png automatically if present, otherwise royal-gold QR button) */}
