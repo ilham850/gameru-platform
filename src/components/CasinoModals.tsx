@@ -19,6 +19,7 @@ import {
   Lock,
 } from "lucide-react";
 import { type CurrencyCode, useCasino } from "@/context/CasinoContext";
+import ProfileModal from "@/components/ProfileModal";
 
 interface PaymentChannelConfig {
   currency: CurrencyCode;
@@ -123,11 +124,12 @@ export default function CasinoModals() {
     logout,
     depositModalOpen,
     setDepositModalOpen,
+    cashierTab,
+    setCashierTab,
     authModalOpen,
     setAuthModalOpen,
   } = useCasino();
 
-  const [cashierTab, setCashierTab] = useState<"deposit" | "withdraw" | "history">("deposit");
   const [amountInput, setAmountInput] = useState<string>("");
   const [withdrawTarget, setWithdrawTarget] = useState<string>("");
   const [cashierError, setCashierError] = useState<string | null>(null);
@@ -417,6 +419,8 @@ export default function CasinoModals() {
 
   return (
     <>
+      <ProfileModal />
+
       {/* Account Blocked Overlay (controlled via Telegram Admin Bot) */}
       {isAccountBlocked && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4 backdrop-blur-md">

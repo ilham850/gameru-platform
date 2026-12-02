@@ -89,13 +89,17 @@ export interface NotificationItem {
 }
 
 interface UserProfile {
+  id: string;
   isLoggedIn: boolean;
   username: string;
   email: string;
+  avatarUrl?: string;
   vipLevel: string;
   totalSpins: number;
   totalWonRub: number;
 }
+
+export type CashierTab = "deposit" | "withdraw" | "history";
 
 interface CasinoContextValue {
   currency: CurrencyCode;
@@ -118,6 +122,7 @@ interface CasinoContextValue {
     password: string
   ) => { ok: boolean; error?: string };
   logout: () => void;
+  updateAvatar: (dataUrl: string) => void;
   recordSpinStats: (wonAmountInCurrentCurrency: number, gameTitle?: string, gameSlug?: string) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
@@ -133,6 +138,11 @@ interface CasinoContextValue {
   addTransaction: (tx: Omit<TransactionRecord, "id" | "createdAt">) => void;
   depositModalOpen: boolean;
   setDepositModalOpen: (open: boolean) => void;
+  cashierTab: CashierTab;
+  setCashierTab: (tab: CashierTab) => void;
+  openCashier: (tab?: CashierTab) => void;
+  profileModalOpen: boolean;
+  setProfileModalOpen: (open: boolean) => void;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
   notifications: NotificationItem[];
@@ -287,6 +297,7 @@ const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
 const DEFAULT_BALANCE_RUB = 125000.0;
 
 const DEFAULT_USER: UserProfile = {
+  id: "100482",
   isLoggedIn: false,
   username: "Гость",
   email: "",
@@ -294,6 +305,10 @@ const DEFAULT_USER: UserProfile = {
   totalSpins: 0,
   totalWonRub: 0,
 };
+
+function generateUserId(): string {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
 
 export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [balanceRub, setBalanceRub] = useState<number>(DEFAULT_BALANCE_RUB);
@@ -308,6 +323,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [winners, setWinners] = useState<TopWinner[]>(INITIAL_TOP_WINNERS);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [depositModalOpen, setDepositModalOpen] = useState(false);
+  const [cashierTab, setCashierTab] = useState<CashierTab>("deposit");
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [notifications, setNotifications] =
     useState<NotificationItem[]>(DEFAULT_NOTIFICATIONS);
@@ -337,7 +354,12 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       }
       const savedUser = localStorage.getItem(STORAGE_KEY_USER);
       if (savedUser) {
-        setUser(JSON.parse(savedUser));
+        const parsedUser = JSON.parse(savedUser) as Partial<UserProfile>;
+        setUser({
+          ...DEFAULT_USER,
+          ...parsedUser,
+          id: parsedUser.id || DEFAULT_USER.id,
+        });
       }
       const savedAccounts = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
       if (savedAccounts) {
@@ -674,8 +696,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         email: cleanEmail,
         password,
       };
+      const newUserId = generateUserId();
       setAccounts((prev) => [...prev, newAcc]);
       setUser({
+        id: newUserId,
         isLoggedIn: true,
         username: cleanUser,
         email: cleanEmail,
@@ -776,6 +800,18 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const updateAvatar = useCallback((dataUrl: string) => {
+    setUser((prev) => ({
+      ...prev,
+      avatarUrl: dataUrl,
+    }));
+  }, []);
+
+  const openCashier = useCallback((tab: CashierTab = "deposit") => {
+    setCashierTab(tab);
+    setDepositModalOpen(true);
+  }, []);
+
   const recordSpinStats = useCallback(
     (wonAmountInCurrentCurrency: number, gameTitle?: string, gameSlug?: string) => {
       const wonRub = wonAmountInCurrentCurrency / currencyInfo.rateFromRub;
@@ -825,6 +861,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         login,
         register,
         logout,
+        updateAvatar,
         recordSpinStats,
         searchQuery,
         setSearchQuery,
@@ -840,6 +877,11 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         addTransaction,
         depositModalOpen,
         setDepositModalOpen,
+        cashierTab,
+        setCashierTab,
+        openCashier,
+        profileModalOpen,
+        setProfileModalOpen,
         authModalOpen,
         setAuthModalOpen,
         notifications,

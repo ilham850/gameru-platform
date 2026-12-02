@@ -37,11 +37,13 @@ const SIDEBAR_ITEMS: {
 
 export default function SidebarNav() {
   const {
+    user,
     activeNav,
     setActiveNav,
     sidebarOpen,
     setSidebarOpen,
     setDepositModalOpen,
+    setProfileModalOpen,
   } = useCasino();
 
   const pathname = usePathname();
@@ -94,6 +96,48 @@ export default function SidebarNav() {
             className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-white/5 hover:text-white lg:hidden cursor-pointer"
           >
             <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Profile Block in Left Sidebar (Avatar + Nick + Muted ID + Right Arrow >) */}
+        <div className="border-b border-white/10 p-3">
+          <button
+            type="button"
+            onClick={() => {
+              setProfileModalOpen(true);
+              if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                setSidebarOpen(false);
+              }
+            }}
+            className="group flex w-full items-center gap-3 rounded-2xl border border-amber-400/25 bg-gradient-to-r from-[#121e3b] via-[#0f1830] to-[#0b1326] px-3 py-2.5 text-left transition hover:border-amber-400/55 hover:shadow-[0_0_18px_rgba(251,191,36,0.18)] cursor-pointer"
+          >
+            <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-400/50 bg-gradient-to-br from-amber-400/20 to-sky-500/20">
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.username}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="text-sm font-black text-amber-300">
+                  {(user.username.trim()[0] || "G").toUpperCase()}
+                </span>
+              )}
+              {user.isLoggedIn && (
+                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border border-[#0f1830] bg-emerald-400" />
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-black text-white group-hover:text-amber-300 transition">
+                {user.username}
+              </p>
+              <p className="truncate text-[10px] font-medium text-slate-400/80">
+                ID: {user.id}
+              </p>
+            </div>
+
+            <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-amber-300" />
           </button>
         </div>
 

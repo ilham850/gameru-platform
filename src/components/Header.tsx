@@ -225,27 +225,22 @@ export default function Header() {
             />
           </button>
 
-          {/* Auth PNG Button (RU) */}
-          <button
-            type="button"
-            onClick={() => setAuthModalOpen(true)}
-            aria-label="Вход / Регистрация"
-            title={
-              user.isLoggedIn
-                ? `Профиль (${user.username})`
-                : "Вход / Регистрация"
-            }
-            className="relative flex min-h-[44px] h-11 sm:h-12 shrink-0 items-center justify-center rounded-xl transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98] cursor-pointer"
-          >
-            <img
-              src="/buttons/auth_btn.png?v=ru2"
-              alt="Вход / Регистрация"
-              className="h-11 sm:h-12 w-auto object-contain drop-shadow-[0_0_14px_rgba(251,191,36,0.32)]"
-            />
-            {user.isLoggedIn && (
-              <span className="absolute -top-0.5 -right-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border-2 border-[#080e1d] bg-emerald-400 shadow" />
-            )}
-          </button>
+          {/* Auth PNG Button (RU) — hidden automatically once user is logged in */}
+          {!user.isLoggedIn && (
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              aria-label="Вход / Регистрация"
+              title="Вход / Регистрация"
+              className="relative flex min-h-[44px] h-11 sm:h-12 shrink-0 items-center justify-center rounded-xl transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98] cursor-pointer"
+            >
+              <img
+                src="/buttons/auth_btn.png?v=ru2"
+                alt="Вход / Регистрация"
+                className="h-11 sm:h-12 w-auto object-contain drop-shadow-[0_0_14px_rgba(251,191,36,0.32)]"
+              />
+            </button>
+          )}
         </div>
       </div>
 
