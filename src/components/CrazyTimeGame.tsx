@@ -144,6 +144,29 @@ const BET_ORDER: SectorId[] = [
   "crazy_time",
 ];
 
+const NUMBER_SECTORS: SectorId[] = ["1", "2", "5", "10"];
+const BONUS_SECTORS: SectorId[] = ["coin_flip", "cash_hunt", "pachinko", "crazy_time"];
+
+const CRAZY_TIME_CHIPS: Record<"USD" | "AZN" | "RUB", number[]> = {
+  USD: [0.2, 1, 5, 10, 25, 50, 100],
+  AZN: [0.35, 2, 10, 20, 50, 100, 170],
+  RUB: [20, 100, 500, 1000, 2500, 5000, 9000],
+};
+
+const CHIP_COLORS = [
+  "from-sky-400 to-blue-600 border-sky-200 text-white",
+  "from-emerald-400 to-teal-600 border-emerald-200 text-slate-950",
+  "from-rose-400 to-red-600 border-rose-200 text-white",
+  "from-indigo-400 to-violet-600 border-indigo-200 text-white",
+  "from-amber-300 to-orange-500 border-amber-100 text-slate-950",
+  "from-fuchsia-400 to-purple-700 border-fuchsia-200 text-white",
+  "from-yellow-300 via-amber-400 to-yellow-600 border-yellow-100 text-slate-950",
+];
+
+function formatChipValue(val: number): string {
+  return val < 1 ? val.toFixed(2) : String(val);
+}
+
 // Repeated vertical strips for smooth Top Slot reel scrolling
 const LEFT_REEL_STRIP: SectorId[] = [
   ...BET_ORDER,
@@ -239,7 +262,8 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
 
   const [phase, setPhase] = useState<RoundPhase>("betting");
   const [countdown, setCountdown] = useState<number>(12);
-  const [selectedChipIdx, setSelectedChipIdx] = useState<number>(1);
+  const [selectedChipIdx, setSelectedChipIdx] = useState<number>(0);
+  const [chipMenuOpen, setChipMenuOpen] = useState<boolean>(false);
   const [bets, setBets] = useState<Partial<Record<SectorId, number>>>({});
   const [lastBets, setLastBets] = useState<Partial<Record<SectorId, number>>>({});
   const [wheelRotation, setWheelRotation] = useState<number>(0);
@@ -292,9 +316,10 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
 
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const currencyRef = useRef<HTMLDivElement | null>(null);
+  const chipMenuRef = useRef<HTMLDivElement | null>(null);
   const roundLockRef = useRef<boolean>(false);
 
-  const chipSteps = currencyInfo.betSteps.slice(0, 6);
+  const chipSteps = CRAZY_TIME_CHIPS[currency];
   const safeChipIdx = Math.min(selectedChipIdx, chipSteps.length - 1);
   const activeChip = chipSteps[safeChipIdx];
 
@@ -310,6 +335,9 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
     const onOutside = (e: MouseEvent) => {
       if (currencyRef.current && !currencyRef.current.contains(e.target as Node)) {
         setCurrencyMenuOpen(false);
+      }
+      if (chipMenuRef.current && !chipMenuRef.current.contains(e.target as Node)) {
+        setChipMenuOpen(false);
       }
     };
     document.addEventListener("mousedown", onOutside);
@@ -337,6 +365,7 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
 
   const addBetOnSector = (sector: SectorId) => {
     if (phase !== "betting") return;
+    setChipMenuOpen(false);
     const nextTotal = round2(totalBet + activeChip);
     if (nextTotal > balance) {
       setStatusBanner("Недостаточно средств на балансе!");
@@ -348,6 +377,40 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
       [sector]: round2((prev[sector] ?? 0) + activeChip),
     }));
     if (soundEnabled) playBeep(540, 0.05, "sine", 0.05);
+  };
+
+  const addBetOnGroup = (group: SectorId[]) => {
+    if (phase !== "betting") return;
+    setChipMenuOpen(false);
+    const groupCost = round2(activeChip * group.length);
+    if (round2(totalBet + groupCost) > balance) {
+      setStatusBanner("Недостаточно средств для ставки на все 4 сектора!");
+      setDepositModalOpen(true);
+      return;
+    }
+    setBets((prev) => {
+      const next = { ...prev };
+      for (const sec of group) {
+        next[sec] = round2((next[sec] ?? 0) + activeChip);
+      }
+      return next;
+    });
+    if (soundEnabled) playBeep(640, 0.08, "triangle", 0.06);
+  };
+
+  const handleRepeatLastBets = () => {
+    if (phase !== "betting" || Object.keys(lastBets).length === 0) return;
+    setChipMenuOpen(false);
+    const repeatTotal = round2(
+      Object.values(lastBets).reduce<number>((s, v) => s + (v ?? 0), 0)
+    );
+    if (repeatTotal > balance) {
+      setStatusBanner("Недостаточно средств для повтора прошлой ставки!");
+      setDepositModalOpen(true);
+      return;
+    }
+    setBets({ ...lastBets });
+    if (soundEnabled) playBeep(580, 0.07, "sine", 0.05);
   };
 
   const finalizeRound = useCallback(
@@ -934,76 +997,152 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
         </div>
       </div>
 
-      {/* Betting Board + Chips + Balance Controls */}
-      <div className="mx-auto w-full max-w-[1040px] space-y-2.5 rounded-3xl border border-amber-400/25 bg-[#091124]/92 p-3 sm:p-4 backdrop-blur-md">
-        {/* 8 Betting Spots (4 Numbers + 4 Bonuses) */}
-        <div className="grid grid-cols-4 gap-1.5 sm:gap-2">
-          {BET_ORDER.map((secId) => {
-            const meta = SECTORS[secId];
-            const betOnThis = bets[secId] ?? 0;
-            const isTopBoosted =
-              topSlot?.locked && topSlot.aligned && topSlot.target === secId;
-            const isWinner = winningSector === secId;
-            return (
-              <button
-                key={secId}
-                type="button"
-                disabled={phase !== "betting"}
-                onClick={() => addBetOnSector(secId)}
-                className={`relative flex flex-col items-center justify-center rounded-xl border px-1.5 py-2 sm:py-2.5 transition cursor-pointer disabled:cursor-not-allowed ${
-                  isWinner
-                    ? "border-amber-300 bg-amber-400/25 shadow-[0_0_20px_rgba(251,191,36,0.55)]"
-                    : betOnThis > 0
-                    ? "border-amber-400/75 bg-amber-400/15"
-                    : "border-white/10 bg-[#0f1934] hover:border-amber-400/45"
-                }`}
-              >
-                {isTopBoosted && (
-                  <span className="absolute -top-2 right-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950 shadow">
-                    ×{topSlot.multiplier}x
-                  </span>
-                )}
-                <span
-                  className={`rounded-md px-2 py-0.5 text-[10px] sm:text-xs font-black ${meta.pillBg}`}
-                >
-                  {meta.label}
-                </span>
-                <span className="mt-1 text-[9px] font-bold text-slate-400">
-                  {meta.kind === "number" ? `${meta.basePayout}:1` : "БОНУС"}
-                </span>
-                {betOnThis > 0 && (
-                  <span className="mt-1 rounded-full border border-amber-300/60 bg-black/65 px-2 py-0.5 text-[9px] font-black tabular-nums text-amber-300">
-                    {betOnThis.toLocaleString("ru-RU")} {currencyInfo.symbol}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+      {/* Betting Board: Left 2x2 Numbers + Center Round Button | Right 2x2 Bonuses + Center Round Button */}
+      <div className="mx-auto w-full max-w-[1040px] space-y-3 rounded-3xl border border-amber-400/25 bg-[#091124]/92 p-3 sm:p-4 backdrop-blur-md">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {/* LEFT BLOCK: Numbers (1, 2 top; 5, 10 bottom) + Center Round Distribute Button */}
+          <div className="relative rounded-2xl border border-sky-400/20 bg-[#070d1c]/75 p-2">
+            <div className="grid grid-cols-2 gap-2">
+              {NUMBER_SECTORS.map((secId) => {
+                const meta = SECTORS[secId];
+                const betOnThis = bets[secId] ?? 0;
+                const isTopBoosted =
+                  topSlot?.locked && topSlot.aligned && topSlot.target === secId;
+                const isWinner = winningSector === secId;
+                return (
+                  <button
+                    key={secId}
+                    type="button"
+                    disabled={phase !== "betting"}
+                    onClick={() => addBetOnSector(secId)}
+                    className={`relative flex min-h-[70px] sm:min-h-[78px] flex-col items-center justify-center rounded-xl border px-2 py-2 transition cursor-pointer disabled:cursor-not-allowed ${
+                      isWinner
+                        ? "border-amber-300 bg-amber-400/25 shadow-[0_0_20px_rgba(251,191,36,0.55)]"
+                        : betOnThis > 0
+                        ? "border-amber-400/75 bg-amber-400/12"
+                        : "border-white/10 bg-[#0f1934] hover:border-amber-400/45"
+                    }`}
+                  >
+                    {isTopBoosted && (
+                      <span className="absolute top-1 right-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950 shadow">
+                        ×{topSlot.multiplier}x
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-lg px-3 py-0.5 text-sm sm:text-base font-black ${meta.pillBg}`}
+                    >
+                      {meta.label}
+                    </span>
+                    <span className="mt-0.5 text-[9px] font-bold text-slate-400">
+                      {meta.basePayout}:1
+                    </span>
 
-        {/* Chips + Action Buttons Row */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5">
-          {/* Chip Selector */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            {chipSteps.map((val, idx) => (
-              <button
-                key={val}
-                type="button"
-                disabled={phase !== "betting"}
-                onClick={() => setSelectedChipIdx(idx)}
-                className={`flex h-9 min-w-[44px] items-center justify-center rounded-full border px-2 text-[10px] font-black tabular-nums transition cursor-pointer ${
-                  safeChipIdx === idx
-                    ? "scale-105 border-amber-300 bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 shadow-[0_0_14px_rgba(251,191,36,0.65)]"
-                    : "border-white/15 bg-[#121e3c] text-slate-200 hover:border-amber-400/45"
-                }`}
-              >
-                {val}
-              </button>
-            ))}
+                    {/* Casino Chip Overlay Directly on the Selected Number */}
+                    {betOnThis > 0 && (
+                      <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+                        <div className="flex h-11 w-11 sm:h-12 sm:w-12 flex-col items-center justify-center rounded-full border-2 border-dashed border-amber-100 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 text-slate-950 shadow-[0_4px_16px_rgba(0,0,0,0.75),0_0_14px_rgba(251,191,36,0.65)]">
+                          <span className="text-[10px] sm:text-[11px] font-black leading-none tabular-nums">
+                            {betOnThis < 1 ? betOnThis.toFixed(2) : betOnThis}
+                          </span>
+                          <span className="text-[8px] font-black leading-none">
+                            {currencyInfo.symbol}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Center Round Button: Bet on ALL 4 Numbers */}
+            <button
+              type="button"
+              disabled={phase !== "betting"}
+              onClick={() => addBetOnGroup(NUMBER_SECTORS)}
+              title="Поставить на все 4 числа"
+              aria-label="Поставить на все 4 числа"
+              className="absolute left-1/2 top-1/2 z-20 flex h-11 w-11 sm:h-12 sm:w-12 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border-2 border-amber-300 bg-gradient-to-b from-[#172554] via-[#0f172a] to-[#070b18] text-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.5)] transition hover:scale-110 hover:brightness-115 active:scale-95 disabled:opacity-45 cursor-pointer"
+            >
+              <span className="text-[8px] font-black uppercase leading-none">ВСЕ</span>
+              <span className="text-[10px] font-black leading-tight text-white">4</span>
+            </button>
           </div>
 
-          {/* Controls: Clear, Repeat, x2, Spin Now */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* RIGHT BLOCK: Bonuses (Coin Flip, Cash Hunt top; Pachinko, Crazy Time bottom) + Center Round Distribute Button */}
+          <div className="relative rounded-2xl border border-amber-400/20 bg-[#070d1c]/75 p-2">
+            <div className="grid grid-cols-2 gap-2">
+              {BONUS_SECTORS.map((secId) => {
+                const meta = SECTORS[secId];
+                const betOnThis = bets[secId] ?? 0;
+                const isTopBoosted =
+                  topSlot?.locked && topSlot.aligned && topSlot.target === secId;
+                const isWinner = winningSector === secId;
+                return (
+                  <button
+                    key={secId}
+                    type="button"
+                    disabled={phase !== "betting"}
+                    onClick={() => addBetOnSector(secId)}
+                    className={`relative flex min-h-[70px] sm:min-h-[78px] flex-col items-center justify-center rounded-xl border px-2 py-2 transition cursor-pointer disabled:cursor-not-allowed ${
+                      isWinner
+                        ? "border-amber-300 bg-amber-400/25 shadow-[0_0_20px_rgba(251,191,36,0.55)]"
+                        : betOnThis > 0
+                        ? "border-amber-400/75 bg-amber-400/12"
+                        : "border-white/10 bg-[#0f1934] hover:border-amber-400/45"
+                    }`}
+                  >
+                    {isTopBoosted && (
+                      <span className="absolute top-1 right-1 rounded-full bg-amber-400 px-1.5 py-0.5 text-[8px] font-black text-slate-950 shadow">
+                        ×{topSlot.multiplier}x
+                      </span>
+                    )}
+                    <span
+                      className={`rounded-lg px-2.5 py-0.5 text-[11px] sm:text-xs font-black ${meta.pillBg}`}
+                    >
+                      {meta.label}
+                    </span>
+                    <span className="mt-0.5 text-[9px] font-bold text-slate-400">
+                      БОНУС
+                    </span>
+
+                    {/* Casino Chip Overlay Directly on the Selected Bonus */}
+                    {betOnThis > 0 && (
+                      <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+                        <div className="flex h-11 w-11 sm:h-12 sm:w-12 flex-col items-center justify-center rounded-full border-2 border-dashed border-amber-100 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-600 text-slate-950 shadow-[0_4px_16px_rgba(0,0,0,0.75),0_0_14px_rgba(251,191,36,0.65)]">
+                          <span className="text-[10px] sm:text-[11px] font-black leading-none tabular-nums">
+                            {betOnThis < 1 ? betOnThis.toFixed(2) : betOnThis}
+                          </span>
+                          <span className="text-[8px] font-black leading-none">
+                            {currencyInfo.symbol}
+                          </span>
+                        </div>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Center Round Button: Bet on ALL 4 Bonuses */}
+            <button
+              type="button"
+              disabled={phase !== "betting"}
+              onClick={() => addBetOnGroup(BONUS_SECTORS)}
+              title="Поставить на все 4 бонуса"
+              aria-label="Поставить на все 4 бонуса"
+              className="absolute left-1/2 top-1/2 z-20 flex h-11 w-11 sm:h-12 sm:w-12 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border-2 border-amber-300 bg-gradient-to-b from-rose-700 via-amber-700 to-[#1a0a14] text-amber-200 shadow-[0_0_20px_rgba(251,191,36,0.5)] transition hover:scale-110 hover:brightness-115 active:scale-95 disabled:opacity-45 cursor-pointer"
+            >
+              <span className="text-[8px] font-black uppercase leading-none">БОНУС</span>
+              <span className="text-[10px] font-black leading-tight text-white">×4</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Radial Chip Selector (1 active chip shown; expands radially on click) + Repeat / Clear / x2 / Spin */}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5">
+          {/* Left: Clear & Repeat */}
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               disabled={phase !== "betting" || totalBet === 0}
@@ -1016,17 +1155,76 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
             <button
               type="button"
               disabled={phase !== "betting" || Object.keys(lastBets).length === 0}
-              onClick={() => {
-                const repeatTotal = round2(
-                  Object.values(lastBets).reduce((s, v) => s + (v ?? 0), 0)
-                );
-                if (repeatTotal <= balance) setBets({ ...lastBets });
-              }}
-              className="inline-flex h-9 items-center gap-1 rounded-xl border border-white/15 bg-white/5 px-2.5 text-[11px] font-bold text-slate-300 hover:text-white disabled:opacity-35 cursor-pointer"
+              onClick={handleRepeatLastBets}
+              className="inline-flex h-9 items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3 text-[11px] font-extrabold text-amber-200 hover:bg-amber-400/20 disabled:opacity-35 cursor-pointer"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Повтор</span>
             </button>
+          </div>
+
+          {/* Center: Single Active Chip with Radial/Circular Fan Expansion */}
+          <div ref={chipMenuRef} className="relative flex items-center justify-center">
+            {chipMenuOpen && (
+              <div className="pointer-events-none absolute left-1/2 top-1/2 z-30">
+                {chipSteps.map((val, idx) => {
+                  const total = chipSteps.length;
+                  // Semicircular radial arc above the active chip (-168 deg to -12 deg)
+                  const angleDeg = -168 + (idx * 156) / Math.max(1, total - 1);
+                  const rad = (angleDeg * Math.PI) / 180;
+                  const radius = 84;
+                  const x = Math.cos(rad) * radius;
+                  const y = Math.sin(rad) * radius;
+                  const chipStyle = CHIP_COLORS[idx % CHIP_COLORS.length];
+                  return (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => {
+                        setSelectedChipIdx(idx);
+                        setChipMenuOpen(false);
+                        if (soundEnabled) playBeep(600, 0.05, "sine", 0.05);
+                      }}
+                      style={{
+                        transform: `translate(calc(-50% + ${x.toFixed(1)}px), calc(-50% + ${y.toFixed(1)}px))`,
+                      }}
+                      className={`pointer-events-auto absolute left-0 top-0 flex h-11 w-11 flex-col items-center justify-center rounded-full border-2 border-dashed bg-gradient-to-b shadow-[0_6px_18px_rgba(0,0,0,0.75)] transition-transform hover:scale-110 cursor-pointer ${chipStyle} ${
+                        safeChipIdx === idx ? "ring-2 ring-white scale-110" : ""
+                      }`}
+                    >
+                      <span className="text-[10px] font-black leading-none tabular-nums">
+                        {formatChipValue(val)}
+                      </span>
+                      <span className="text-[7px] font-black leading-none">
+                        {currencyInfo.symbol}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={phase !== "betting"}
+              onClick={() => setChipMenuOpen((v) => !v)}
+              title="Нажмите, чтобы выбрать номинал фишки"
+              aria-expanded={chipMenuOpen}
+              className={`relative z-20 flex h-12 w-12 flex-col items-center justify-center rounded-full border-2 border-dashed bg-gradient-to-b shadow-[0_0_20px_rgba(251,191,36,0.5)] transition hover:scale-105 active:scale-95 disabled:opacity-45 cursor-pointer ${
+                CHIP_COLORS[safeChipIdx % CHIP_COLORS.length]
+              }`}
+            >
+              <span className="text-[11px] font-black leading-none tabular-nums">
+                {formatChipValue(activeChip)}
+              </span>
+              <span className="text-[8px] font-black leading-none">
+                {currencyInfo.symbol}
+              </span>
+            </button>
+          </div>
+
+          {/* Right: x2 & Spin Now */}
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               disabled={phase !== "betting" || totalBet === 0}
@@ -1039,6 +1237,8 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
                     }
                     return doubled;
                   });
+                } else {
+                  setStatusBanner("Недостаточно средств для удвоения ставки!");
                 }
               }}
               className="inline-flex h-9 items-center rounded-xl border border-white/15 bg-white/5 px-2.5 text-[11px] font-black text-amber-300 hover:bg-white/10 disabled:opacity-35 cursor-pointer"
@@ -1047,9 +1247,9 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
             </button>
             <button
               type="button"
-              disabled={phase !== "betting" || totalBet === 0}
+              disabled={phase !== "betting"}
               onClick={startRound}
-              className="glow-gold inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-sky-400 px-4 text-xs font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110 disabled:opacity-45 cursor-pointer"
+              className="glow-gold inline-flex h-9 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-sky-400 px-3.5 text-xs font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110 disabled:opacity-45 cursor-pointer"
             >
               <Play className="h-3.5 w-3.5 fill-slate-950" />
               <span>Крутить</span>
