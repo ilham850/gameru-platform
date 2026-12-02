@@ -120,7 +120,7 @@ export default function CasinoModals() {
     wagerState,
     remainingTurnover,
     isTurnoverMet,
-    maxWithdrawByDeposit,
+    minWithdrawByDeposit,
     currencyInfo,
     convertFromRub,
     addBalance,
@@ -367,10 +367,10 @@ export default function CasinoModals() {
       return;
     }
 
-    // Strict 1.70x max withdraw limit from deposit amount
-    if (maxWithdrawByDeposit !== null && numeric > maxWithdrawByDeposit + 0.001) {
+    // Strict 1.70x minimum withdraw threshold from deposit amount
+    if (minWithdrawByDeposit !== null && numeric + 0.001 < minWithdrawByDeposit) {
       setCashierError(
-        `Максимальный лимит вывода составляет 1.70x от депозита: ${maxWithdrawByDeposit.toLocaleString(
+        `Минимальная сумма вывода составляет 1.70x от депозита: ${minWithdrawByDeposit.toLocaleString(
           "ru-RU",
           { minimumFractionDigits: 2, maximumFractionDigits: 2 }
         )} ${wagerState.currency} (для депозита ${wagerState.depositTotal.toLocaleString(
@@ -797,10 +797,10 @@ export default function CasinoModals() {
 
                           <div className="flex items-center justify-between border-t border-white/10 pt-2 text-[11px]">
                             <span className="text-slate-400">
-                              Лимит вывода (1.70x от депозита):
+                              Минимум для вывода (1.70x от депозита):
                             </span>
                             <strong className="font-black tabular-nums text-sky-300">
-                              {maxWithdrawByDeposit?.toLocaleString("ru-RU", {
+                              {minWithdrawByDeposit?.toLocaleString("ru-RU", {
                                 minimumFractionDigits: 2,
                                 maximumFractionDigits: 2,
                               })}{" "}

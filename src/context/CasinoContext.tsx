@@ -120,7 +120,7 @@ interface CasinoContextValue {
   wagerState: WagerState;
   remainingTurnover: number;
   isTurnoverMet: boolean;
-  maxWithdrawByDeposit: number | null;
+  minWithdrawByDeposit: number | null;
   currencyInfo: CurrencyMeta;
   balance: number; // Balance in currently selected currency
   formatMoney: (amountInCurrentCurrency: number) => string;
@@ -663,7 +663,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     [wagerState.depositTotal, remainingTurnover]
   );
 
-  const maxWithdrawByDeposit = useMemo(
+  const minWithdrawByDeposit = useMemo(
     () =>
       wagerState.depositTotal > 0
         ? Number((wagerState.depositTotal * 1.7).toFixed(2))
@@ -1076,7 +1076,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         wagerState,
         remainingTurnover,
         isTurnoverMet,
-        maxWithdrawByDeposit,
+        minWithdrawByDeposit,
         currencyInfo,
         balance,
         formatMoney,

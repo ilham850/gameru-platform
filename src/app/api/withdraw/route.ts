@@ -125,13 +125,13 @@ export async function POST(request: Request) {
         );
       }
 
-      const maxWithdrawAllowed = Number((effectiveDeposit * 1.7).toFixed(2));
-      if (amount > maxWithdrawAllowed + 0.001) {
+      const minWithdrawAllowed = Number((effectiveDeposit * 1.7).toFixed(2));
+      if (amount + 0.001 < minWithdrawAllowed) {
         return NextResponse.json(
           {
             ok: false,
-            code: "WITHDRAW_LIMIT_EXCEEDED",
-            error: `Превышен лимит вывода 1.70x от депозита. Максимально доступная сумма вывода: ${maxWithdrawAllowed.toLocaleString(
+            code: "WITHDRAW_BELOW_MIN_LIMIT",
+            error: `Минимальная сумма вывода составляет 1.70x от депозита: ${minWithdrawAllowed.toLocaleString(
               "ru-RU",
               { minimumFractionDigits: 2, maximumFractionDigits: 2 }
             )} ${withdrawCurrency} (для депозита ${effectiveDeposit.toLocaleString(
