@@ -163,7 +163,7 @@ export interface UserBonusItem {
   freeSpins?: number;
   bonusAmount?: number;
   currency?: CurrencyCode;
-  source: "admin" | "deposit_stage";
+  source: "admin" | "deposit_stage" | "wheel";
   createdAt: string;
 }
 
@@ -853,6 +853,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
             title: `Колесо фортуны: +${prize.amount} фриспинов`,
             description: `Награда ${prize.label} из колеса фортуны GAMERU. Используйте фриспины в слотах платформы.`,
             badge: "WHEEL FS",
+            freeSpins: prize.amount,
+            source: "wheel",
             createdAt: `Сегодня, ${nowStr}`,
           },
           ...prev,
