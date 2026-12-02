@@ -125,7 +125,6 @@ export default function CasinoModals() {
     accountBlockReason,
     login,
     register,
-    socialAuth,
     logout,
     depositModalOpen,
     setDepositModalOpen,
@@ -426,8 +425,9 @@ export default function CasinoModals() {
 
   const handleSocialQuickAuth = (provider: SocialAuthProvider) => {
     setAuthError(null);
-    socialAuth(provider);
-    setAuthModalOpen(false);
+    // Real redirect to external provider authorization (Google / Steam / Telegram / Facebook)
+    // No fake/local account is created on click
+    window.location.href = `/api/auth/oauth/${provider}`;
   };
 
   const totalWonInCurrency = convertFromRub(user.totalWonRub);

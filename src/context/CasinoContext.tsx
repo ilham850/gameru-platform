@@ -125,7 +125,6 @@ interface CasinoContextValue {
     email: string,
     password: string
   ) => { ok: boolean; error?: string };
-  socialAuth: (provider: SocialAuthProvider) => { ok: boolean };
   logout: () => void;
   updateAvatar: (dataUrl: string) => void;
   recordSpinStats: (wonAmountInCurrentCurrency: number, gameTitle?: string, gameSlug?: string) => void;
@@ -683,11 +682,31 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     [accounts, currency]
   );
 
-  const socialAuth = useCallback(
-    (provider: SocialAuthProvider) => {
-      const existing = accounts.find((acc) => acc.provider === provider);
+  // Handle verified OAuth / OpenID callback return from /api/auth/callback/[provider]
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("auth_verified") !== "1") return;
+
+    const provider = params.get("provider") as SocialAuthProvider | null;
+    const name = (params.get("name") ?? "").trim();
+    const email = (params.get("email") ?? "").trim();
+    const extId = (params.get("ext_id") ?? "").trim();
+
+    if (!provider || !name || !email) return;
+
+    // Clean callback params from URL immediately
+    window.history.replaceState({}, "", window.location.pathname);
+
+    setAccounts((prev) => {
+      const existing = prev.find(
+        (acc) =>
+          acc.email.toLowerCase() === email.toLowerCase() ||
+          (acc.provider === provider && acc.id === extId)
+      );
+
       if (existing) {
-        const resolvedId = existing.id || generateUserId();
+        const resolvedId = existing.id || extId || generateUserId();
         setUser({
           id: resolvedId,
           isLoggedIn: true,
@@ -697,42 +716,25 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
           totalSpins: 0,
           totalWonRub: 0,
         });
-        return { ok: true };
+        return prev;
       }
 
-      const providerMeta: Record<
-        SocialAuthProvider,
-        { prefix: string; domain: string }
-      > = {
-        google: { prefix: "Google", domain: "gmail.com" },
-        steam: { prefix: "Steam", domain: "steam.gameru.vip" },
-        telegram: { prefix: "Telegram", domain: "t.me" },
-        facebook: { prefix: "Facebook", domain: "fb.gameru.vip" },
-      };
-
-      const meta = providerMeta[provider];
-      const newUserId = generateUserId();
-      const shortTag = newUserId.slice(-4);
-      const username = `${meta.prefix}_${shortTag}`;
-      const email = `${provider}_${shortTag}@${meta.domain}`;
-      const autoPassword = generateStrongInternalPassword();
-
+      const newUserId = extId || generateUserId();
       const newAcc: RegisteredAccount = {
         id: newUserId,
-        username,
+        username: name,
         email,
-        password: autoPassword,
+        password: generateStrongInternalPassword(),
         provider,
       };
 
-      setAccounts((prev) => [...prev, newAcc]);
       setBalanceRub(0);
       setTransactions([]);
       setNotifications(DEFAULT_NOTIFICATIONS.map((item) => ({ ...item })));
       setUser({
         id: newUserId,
         isLoggedIn: true,
-        username,
+        username: name,
         email,
         vipLevel: "GOLD VIP",
         totalSpins: 0,
@@ -746,7 +748,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
           type: "registration",
           eventId: `reg-${provider}-${Date.now()}-${newUserId}`,
           userId: newUserId,
-          username,
+          username: name,
           email,
           currency,
         }),
@@ -754,10 +756,9 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         // non-blocking
       });
 
-      return { ok: true };
-    },
-    [accounts, currency]
-  );
+      return [...prev, newAcc];
+    });
+  }, [currency]);
 
   // Sync admin actions (balance adjustments, withdrawal statuses, account block) — only for authenticated users
   useEffect(() => {
@@ -916,7 +917,6 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         accountBlockReason,
         login,
         register,
-        socialAuth,
         logout,
         updateAvatar,
         recordSpinStats,
