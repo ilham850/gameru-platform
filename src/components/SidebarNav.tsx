@@ -112,33 +112,43 @@ export default function SidebarNav() {
                   setSidebarOpen(false);
                 }
               }}
-              className="group flex w-full items-center gap-3 rounded-2xl border border-amber-400/25 bg-gradient-to-r from-[#121e3b] via-[#0f1830] to-[#0b1326] px-3 py-2.5 text-left transition hover:border-amber-400/55 hover:shadow-[0_0_18px_rgba(251,191,36,0.18)] cursor-pointer"
+              aria-label={`Профиль ${user.username}`}
+              className="group relative flex w-full items-center justify-center bg-transparent border-0 text-left transition-all duration-200 hover:scale-[1.02] hover:brightness-110 active:scale-[0.97] cursor-pointer"
             >
-              <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-400/50 bg-gradient-to-br from-amber-400/20 to-sky-500/20">
-                {user.avatarUrl ? (
-                  <img
-                    src={user.avatarUrl}
-                    alt={user.username}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span className="text-sm font-black text-amber-300">
-                    {(user.username.trim()[0] || "G").toUpperCase()}
+              <img
+                src="/buttons/nav_blank.png"
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="w-full h-auto object-contain pointer-events-none select-none drop-shadow-[0_4px_14px_rgba(251,191,36,0.32)]"
+              />
+              <span className="absolute inset-0 flex items-center gap-2.5 px-5 py-3">
+                <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-300/65 bg-gradient-to-br from-amber-400/20 to-sky-500/20 shadow-[0_0_10px_rgba(251,191,36,0.25)]">
+                  {user.avatarUrl ? (
+                    <img
+                      src={user.avatarUrl}
+                      alt={user.username}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span className="text-sm font-black text-amber-300">
+                      {(user.username.trim()[0] || "G").toUpperCase()}
+                    </span>
+                  )}
+                  <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border border-[#0b1326] bg-emerald-400" />
+                </span>
+
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block truncate text-xs font-black text-amber-50 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] transition group-hover:text-amber-300">
+                    {user.username}
                   </span>
-                )}
-                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border border-[#0f1830] bg-emerald-400" />
-              </div>
+                  <span className="block truncate text-[10px] font-semibold text-amber-200/75 drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+                    ID: {user.id}
+                  </span>
+                </span>
 
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-xs font-black text-white group-hover:text-amber-300 transition">
-                  {user.username}
-                </p>
-                <p className="truncate text-[10px] font-medium text-slate-400/80">
-                  ID: {user.id}
-                </p>
-              </div>
-
-              <ChevronRight className="h-4 w-4 shrink-0 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-amber-300" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-amber-300/80 transition group-hover:translate-x-0.5 group-hover:text-amber-200" />
+              </span>
             </button>
           ) : (
             <button
