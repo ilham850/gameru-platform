@@ -9,7 +9,6 @@ export default function RouteTransitionOverlay() {
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   const [visible, setVisible] = useState(false);
-  const [fading, setFading] = useState(false);
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
@@ -27,27 +26,24 @@ export default function RouteTransitionOverlay() {
     timersRef.current = [];
 
     setVisible(true);
-    setFading(false);
-    setProgress(12);
+    setProgress(0);
 
-    const t1 = setTimeout(() => setProgress(45), 90);
-    const t2 = setTimeout(() => setProgress(82), 200);
-    const t3 = setTimeout(() => setProgress(100), 310);
-    const t4 = setTimeout(() => setFading(true), 370);
-    const t5 = setTimeout(() => {
+    const t0 = setTimeout(() => setProgress(22), 40);
+    const t1 = setTimeout(() => setProgress(54), 140);
+    const t2 = setTimeout(() => setProgress(86), 260);
+    const t3 = setTimeout(() => setProgress(100), 370);
+    const t4 = setTimeout(() => {
       setVisible(false);
-      setFading(false);
       setProgress(0);
-    }, 510);
+    }, 470);
 
     // Hard failsafe so overlay can never stay stuck
     const failsafe = setTimeout(() => {
       setVisible(false);
-      setFading(false);
       setProgress(0);
     }, 700);
 
-    timersRef.current = [t1, t2, t3, t4, t5, failsafe];
+    timersRef.current = [t0, t1, t2, t3, t4, failsafe];
 
     return () => {
       timersRef.current.forEach(clearTimeout);
@@ -60,13 +56,7 @@ export default function RouteTransitionOverlay() {
   return (
     <div
       aria-live="polite"
-      className={`fixed inset-0 z-[100] flex min-h-[100dvh] w-full flex-col items-center justify-center px-6 transition-opacity duration-150 ${
-        fading ? "opacity-0 pointer-events-none" : "opacity-100"
-      }`}
-      style={{
-        background:
-          "radial-gradient(circle at 50% 38%, rgba(251,191,36,0.16) 0%, rgba(15,23,42,0.96) 52%, #050812 100%)",
-      }}
+      className="fixed inset-0 z-[100] flex min-h-[100dvh] w-full flex-col items-center justify-center bg-[#070b14] px-6 opacity-100"
     >
       <div className="flex w-full max-w-xs flex-col items-center text-center">
         <img
@@ -76,7 +66,7 @@ export default function RouteTransitionOverlay() {
         />
 
         {/* Progress Bar */}
-        <div className="mt-5 h-2 w-full overflow-hidden rounded-full border border-amber-400/25 bg-white/10 shadow-inner">
+        <div className="mt-5 h-2 w-full overflow-hidden rounded-full border border-amber-400/25 bg-[#111a30] shadow-inner">
           <div
             className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 shadow-[0_0_14px_rgba(251,191,36,0.75)] transition-all duration-100 ease-out"
             style={{ width: `${progress}%` }}
