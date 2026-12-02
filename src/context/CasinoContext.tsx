@@ -743,10 +743,27 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [user.isLoggedIn, user.id, user.username, addNotification]);
 
   const logout = useCallback(() => {
-    setUser((prev) => ({
-      ...prev,
-      isLoggedIn: false,
-    }));
+    setUser({ ...DEFAULT_USER });
+    setBalanceRub(0);
+    setTransactions([]);
+    setNotifications(DEFAULT_NOTIFICATIONS.map((item) => ({ ...item })));
+    setDepositCurrencyState("RUB");
+    setIsAccountBlocked(false);
+    setAccountBlockReason(null);
+    setProfileModalOpen(false);
+    setDepositModalOpen(false);
+    setNotificationsOpen(false);
+
+    try {
+      localStorage.removeItem(STORAGE_KEY_USER);
+      localStorage.removeItem(STORAGE_KEY_BALANCE_RUB);
+      localStorage.removeItem(STORAGE_KEY_TRANSACTIONS);
+      localStorage.removeItem(STORAGE_KEY_NOTIFICATIONS);
+      localStorage.removeItem(STORAGE_KEY_DEPOSIT_CURRENCY);
+      sessionStorage.clear();
+    } catch {
+      // ignore storage errors
+    }
   }, []);
 
   const updateAvatar = useCallback((dataUrl: string) => {

@@ -132,8 +132,9 @@ export default function Header() {
             )}
           </button>
 
-          {/* Balance + Currency Selector */}
-          <div ref={dropdownRef} className="relative hidden sm:flex shrink-0 items-center">
+          {/* Balance + Currency Selector (only shown for authenticated user) */}
+          {user.isLoggedIn && (
+            <div ref={dropdownRef} className="relative hidden sm:flex shrink-0 items-center">
             <div className="flex items-center rounded-xl border border-amber-400/25 bg-[#0f1830] transition hover:border-amber-400/50">
               <button
                 type="button"
@@ -209,6 +210,7 @@ export default function Header() {
               </div>
             )}
           </div>
+          )}
 
           {/* Deposit PNG CTA */}
           <button
