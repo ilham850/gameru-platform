@@ -79,7 +79,7 @@ export default function SidebarNav() {
       )}
 
       <aside
-        className={`fixed left-0 top-16 sm:top-20 bottom-0 z-30 flex h-[calc(100dvh-4rem)] sm:h-[calc(100dvh-5rem)] w-60 max-w-[82vw] flex-col border-r border-white/10 bg-[#090f1f]/95 backdrop-blur-xl transition-all duration-300 lg:sticky lg:top-20 lg:h-[calc(100dvh-5rem)] lg:max-w-none lg:shrink-0 ${
+        className={`fixed left-0 top-16 md:top-20 bottom-0 z-30 flex h-[calc(100dvh-4rem)] md:h-[calc(100dvh-5rem)] w-60 max-w-[82vw] flex-col border-r border-white/10 bg-[#090f1f]/95 backdrop-blur-xl transition-all duration-300 lg:sticky lg:top-20 lg:h-[calc(100dvh-5rem)] lg:max-w-none lg:shrink-0 ${
           sidebarOpen
             ? "translate-x-0 lg:w-60 lg:opacity-100"
             : "-translate-x-full lg:w-0 lg:overflow-hidden lg:border-r-0 lg:opacity-0"

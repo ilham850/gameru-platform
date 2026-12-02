@@ -52,17 +52,31 @@ export default function Header() {
   return (
     <>
     <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-[#080e1d]/95 backdrop-blur-xl">
-      <div className="mx-auto grid h-16 sm:h-20 max-w-[1920px] grid-cols-[1fr_auto_1fr] items-center gap-1.5 sm:gap-2 px-2.5 sm:px-5">
-        {/* Left: Sidebar Toggle + Search Input */}
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+      <div className="mx-auto flex h-16 max-w-[1920px] items-center justify-between gap-1.5 px-2 sm:px-4 md:grid md:h-20 md:grid-cols-[1fr_auto_1fr] md:gap-2 md:px-5">
+        {/* Left: Sidebar Toggle + Mobile Logo (< md) + Desktop Search Input (md+) */}
+        <div className="flex items-center gap-1.5 sm:gap-2.5 md:gap-3 min-w-0">
           <button
             type="button"
             onClick={toggleSidebar}
             aria-label="Открыть или закрыть меню"
-            className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200 transition hover:border-amber-400/40 hover:bg-amber-500/10 hover:text-amber-300 cursor-pointer"
+            className="flex h-8 w-8 sm:h-9 sm:w-9 md:h-10 md:w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-200 transition hover:border-amber-400/40 hover:bg-amber-500/10 hover:text-amber-300 cursor-pointer"
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-4 w-4 sm:h-5 sm:w-5" />
           </button>
+
+          {/* Compact Mobile Logo (< md): cleanly sits right of menu toggle with zero overlap */}
+          <Link
+            href="/"
+            onClick={() => setActiveNav("SLOTS")}
+            aria-label="GAMERU VIP CASINO — Главная"
+            className="group flex shrink-0 items-center justify-center select-none transition hover:scale-[1.03] md:hidden"
+          >
+            <img
+              src="/buttons/gameru_logo.png"
+              alt="GAMERU VIP CASINO"
+              className="h-8 sm:h-11 w-auto object-contain drop-shadow-[0_0_12px_rgba(251,191,36,0.3)]"
+            />
+          </Link>
 
           {/* Desktop/Tablet Search Input */}
           <div className="relative hidden md:block w-52 lg:w-72">
@@ -94,8 +108,8 @@ export default function Header() {
           </div>
         </div>
 
-        {/* Center: GAMERU VIP CASINO PNG Logo */}
-        <div className="flex items-center justify-center px-1 sm:px-2">
+        {/* Center: Desktop GAMERU VIP CASINO PNG Logo (md+) */}
+        <div className="hidden md:flex items-center justify-center px-2">
           <Link
             href="/"
             onClick={() => setActiveNav("SLOTS")}
@@ -105,13 +119,13 @@ export default function Header() {
             <img
               src="/buttons/gameru_logo.png"
               alt="GAMERU VIP CASINO"
-              className="h-9 sm:h-14 md:h-16 w-auto object-contain drop-shadow-[0_0_16px_rgba(251,191,36,0.3)] transition group-hover:drop-shadow-[0_0_24px_rgba(251,191,36,0.55)]"
+              className="h-14 lg:h-16 w-auto object-contain drop-shadow-[0_0_16px_rgba(251,191,36,0.3)] transition group-hover:drop-shadow-[0_0_24px_rgba(251,191,36,0.55)]"
             />
           </Link>
         </div>
 
         {/* Right: Notifications + Balance + Currency Dropdown + Deposit + Auth PNG Button */}
-        <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-2.5 lg:gap-3">
+        <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2 lg:gap-3">
           {/* Notifications Button (Left of Balance — Frameless Royal Gold Bell PNG) */}
           <button
             type="button"
@@ -119,7 +133,7 @@ export default function Header() {
             aria-label="Уведомления"
             aria-expanded={notificationsOpen}
             title="Уведомления"
-            className={`relative flex h-8 w-8 sm:h-11 sm:w-11 shrink-0 items-center justify-center bg-transparent border-0 transition-transform duration-200 hover:scale-110 active:scale-95 cursor-pointer ${
+            className={`relative flex h-7 w-7 sm:h-9 sm:w-9 md:h-11 md:w-11 shrink-0 items-center justify-center bg-transparent border-0 transition-transform duration-200 hover:scale-110 active:scale-95 cursor-pointer ${
               notificationsOpen
                 ? "scale-110 drop-shadow-[0_0_16px_rgba(251,191,36,0.85)]"
                 : "drop-shadow-[0_0_10px_rgba(251,191,36,0.35)] hover:drop-shadow-[0_0_16px_rgba(251,191,36,0.7)]"
@@ -128,10 +142,10 @@ export default function Header() {
             <img
               src="/buttons/bell_icon.png"
               alt="Уведомления"
-              className="h-7 w-7 sm:h-10 sm:w-10 object-contain pointer-events-none select-none"
+              className="h-6 w-6 sm:h-8 sm:w-8 md:h-10 md:w-10 object-contain pointer-events-none select-none"
             />
             {unreadNotificationsCount > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 flex min-w-[18px] h-[18px] items-center justify-center rounded-full border-2 border-[#080e1d] bg-gradient-to-r from-amber-400 to-rose-500 px-1 text-[9px] font-black leading-none text-white shadow-[0_0_10px_rgba(244,63,94,0.75)]">
+              <span className="absolute -top-0.5 -right-0.5 flex min-w-[15px] h-[15px] sm:min-w-[18px] sm:h-[18px] items-center justify-center rounded-full border-2 border-[#080e1d] bg-gradient-to-r from-amber-400 to-rose-500 px-1 text-[8px] sm:text-[9px] font-black leading-none text-white shadow-[0_0_10px_rgba(244,63,94,0.75)]">
                 {unreadNotificationsCount > 99 ? "99+" : unreadNotificationsCount}
               </span>
             )}
@@ -140,7 +154,7 @@ export default function Header() {
           {/* Balance + Currency Selector (only shown for authenticated user) */}
           {user.isLoggedIn && (
             <div ref={dropdownRef} className="relative hidden sm:flex shrink-0 items-center">
-            <div className="relative flex h-11 lg:h-12 min-w-[192px] lg:min-w-[214px] items-center justify-between px-4 lg:px-5 transition duration-200 hover:brightness-110">
+            <div className="relative flex h-9 md:h-11 lg:h-12 min-w-[176px] md:min-w-[196px] lg:min-w-[214px] items-center justify-between px-4 lg:px-5 transition duration-200 hover:brightness-110">
               <img
                 src="/buttons/balance_frame.png?v=1"
                 alt=""
@@ -277,12 +291,12 @@ export default function Header() {
             onClick={() => setDepositModalOpen(true)}
             aria-label="Депозит"
             title="Депозит"
-            className="flex h-8 sm:h-11 lg:h-12 shrink-0 items-center justify-center bg-transparent border-0 transition-transform duration-200 hover:scale-[1.03] hover:brightness-110 active:scale-[0.97] cursor-pointer"
+            className="flex h-7 sm:h-9 md:h-11 lg:h-12 shrink-0 items-center justify-center bg-transparent border-0 transition-transform duration-200 hover:scale-[1.03] hover:brightness-110 active:scale-[0.97] cursor-pointer"
           >
             <img
               src="/buttons/deposit_btn.png?v=ru2"
               alt="Депозит"
-              className="h-8 sm:h-11 lg:h-12 w-auto object-contain pointer-events-none select-none drop-shadow-[0_0_14px_rgba(251,191,36,0.38)]"
+              className="h-7 sm:h-9 md:h-11 lg:h-12 w-auto object-contain pointer-events-none select-none drop-shadow-[0_0_14px_rgba(251,191,36,0.38)]"
             />
           </button>
 
@@ -293,12 +307,12 @@ export default function Header() {
               onClick={() => setAuthModalOpen(true)}
               aria-label="Вход / Регистрация"
               title="Вход / Регистрация"
-              className="relative flex h-8 sm:h-11 lg:h-12 shrink-0 items-center justify-center bg-transparent border-0 transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.97] cursor-pointer"
+              className="relative flex h-7 sm:h-9 md:h-11 lg:h-12 shrink-0 items-center justify-center bg-transparent border-0 transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.97] cursor-pointer"
             >
               <img
                 src="/buttons/auth_btn.png?v=ru2"
                 alt="Вход / Регистрация"
-                className="h-8 sm:h-11 lg:h-12 w-auto object-contain pointer-events-none select-none drop-shadow-[0_0_14px_rgba(251,191,36,0.32)]"
+                className="h-7 sm:h-9 md:h-11 lg:h-12 w-auto object-contain pointer-events-none select-none drop-shadow-[0_0_14px_rgba(251,191,36,0.32)]"
               />
             </button>
           )}
