@@ -193,6 +193,40 @@
   animation: pageFlipShimmer 0.16s ease-out;
 }
 
+@keyframes specialLandGlow {
+  0%,
+  100% {
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.65), inset 0 0 16px rgba(251, 191, 36, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 28px rgba(253, 224, 71, 0.9), inset 0 0 24px rgba(253, 224, 71, 0.5);
+  }
+}
+
+.animate-special-land {
+  animation: specialLandGlow 1s ease-in-out infinite;
+}
+
+@keyframes specialChargedGlow {
+  0%,
+  100% {
+    transform: scale(1.02);
+    box-shadow: 0 0 28px rgba(253, 224, 71, 0.95), 0 0 52px rgba(245, 158, 11, 0.75),
+      inset 0 0 26px rgba(254, 240, 138, 0.7);
+    filter: brightness(1.15);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 42px rgba(254, 240, 138, 1), 0 0 70px rgba(251, 191, 36, 0.95),
+      inset 0 0 34px rgba(255, 255, 255, 0.75);
+    filter: brightness(1.3);
+  }
+}
+
+.animate-special-charged {
+  animation: specialChargedGlow 0.55s ease-in-out infinite;
+}
+
 @keyframes winnerSlideIn {
   0% {
     opacity: 0;

@@ -322,6 +322,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const [winningCells, setWinningCells] = useState<Set<string>>(new Set());
   const [scatterCells, setScatterCells] = useState<Set<string>>(new Set());
   const [bookOpeningCells, setBookOpeningCells] = useState<Set<string>>(new Set());
+  const [specialHitCells, setSpecialHitCells] = useState<Set<string>>(new Set());
+  const [specialCharged, setSpecialCharged] = useState<boolean>(false);
   const [expandedCols, setExpandedCols] = useState<Set<number>>(new Set());
   const [isExpanding, setIsExpanding] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string>("");
@@ -444,6 +446,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setWinningCells(new Set());
     setScatterCells(new Set());
     setBookOpeningCells(new Set());
+    setSpecialHitCells(new Set());
+    setSpecialCharged(false);
     setExpandedCols(new Set());
     setIsExpanding(false);
     setLastWin(0);
@@ -555,6 +559,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setWinningCells(new Set());
     setScatterCells(new Set());
     setBookOpeningCells(new Set());
+    setSpecialHitCells(new Set());
+    setSpecialCharged(false);
     setExpandedCols(new Set());
     setLastWin(0);
     setStatusMessage("");
@@ -624,9 +630,14 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         });
 
         const colScatters: string[] = [];
+        const colSpecials: string[] = [];
+        const activeSpecial = inFreeSpins ? freeSpinsStateRef.current.expandingSymbol : null;
         for (let row = 0; row < 3; row++) {
           if (finalGrid[col][row].isScatter) {
             colScatters.push(`${col}-${row}`);
+          }
+          if (activeSpecial && finalGrid[col][row].id === activeSpecial.id) {
+            colSpecials.push(`${col}-${row}`);
           }
         }
         if (colScatters.length > 0) {
@@ -639,6 +650,16 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             playScatterChime(revealedScattersCount);
           }
           revealedScattersCount += colScatters.length;
+        }
+        if (colSpecials.length > 0) {
+          setSpecialHitCells((prev) => {
+            const next = new Set(prev);
+            colSpecials.forEach((k) => next.add(k));
+            return next;
+          });
+          if (soundEnabled) {
+            playTone(620 + col * 55, 0.14, "sine", 0.06);
+          }
         }
 
         if (col === 4) {
@@ -686,6 +707,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             if (specialSym && expansionWin > 0) {
               const spinTotalWin = round2(lineWin + expansionWin);
 
+              // Intensify golden glow on landed special cells before expanding columns
+              setSpecialCharged(true);
               setIsExpanding(true);
               const expandDelay = setTimeout(() => {
                 const expandedGrid = finalGrid.map((colCells, cIdx) =>
@@ -706,6 +729,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 );
                 freeSpinsStateRef.current.totalWin = totalAfterExpansion;
 
+                setSpecialCharged(false);
                 setGrid(expandedGrid);
                 setExpandedCols(new Set(matchingCols));
                 setWinningCells(expandWinCells);
@@ -728,7 +752,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                   );
                 }, turboMode ? 750 : 1200);
                 timeoutsRef.current.push(doneExpandTimer);
-              }, turboMode ? 240 : 480);
+              }, turboMode ? 320 : 620);
 
               timeoutsRef.current.push(expandDelay);
               return;
@@ -1058,6 +1082,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                       const reelSpinning = spinningReels[colIdx];
                       const isBookOpening = !reelSpinning && bookOpeningCells.has(cellKey);
                       const isScatterHit = !reelSpinning && scatterCells.has(cellKey);
+                      const isSpecialHit = !reelSpinning && specialHitCells.has(cellKey);
                       const isWinning = !isSpinning && winningCells.has(cellKey);
 
                       return (
@@ -1065,7 +1090,11 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                           key={cellKey}
                           className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border p-1 sm:p-1.5 transition-all duration-200 select-none ${
                             isExpandedColumn
-                              ? "animate-expand-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-yellow-300/20 to-amber-500/30 z-20"
+                              ? "animate-expand-cell border-amber-300 bg-gradient-to-br from-amber-400/40 via-yellow-300/25 to-amber-500/35 z-20"
+                              : isSpecialHit && specialCharged
+                              ? "animate-special-charged border-amber-200 bg-gradient-to-br from-amber-400/50 via-yellow-300/35 to-amber-500/45 z-20"
+                              : isSpecialHit
+                              ? "animate-special-land border-amber-300/90 bg-gradient-to-br from-amber-500/35 via-yellow-400/20 to-amber-600/30 z-10"
                               : isBookOpening
                               ? "animate-book-open border-amber-200 bg-gradient-to-br from-amber-400/45 via-yellow-300/30 to-fuchsia-500/40 z-20"
                               : isScatterHit
@@ -1444,6 +1473,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 setFreeSpinsRemaining(0);
                 setExpandingSymbol(null);
                 setExpandedCols(new Set());
+                setSpecialHitCells(new Set());
+                setSpecialCharged(false);
               }}
               className="glow-gold mt-5 h-12 w-full rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-sm font-black uppercase tracking-[0.16em] text-slate-950 transition hover:brightness-110 cursor-pointer"
             >
