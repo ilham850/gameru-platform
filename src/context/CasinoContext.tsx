@@ -97,6 +97,10 @@ interface UserProfile {
   isLoggedIn: boolean;
   username: string;
   email: string;
+  phone?: string;
+  birthDate?: string;
+  country?: string;
+  emailVerified?: boolean;
   avatarUrl?: string;
   vipLevel: string;
   totalSpins: number;
@@ -203,7 +207,17 @@ interface CasinoContextValue {
   ) => { ok: boolean; error?: string };
   logout: () => void;
   updateAvatar: (dataUrl: string) => void;
-  updateProfile: (username: string, email: string) => { ok: boolean; error?: string };
+  updateProfile: (payload: {
+    username: string;
+    email: string;
+    phone?: string;
+    birthDate?: string;
+    country?: string;
+  }) => { ok: boolean; error?: string };
+  changePassword: (
+    currentPassword: string,
+    newPassword: string
+  ) => { ok: boolean; error?: string };
   recordSpinStats: (wonAmountInCurrentCurrency: number, gameTitle?: string, gameSlug?: string) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
@@ -1277,22 +1291,84 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const updateProfile = useCallback((username: string, email: string) => {
-    const cleanUser = username.trim();
-    const cleanEmail = email.trim();
-    if (cleanUser.length < 3) {
-      return { ok: false, error: "Имя пользователя должно содержать минимум 3 символа." };
-    }
-    if (!cleanEmail.includes("@")) {
-      return { ok: false, error: "Введите корректный адрес электронной почты." };
-    }
-    setUser((prev) => ({
-      ...prev,
-      username: cleanUser,
-      email: cleanEmail,
-    }));
-    return { ok: true };
-  }, []);
+  const updateProfile = useCallback(
+    (payload: {
+      username: string;
+      email: string;
+      phone?: string;
+      birthDate?: string;
+      country?: string;
+    }) => {
+      const cleanUser = payload.username.trim();
+      const cleanEmail = payload.email.trim();
+      if (cleanUser.length < 3) {
+        return { ok: false, error: "Имя пользователя должно содержать минимум 3 символа." };
+      }
+      if (!cleanEmail.includes("@")) {
+        return { ok: false, error: "Введите корректный адрес электронной почты." };
+      }
+      setUser((prev) => ({
+        ...prev,
+        username: cleanUser,
+        email: cleanEmail,
+        phone: payload.phone?.trim() ?? prev.phone,
+        birthDate: payload.birthDate ?? prev.birthDate,
+        country: payload.country ?? prev.country,
+        emailVerified: true,
+      }));
+      return { ok: true };
+    },
+    []
+  );
+
+  const changePassword = useCallback(
+    (currentPassword: string, newPassword: string) => {
+      if (!currentPassword.trim()) {
+        return { ok: false, error: "Введите текущий пароль." };
+      }
+      if (newPassword.length < 8) {
+        return { ok: false, error: "Новый пароль должен содержать минимум 8 символов." };
+      }
+      if (!/\d/.test(newPassword)) {
+        return { ok: false, error: "Новый пароль должен содержать хотя бы 1 цифру." };
+      }
+      if (!/[A-ZА-ЯЁ]/.test(newPassword) || !/[a-zа-яё]/.test(newPassword)) {
+        return {
+          ok: false,
+          error: "Новый пароль должен содержать заглавные и строчные буквы.",
+        };
+      }
+      if (
+        newPassword === currentPassword ||
+        newPassword.toLowerCase() === currentPassword.toLowerCase()
+      ) {
+        return {
+          ok: false,
+          error: "Новый пароль должен отличаться от текущего пароля.",
+        };
+      }
+
+      const accIdx = accounts.findIndex(
+        (a) =>
+          (user.email && a.email.toLowerCase() === user.email.toLowerCase()) ||
+          a.username.toLowerCase() === user.username.toLowerCase()
+      );
+
+      if (accIdx !== -1) {
+        if (accounts[accIdx].password !== currentPassword) {
+          return { ok: false, error: "Текущий пароль указан неверно." };
+        }
+        setAccounts((prev) =>
+          prev.map((a, idx) =>
+            idx === accIdx ? { ...a, password: newPassword } : a
+          )
+        );
+      }
+
+      return { ok: true };
+    },
+    [accounts, user.email, user.username]
+  );
 
   const openCashier = useCallback((tab: CashierTab = "deposit") => {
     setCashierTab(tab);
@@ -1364,6 +1440,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         logout,
         updateAvatar,
         updateProfile,
+        changePassword,
         recordSpinStats,
         searchQuery,
         setSearchQuery,

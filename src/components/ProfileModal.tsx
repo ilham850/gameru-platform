@@ -19,11 +19,27 @@ import {
   LogIn,
   CheckCircle2,
   AlertCircle,
+  Lock,
+  ShieldCheck,
+  Smartphone,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useCasino } from "@/context/CasinoContext";
 
-type ProfileView = "main" | "history" | "promocode" | "settings";
+type ProfileView = "main" | "history" | "promocode" | "settings" | "password";
 type ProfileHistoryTab = "all" | "deposit" | "withdraw";
+
+const COUNTRIES = [
+  "Россия",
+  "Азербайджан",
+  "Казахстан",
+  "Беларусь",
+  "Узбекистан",
+  "Грузия",
+  "Турция",
+  "Другая",
+];
 
 export default function ProfileModal() {
   const {
@@ -38,6 +54,7 @@ export default function ProfileModal() {
     setActiveNav,
     setSidebarOpen,
     updateProfile,
+    changePassword,
     logout,
     setAuthModalOpen,
   } = useCasino();
@@ -54,17 +71,44 @@ export default function ProfileModal() {
   // Settings state
   const [editNick, setEditNick] = useState(user.username);
   const [editEmail, setEditEmail] = useState(user.email);
+  const [editPhone, setEditPhone] = useState(user.phone ?? "");
+  const [editBirthDate, setEditBirthDate] = useState(user.birthDate ?? "");
+  const [editCountry, setEditCountry] = useState(user.country ?? "Россия");
   const [settingsMsg, setSettingsMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [sessionsMsg, setSessionsMsg] = useState<string | null>(null);
+
+  // Change Password state
+  const [currentPass, setCurrentPass] = useState("");
+  const [newPass, setNewPass] = useState("");
+  const [confirmPass, setConfirmPass] = useState("");
+  const [showCurrentPass, setShowCurrentPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [passMsg, setPassMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
     if (profileModalOpen) {
       setActiveView("main");
       setPromoMsg(null);
       setSettingsMsg(null);
+      setSessionsMsg(null);
+      setPassMsg(null);
+      setCurrentPass("");
+      setNewPass("");
+      setConfirmPass("");
       setEditNick(user.username);
       setEditEmail(user.email);
+      setEditPhone(user.phone ?? "");
+      setEditBirthDate(user.birthDate ?? "");
+      setEditCountry(user.country ?? "Россия");
     }
-  }, [profileModalOpen, user.username, user.email]);
+  }, [
+    profileModalOpen,
+    user.username,
+    user.email,
+    user.phone,
+    user.birthDate,
+    user.country,
+  ]);
 
   useEffect(() => {
     if (!profileModalOpen) return;
@@ -112,12 +156,72 @@ export default function ProfileModal() {
 
   const handleSaveSettings = (e: React.FormEvent) => {
     e.preventDefault();
-    const res = updateProfile(editNick, editEmail);
+    const res = updateProfile({
+      username: editNick,
+      email: editEmail,
+      phone: editPhone,
+      birthDate: editBirthDate,
+      country: editCountry,
+    });
     if (!res.ok) {
       setSettingsMsg({ ok: false, text: res.error ?? "Ошибка сохранения." });
       return;
     }
     setSettingsMsg({ ok: true, text: "Личные данные успешно обновлены!" });
+  };
+
+  // Password requirement checks
+  const hasMinLen = newPass.length >= 8;
+  const hasDigit = /\d/.test(newPass);
+  const hasUpperAndLower =
+    /[A-ZА-ЯЁ]/.test(newPass) && /[a-zа-яё]/.test(newPass);
+  const differsFromCurrent =
+    newPass.length > 0 &&
+    (currentPass.length === 0 ||
+      (newPass !== currentPass &&
+        newPass.toLowerCase() !== currentPass.toLowerCase()));
+
+  const handleChangePasswordSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setPassMsg(null);
+    if (!currentPass.trim()) {
+      setPassMsg({ ok: false, text: "Введите текущий пароль." });
+      return;
+    }
+    if (!hasMinLen) {
+      setPassMsg({ ok: false, text: "Новый пароль должен содержать минимум 8 символов." });
+      return;
+    }
+    if (!hasDigit) {
+      setPassMsg({ ok: false, text: "Новый пароль должен содержать хотя бы 1 цифру." });
+      return;
+    }
+    if (!hasUpperAndLower) {
+      setPassMsg({
+        ok: false,
+        text: "Новый пароль должен содержать заглавные и строчные буквы.",
+      });
+      return;
+    }
+    if (!differsFromCurrent) {
+      setPassMsg({ ok: false, text: "Новый пароль должен отличаться от текущего." });
+      return;
+    }
+    if (newPass !== confirmPass) {
+      setPassMsg({ ok: false, text: "Новые пароли не совпадают." });
+      return;
+    }
+
+    const res = changePassword(currentPass, newPass);
+    if (!res.ok) {
+      setPassMsg({ ok: false, text: res.error ?? "Не удалось изменить пароль." });
+      return;
+    }
+
+    setCurrentPass("");
+    setNewPass("");
+    setConfirmPass("");
+    setPassMsg({ ok: true, text: "Пароль успешно изменён!" });
   };
 
   return (
@@ -136,14 +240,19 @@ export default function ProfileModal() {
               <button
                 type="button"
                 onClick={() => {
-                  setActiveView("main");
+                  setActiveView(activeView === "password" ? "settings" : "main");
                   setPromoMsg(null);
                   setSettingsMsg(null);
+                  setPassMsg(null);
                 }}
                 className="inline-flex items-center gap-1.5 text-xs font-extrabold text-amber-300 transition hover:text-amber-200 cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" />
-                <span>Назад в профиль</span>
+                <span>
+                  {activeView === "password"
+                    ? "Назад в настройки"
+                    : "Назад в профиль"}
+                </span>
               </button>
             ) : (
               <>
@@ -522,60 +631,371 @@ export default function ProfileModal() {
 
           {/* Sub-view: Настройки */}
           {activeView === "settings" && (
-            <form onSubmit={handleSaveSettings} className="space-y-3.5">
+            <div className="space-y-4">
               <div>
                 <h3 className="text-sm font-black uppercase tracking-wider text-white">
-                  Настройки профиля
+                  Настройки
                 </h3>
-                <p className="mt-1 text-xs text-slate-400">
-                  Редактирование личных данных вашего аккаунта.
+                <p className="mt-0.5 text-xs text-slate-400">
+                  Основные данные, контакты, безопасность и активные сеансы
                 </p>
               </div>
 
+              {/* Основные данные и Контактные данные */}
+              <form onSubmit={handleSaveSettings} className="space-y-3.5">
+                <div className="rounded-2xl border border-white/10 bg-[#0d162e] p-3.5 space-y-3">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                    Основные данные
+                  </p>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-300">
+                      Имя пользователя (Ник)
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editNick}
+                      onChange={(e) => {
+                        setEditNick(e.target.value);
+                        setSettingsMsg(null);
+                      }}
+                      className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#070d1c] px-3 text-sm text-white outline-none focus:border-amber-400"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-300">
+                        Дата рождения
+                      </label>
+                      <input
+                        type="date"
+                        value={editBirthDate}
+                        onChange={(e) => {
+                          setEditBirthDate(e.target.value);
+                          setSettingsMsg(null);
+                        }}
+                        className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#070d1c] px-3 text-xs sm:text-sm text-white outline-none focus:border-amber-400"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-[11px] font-bold text-slate-300">
+                        Страна регистрации
+                      </label>
+                      <select
+                        value={editCountry}
+                        onChange={(e) => {
+                          setEditCountry(e.target.value);
+                          setSettingsMsg(null);
+                        }}
+                        className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#070d1c] px-3 text-xs sm:text-sm text-white outline-none focus:border-amber-400"
+                      >
+                        {COUNTRIES.map((c) => (
+                          <option key={c} value={c} className="bg-[#0b1326] text-white">
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Контактные данные */}
+                <div className="rounded-2xl border border-white/10 bg-[#0d162e] p-3.5 space-y-3">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-sky-300">
+                    Контактные данные
+                  </p>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-300">
+                      Номер телефона
+                    </label>
+                    <input
+                      type="tel"
+                      value={editPhone}
+                      onChange={(e) => {
+                        setEditPhone(e.target.value);
+                        setSettingsMsg(null);
+                      }}
+                      placeholder="+7 (999) 000-00-00"
+                      className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#070d1c] px-3 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-[11px] font-bold text-slate-300">
+                        E-mail
+                      </label>
+                      {user.email ? (
+                        <span className="inline-flex items-center gap-1 rounded-md border border-emerald-400/30 bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-black uppercase text-emerald-300">
+                          <CheckCircle2 className="h-2.5 w-2.5" />
+                          Подтверждён
+                        </span>
+                      ) : (
+                        <span className="text-[10px] text-slate-500">Не указан</span>
+                      )}
+                    </div>
+                    <input
+                      type="email"
+                      required
+                      value={editEmail}
+                      onChange={(e) => {
+                        setEditEmail(e.target.value);
+                        setSettingsMsg(null);
+                      }}
+                      className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#070d1c] px-3 text-sm text-white outline-none focus:border-amber-400"
+                    />
+                  </div>
+                </div>
+
+                {settingsMsg && (
+                  <div
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                      settingsMsg.ok
+                        ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                        : "border-rose-500/35 bg-rose-500/15 text-rose-200"
+                    }`}
+                  >
+                    {settingsMsg.ok ? (
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+                    ) : (
+                      <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+                    )}
+                    <span>{settingsMsg.text}</span>
+                  </div>
+                )}
+
+                <button
+                  type="submit"
+                  className="glow-gold h-10 w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 cursor-pointer"
+                >
+                  Сохранить данные
+                </button>
+              </form>
+
+              {/* Безопасность: переход на экран «Сменить пароль» */}
+              <div className="rounded-2xl border border-white/10 bg-[#0d162e] p-3.5 space-y-2.5">
+                <p className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                  Безопасность
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPassMsg(null);
+                    setActiveView("password");
+                  }}
+                  className="group flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-[#080f20] px-3.5 py-2.5 text-left transition hover:border-amber-400/45 hover:bg-[#111c38] cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-400/15 text-amber-300">
+                      <Lock className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-extrabold text-white group-hover:text-amber-300 transition">
+                        Пароль
+                      </p>
+                      <p className="text-[10px] text-slate-400">
+                        Изменить пароль аккаунта
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-slate-400 transition group-hover:translate-x-0.5 group-hover:text-amber-300" />
+                </button>
+              </div>
+
+              {/* Прочие настройки: Активные сессии + Выход */}
+              <div className="rounded-2xl border border-white/10 bg-[#0d162e] p-3.5 space-y-2.5">
+                <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                  Активные сессии
+                </p>
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-[#080f20] px-3 py-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Smartphone className="h-4 w-4 shrink-0 text-emerald-400" />
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-white">
+                        Текущий сеанс (GAMERU Web)
+                      </p>
+                      <p className="text-[10px] text-emerald-400">Активна сейчас</p>
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSessionsMsg("Все остальные активные сеансы успешно завершены.")
+                  }
+                  className="w-full rounded-xl border border-white/15 bg-white/5 py-2 text-xs font-bold text-slate-200 transition hover:border-amber-400/40 hover:text-amber-200 cursor-pointer"
+                >
+                  Завершить другие сеансы
+                </button>
+
+                {sessionsMsg && (
+                  <p className="text-[11px] font-semibold text-emerald-300">
+                    {sessionsMsg}
+                  </p>
+                )}
+
+                {user.isLoggedIn && (
+                  <button
+                    type="button"
+                    onClick={() => logout()}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-500/35 bg-rose-500/10 py-2.5 text-xs font-extrabold text-rose-300 transition hover:bg-rose-500/20 cursor-pointer"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    <span>Выход</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Sub-view: Сменить пароль */}
+          {activeView === "password" && (
+            <form onSubmit={handleChangePasswordSubmit} className="space-y-3.5">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300">
+                  <ShieldCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-black uppercase tracking-wider text-white">
+                    Сменить пароль
+                  </h3>
+                  <p className="text-[11px] text-slate-400">
+                    Задайте надёжный пароль для защиты аккаунта
+                  </p>
+                </div>
+              </div>
+
+              {/* Текущий пароль */}
               <div>
                 <label className="text-xs font-bold text-slate-300">
-                  Имя пользователя (Ник)
+                  Текущий пароль
+                </label>
+                <div className="relative mt-1">
+                  <input
+                    type={showCurrentPass ? "text" : "password"}
+                    required
+                    value={currentPass}
+                    onChange={(e) => {
+                      setCurrentPass(e.target.value);
+                      setPassMsg(null);
+                    }}
+                    placeholder="Введите текущий пароль"
+                    className="h-10 w-full rounded-xl border border-white/15 bg-[#070d1c] pl-3 pr-10 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPass((v) => !v)}
+                    aria-label="Показать или скрыть пароль"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    {showCurrentPass ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Новый пароль */}
+              <div>
+                <label className="text-xs font-bold text-slate-300">
+                  Новый пароль
+                </label>
+                <div className="relative mt-1">
+                  <input
+                    type={showNewPass ? "text" : "password"}
+                    required
+                    value={newPass}
+                    onChange={(e) => {
+                      setNewPass(e.target.value);
+                      setPassMsg(null);
+                    }}
+                    placeholder="Введите новый пароль"
+                    className="h-10 w-full rounded-xl border border-white/15 bg-[#070d1c] pl-3 pr-10 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPass((v) => !v)}
+                    aria-label="Показать или скрыть новый пароль"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
+                  >
+                    {showNewPass ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Live Requirements Checklist */}
+              <div className="rounded-xl border border-white/10 bg-[#0d162e] p-3 space-y-1.5 text-[11px]">
+                {[
+                  { ok: hasMinLen, label: "Минимум 8 символов" },
+                  { ok: hasDigit, label: "Содержит хотя бы 1 цифру" },
+                  {
+                    ok: hasUpperAndLower,
+                    label: "Содержит заглавные и строчные буквы",
+                  },
+                  {
+                    ok: differsFromCurrent,
+                    label: "Отличается от текущего пароля",
+                  },
+                ].map((rule) => (
+                  <div
+                    key={rule.label}
+                    className={`flex items-center gap-2 font-semibold transition ${
+                      rule.ok ? "text-emerald-300" : "text-slate-400"
+                    }`}
+                  >
+                    <CheckCircle2
+                      className={`h-3.5 w-3.5 shrink-0 ${
+                        rule.ok ? "text-emerald-400" : "text-slate-600"
+                      }`}
+                    />
+                    <span>{rule.label}</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Повторите новый пароль */}
+              <div>
+                <label className="text-xs font-bold text-slate-300">
+                  Повторите новый пароль
                 </label>
                 <input
-                  type="text"
+                  type={showNewPass ? "text" : "password"}
                   required
-                  value={editNick}
+                  value={confirmPass}
                   onChange={(e) => {
-                    setEditNick(e.target.value);
-                    setSettingsMsg(null);
+                    setConfirmPass(e.target.value);
+                    setPassMsg(null);
                   }}
-                  className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#070d1c] px-3 text-sm text-white outline-none focus:border-amber-400"
+                  placeholder="Повторите новый пароль"
+                  className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#070d1c] px-3 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
                 />
               </div>
 
-              <div>
-                <label className="text-xs font-bold text-slate-300">Email</label>
-                <input
-                  type="email"
-                  required
-                  value={editEmail}
-                  onChange={(e) => {
-                    setEditEmail(e.target.value);
-                    setSettingsMsg(null);
-                  }}
-                  className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#070d1c] px-3 text-sm text-white outline-none focus:border-amber-400"
-                />
-              </div>
-
-              {settingsMsg && (
+              {passMsg && (
                 <div
                   className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
-                    settingsMsg.ok
+                    passMsg.ok
                       ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
                       : "border-rose-500/35 bg-rose-500/15 text-rose-200"
                   }`}
                 >
-                  {settingsMsg.ok ? (
+                  {passMsg.ok ? (
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
                   ) : (
                     <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
                   )}
-                  <span>{settingsMsg.text}</span>
+                  <span>{passMsg.text}</span>
                 </div>
               )}
 
@@ -583,7 +1003,7 @@ export default function ProfileModal() {
                 type="submit"
                 className="glow-gold h-11 w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 cursor-pointer"
               >
-                Сохранить изменения
+                Изменить пароль
               </button>
             </form>
           )}
