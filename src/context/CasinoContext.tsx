@@ -187,6 +187,17 @@ interface CasinoContextValue {
     currency?: CurrencyCode;
     symbol?: string;
   };
+  awardWheelPrize: (prize: {
+    type: "points" | "fs" | "usd" | "btc";
+    amount: number;
+    label: string;
+  }) => {
+    ok: boolean;
+    creditedAmount?: number;
+    currency?: CurrencyCode;
+    symbol?: string;
+    error?: string;
+  };
   currencyInfo: CurrencyMeta;
   balance: number; // Balance in currently selected currency
   formatMoney: (amountInCurrentCurrency: number) => string;
@@ -819,6 +830,89 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     wagerState.depositTotal,
   ]);
 
+  const awardWheelPrize = useCallback(
+    (prize: { type: "points" | "fs" | "usd" | "btc"; amount: number; label: string }) => {
+      if (isAccountBlocked) {
+        return { ok: false, error: "Аккаунт ограничен администратором." };
+      }
+
+      if (prize.type === "points") {
+        // Award won points + 1 bonus spin point
+        setPoints((prev) => prev + prize.amount + 1);
+        return { ok: true, creditedAmount: prize.amount };
+      }
+
+      if (prize.type === "fs") {
+        const nowStr = new Date().toLocaleTimeString("ru-RU", {
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+        setUserBonuses((prev) => [
+          {
+            id: `wheel-fs-${Date.now()}`,
+            title: `Колесо фортуны: +${prize.amount} фриспинов`,
+            description: `Награда ${prize.label} из колеса фортуны GAMERU. Используйте фриспины в слотах платформы.`,
+            badge: "WHEEL FS",
+            createdAt: `Сегодня, ${nowStr}`,
+          },
+          ...prev,
+        ]);
+        // +1 point for winning spin
+        setPoints((prev) => prev + 1);
+        return { ok: true, creditedAmount: prize.amount };
+      }
+
+      // Cash prize in USD (or BTC converted to USD at current market rate)
+      const BTC_USD_RATE = 95000;
+      const usdAmount = prize.type === "btc" ? prize.amount * BTC_USD_RATE : prize.amount;
+      const credited = Number(
+        ((usdAmount / CURRENCIES.USD.rateFromRub) * currencyInfo.rateFromRub).toFixed(2)
+      );
+
+      addBalance(credited);
+
+      // Mandatory 100% turnover (wager) on credited wheel cash bonus
+      setWagerState((prev) => {
+        if (prev.currency === currency && prev.depositTotal > 0) {
+          const nextTotal = Number((prev.depositTotal + credited).toFixed(2));
+          return {
+            ...prev,
+            depositTotal: nextTotal,
+            requiredTurnover: nextTotal,
+          };
+        }
+        return {
+          depositTotal: credited,
+          requiredTurnover: credited,
+          wageredAmount: 0,
+          currency,
+        };
+      });
+
+      if (wagerState.depositTotal <= 0) {
+        setDepositCurrencyState(currency);
+      }
+
+      // +1 point for winning spin
+      setPoints((prev) => prev + 1);
+
+      return {
+        ok: true,
+        creditedAmount: credited,
+        currency,
+        symbol: currencyInfo.symbol,
+      };
+    },
+    [
+      isAccountBlocked,
+      currency,
+      currencyInfo.rateFromRub,
+      currencyInfo.symbol,
+      addBalance,
+      wagerState.depositTotal,
+    ]
+  );
+
   const deductBalance = useCallback(
     (amountInCurrentCurrency: number, source: "bet" | "withdraw" = "bet") => {
       if (isAccountBlocked) return false;
@@ -1426,6 +1520,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         userBonuses,
         points,
         exchangePoints,
+        awardWheelPrize,
         currencyInfo,
         balance,
         formatMoney,

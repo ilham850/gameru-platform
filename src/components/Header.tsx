@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, Search, X, Wallet, ChevronDown, Check, Bell } from "lucide-react";
+import { Menu, Search, X, Wallet, ChevronDown, Check, Bell, Disc3 } from "lucide-react";
 import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
 import NotificationsModal from "./NotificationsModal";
 
@@ -217,6 +217,35 @@ export default function Header() {
                   <span className="rounded-md border border-amber-400/30 bg-amber-400/15 px-2 py-0.5 text-[11px] font-black tabular-nums text-amber-300">
                     {points.toLocaleString("ru-RU")}
                   </span>
+                </div>
+
+                {/* WHEEL (ЧАРХ) Bonus Button -> opens dedicated /bonuses page */}
+                <div className="mt-1 border-t border-white/10 pt-1.5">
+                  <Link
+                    href="/bonuses#wheel"
+                    onClick={() => {
+                      setCurrencyOpen(false);
+                      setActiveNav("PROMOTIONS");
+                    }}
+                    className="flex w-full items-center justify-between gap-2 rounded-xl border border-amber-400/45 bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-amber-600/20 px-3 py-2 text-left transition hover:border-amber-300 hover:brightness-110"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-amber-300/60 bg-gradient-to-b from-amber-300 to-amber-600 text-slate-950 shadow">
+                        <Disc3 className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 leading-tight">
+                        <p className="truncate text-[11px] font-black tracking-wider text-amber-300">
+                          WHEEL (ЧАРХ)
+                        </p>
+                        <p className="truncate text-[9px] font-bold text-slate-300">
+                          Колесо бонусов
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[8px] font-black uppercase text-slate-950">
+                      24ч
+                    </span>
+                  </Link>
                 </div>
               </div>
             )}

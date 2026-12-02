@@ -19,6 +19,7 @@ import {
   POINTS_TARGET,
   useCasino,
 } from "@/context/CasinoContext";
+import BonusWheel from "@/components/BonusWheel";
 
 export default function BonusesPage() {
   const {
@@ -133,6 +134,9 @@ export default function BonusesPage() {
           </button>
         </div>
       </div>
+
+      {/* Wheel of Fortune (WHEEL / ЧАРХ) */}
+      <BonusWheel />
 
       {/* Sequential Deposit Bonus Card (ONLY current unlocked stage is displayed: 1st -> 2nd -> 3rd) */}
       {activeDepositBonusStage && (
