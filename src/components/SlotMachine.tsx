@@ -321,6 +321,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setDepositModalOpen,
   } = useCasino();
 
+  const isBookGame = game.slug === "book-of-gameru";
+
   const fsStorageKey = useMemo(() => {
     const slugKey = game.slug.replace(/-/g, "_");
     const userKey = user.isLoggedIn
@@ -513,46 +515,48 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setFsSummaryWin(null);
     setRetriggerBanner(null);
 
-    try {
-      const raw = localStorage.getItem(fsStorageKey);
-      if (raw) {
-        const saved = JSON.parse(raw) as PersistedFreeSpins;
-        const matchedSym = game.symbols.find((s) => s.id === saved.expandingSymbolId);
-        if (
-          saved &&
-          typeof saved.remainingSpins === "number" &&
-          saved.remainingSpins > 0 &&
-          typeof saved.totalSpins === "number" &&
-          saved.totalSpins > 0 &&
-          matchedSym
-        ) {
-          if (saved.currency === "RUB" || saved.currency === "USD" || saved.currency === "AZN") {
-            setCurrency(saved.currency);
+    if (isBookGame) {
+      try {
+        const raw = localStorage.getItem(fsStorageKey);
+        if (raw) {
+          const saved = JSON.parse(raw) as PersistedFreeSpins;
+          const matchedSym = game.symbols.find((s) => s.id === saved.expandingSymbolId);
+          if (
+            saved &&
+            typeof saved.remainingSpins === "number" &&
+            saved.remainingSpins > 0 &&
+            typeof saved.totalSpins === "number" &&
+            saved.totalSpins > 0 &&
+            matchedSym
+          ) {
+            if (saved.currency === "RUB" || saved.currency === "USD" || saved.currency === "AZN") {
+              setCurrency(saved.currency);
+            }
+            if (typeof saved.betIndex === "number" && saved.betIndex >= 0) {
+              setBetIndex(saved.betIndex);
+            }
+            const restoredWin = round2(Number(saved.freeSpinsWin) || 0);
+            setExpandingSymbol(matchedSym);
+            setFreeSpinsActive(true);
+            setFreeSpinsRemaining(saved.remainingSpins);
+            setFreeSpinsTotal(saved.totalSpins);
+            setFreeSpinsWin(restoredWin);
+            freeSpinsStateRef.current = {
+              active: true,
+              remaining: saved.remainingSpins,
+              totalWin: restoredWin,
+              expandingSymbol: matchedSym,
+            };
+            setStatusMessage(
+              `Бонусный раунд Free Spins продолжен (${saved.remainingSpins} / ${saved.totalSpins})`
+            );
+            return;
           }
-          if (typeof saved.betIndex === "number" && saved.betIndex >= 0) {
-            setBetIndex(saved.betIndex);
-          }
-          const restoredWin = round2(Number(saved.freeSpinsWin) || 0);
-          setExpandingSymbol(matchedSym);
-          setFreeSpinsActive(true);
-          setFreeSpinsRemaining(saved.remainingSpins);
-          setFreeSpinsTotal(saved.totalSpins);
-          setFreeSpinsWin(restoredWin);
-          freeSpinsStateRef.current = {
-            active: true,
-            remaining: saved.remainingSpins,
-            totalWin: restoredWin,
-            expandingSymbol: matchedSym,
-          };
-          setStatusMessage(
-            `Бонусный раунд Free Spins продолжен (${saved.remainingSpins} / ${saved.totalSpins})`
-          );
-          return;
+          localStorage.removeItem(fsStorageKey);
         }
-        localStorage.removeItem(fsStorageKey);
+      } catch {
+        // ignore malformed storage
       }
-    } catch {
-      // ignore malformed storage
     }
 
     setStatusMessage("");
@@ -567,7 +571,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       expandingSymbol: null,
     };
     setExpandingSymbol(null);
-  }, [game.slug, game.symbols, initialGrid, fsStorageKey, setCurrency]);
+  }, [game.slug, game.symbols, initialGrid, fsStorageKey, setCurrency, isBookGame]);
 
   const startFreeSpinsMode = useCallback(
     (spinsCount: number, specialSym: SlotSymbol) => {
@@ -944,8 +948,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             }
             recordSpinStats(lineWin, game.title, game.slug);
 
-            const awarded = getAwardedFreeSpins(result.scatterCount);
-            if (awarded > 0) {
+            const awarded = isBookGame ? getAwardedFreeSpins(result.scatterCount) : 0;
+            if (isBookGame && awarded > 0) {
               setAutoSpin(false);
               setBookOpeningCells(result.scatterCells);
               setStatusMessage(
@@ -988,6 +992,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     addBalance,
     recordSpinStats,
     triggerBookPicker,
+    isBookGame,
   ]);
 
   // Auto-spin (runs both in regular AUTO mode and automatically during Free Spins)
@@ -1709,22 +1714,24 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               </button>
             </div>
 
-            {/* Free Spins & Expanding Symbol Rule Banner */}
-            <div className="rounded-xl border border-fuchsia-400/30 bg-gradient-to-r from-fuchsia-500/15 via-purple-900/20 to-amber-500/15 p-3 text-xs text-slate-200 space-y-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-extrabold text-amber-300">
-                  Бонус Free Spins (3 Книги):
-                </span>
-                <span>
-                  3 Книги = <strong>{FREE_SPINS_CONFIG.awardedSpins} бесплатных вращений</strong>
-                </span>
+            {/* Free Spins & Expanding Symbol Rule Banner (Book of Gameru only) */}
+            {isBookGame && (
+              <div className="rounded-xl border border-fuchsia-400/30 bg-gradient-to-r from-fuchsia-500/15 via-purple-900/20 to-amber-500/15 p-3 text-xs text-slate-200 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-extrabold text-amber-300">
+                    Бонус Free Spins (3 Книги):
+                  </span>
+                  <span>
+                    3 Книги = <strong>{FREE_SPINS_CONFIG.awardedSpins} бесплатных вращений</strong>
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300">
+                  Перед началом Free Spins книга выбирает <strong>Специальный символ</strong>,
+                  который расширяется на весь барабан (2+ барабана для старших, 3+ для
+                  младших) и платит по всем 10 линиям.
+                </p>
               </div>
-              <p className="text-[11px] text-slate-300">
-                Перед началом Free Spins книга выбирает <strong>Специальный символ</strong>,
-                который расширяется на весь барабан (2+ барабана для старших, 3+ для
-                младших) и платит по всем 10 линиям.
-              </p>
-            </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
               {game.symbols.map((sym) => (

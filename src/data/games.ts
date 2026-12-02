@@ -82,6 +82,16 @@ const DEFAULT_BOOK_SYMBOLS: SlotSymbol[] = [
   { id: "king", icon: "🅺", label: "Символ K", multiplier3: 1, multiplier4: 3, multiplier5: 8, color: "from-indigo-400 to-blue-700" },
 ];
 
+const NEON_TREASURES_SYMBOLS: SlotSymbol[] = [
+  { id: "wild", icon: "⚡", imageSrc: "/symbols/neon-treasures/neon_wild.png", label: "Неон Wild", multiplier3: 6, multiplier4: 22, multiplier5: 80, isWild: true, color: "from-cyan-400 to-blue-600" },
+  { id: "diamond", icon: "💠", imageSrc: "/symbols/neon-treasures/cyber_diamond.png", label: "Кибер-алмаз", multiplier3: 4, multiplier4: 14, multiplier5: 45, color: "from-fuchsia-400 to-purple-600" },
+  { id: "seven", icon: "7️⃣", imageSrc: "/symbols/neon-treasures/neon_777.png", label: "Неон 777", multiplier3: 3.5, multiplier4: 12, multiplier5: 38, color: "from-amber-400 to-orange-500" },
+  { id: "scatter", icon: "🌟", imageSrc: "/symbols/neon-treasures/bonus_scatter.png", label: "Бонус Scatter", multiplier3: 3, multiplier4: 10, multiplier5: 35, isScatter: true, color: "from-yellow-300 to-amber-500" },
+  { id: "dice", icon: "🎲", imageSrc: "/symbols/neon-treasures/dice.png", label: "Кубик удачи", multiplier3: 2, multiplier4: 6, multiplier5: 18, color: "from-sky-400 to-indigo-600" },
+  { id: "chip", icon: "🪙", imageSrc: "/symbols/neon-treasures/gold_chip.png", label: "Золотая фишка", multiplier3: 1.5, multiplier4: 4, multiplier5: 12, color: "from-amber-300 to-yellow-600" },
+  { id: "spade", icon: "♠️", imageSrc: "/symbols/neon-treasures/spades.png", label: "Пики", multiplier3: 1, multiplier4: 3, multiplier5: 8, color: "from-slate-400 to-slate-600" },
+];
+
 const NEON_SYMBOLS: SlotSymbol[] = [
   { id: "wild", icon: "⚡", label: "Неон Wild", multiplier3: 6, multiplier4: 22, multiplier5: 80, isWild: true, color: "from-cyan-400 to-blue-600" },
   { id: "diamond", icon: "💠", label: "Кибер-алмаз", multiplier3: 4, multiplier4: 14, multiplier5: 45, color: "from-fuchsia-400 to-purple-600" },
@@ -187,7 +197,7 @@ export const GAMES: GameItem[] = [
     secondaryGlyphs: ["⚡", "7️⃣"],
     description: "Собирайте неоновые сокровища в огнях киберпанка и активируйте каскадные множители.",
     jackpotPool: "8 620 000 ₽",
-    symbols: NEON_SYMBOLS,
+    symbols: NEON_TREASURES_SYMBOLS,
   },
   {
     slug: "fruit-blaze-deluxe",
