@@ -23,10 +23,25 @@
     overflow-x: clip;
     -webkit-overflow-scrolling: touch;
   }
+
+  /* Guarantee iOS Safari always allows text selection & keyboard input inside form controls */
+  input,
+  textarea,
+  select {
+    -webkit-user-select: text;
+    user-select: text;
+  }
 }
 
-/* Mobile GPU performance optimizations (100dvh, max-width: 768px) */
+/* Mobile GPU & iOS Safari keyboard optimizations (100dvh, max-width: 768px) */
 @media (max-width: 768px) {
+  /* Prevent iOS Safari auto-zoom & fixed-modal caret freeze when focusing inputs */
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+
   .backdrop-blur-sm,
   .backdrop-blur-md,
   .backdrop-blur-lg,

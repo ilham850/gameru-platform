@@ -1143,15 +1143,17 @@ export default function CasinoModals() {
       {/* Auth (Login / Register) & Profile Modal */}
       {authModalOpen && (
         <div
-          onClick={() => {
-            setAuthError(null);
-            setAuthModalOpen(false);
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setAuthError(null);
+              setAuthModalOpen(false);
+            }
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-black/80 px-3 py-4 sm:flex sm:items-center sm:justify-center sm:p-4 sm:backdrop-blur-sm"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-2xl border border-amber-400/30 bg-[#0c1428] p-5 sm:p-6 shadow-[0_0_50px_rgba(251,191,36,0.16)]"
+            className="mx-auto my-2 sm:my-0 w-full max-w-md rounded-2xl border border-amber-400/30 bg-[#0c1428] p-5 sm:p-6 shadow-[0_0_50px_rgba(251,191,36,0.16)] sm:max-h-[92dvh] sm:overflow-y-auto"
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-3.5">
               <div className="flex items-center gap-2.5">
@@ -1288,27 +1290,48 @@ export default function CasinoModals() {
                 {authTab === "login" ? (
                   <form onSubmit={handleLoginSubmit} className="space-y-3.5">
                     <div>
-                      <label className="text-xs font-bold text-slate-300">
+                      <label
+                        htmlFor="gameru-login-identifier"
+                        className="text-xs font-bold text-slate-300"
+                      >
                         Логин / Email / Телефон
                       </label>
                       <input
+                        id="gameru-login-identifier"
+                        name="username"
                         type="text"
+                        inputMode="text"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         required
                         placeholder="напр.: Alex_777 или player@gameru.ru"
                         value={loginIdentifier}
                         onChange={(e) => setLoginIdentifier(e.target.value)}
-                        className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                        className="mt-1.5 h-11 sm:h-10 w-full select-text touch-manipulation rounded-xl border border-white/15 bg-[#090f20] px-3 text-base sm:text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-300">Пароль</label>
+                      <label
+                        htmlFor="gameru-login-password"
+                        className="text-xs font-bold text-slate-300"
+                      >
+                        Пароль
+                      </label>
                       <input
+                        id="gameru-login-password"
+                        name="password"
                         type="password"
+                        autoComplete="current-password"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         required
                         placeholder="••••••••"
                         value={loginPassword}
                         onChange={(e) => setLoginPassword(e.target.value)}
-                        className="mt-1.5 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                        className="mt-1.5 h-11 sm:h-10 w-full select-text touch-manipulation rounded-xl border border-white/15 bg-[#090f20] px-3 text-base sm:text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
                       />
                     </div>
                     <button
@@ -1321,56 +1344,96 @@ export default function CasinoModals() {
                 ) : (
                   <form onSubmit={handleRegisterSubmit} className="space-y-3">
                     <div>
-                      <label className="text-xs font-bold text-slate-300">
+                      <label
+                        htmlFor="gameru-reg-username"
+                        className="text-xs font-bold text-slate-300"
+                      >
                         Имя пользователя (Ник)
                       </label>
                       <input
+                        id="gameru-reg-username"
+                        name="username"
                         type="text"
+                        inputMode="text"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         required
                         placeholder="напр.: GameruVIP"
                         value={regUsername}
                         onChange={(e) => setRegUsername(e.target.value)}
-                        className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                        className="mt-1 h-11 sm:h-10 w-full select-text touch-manipulation rounded-xl border border-white/15 bg-[#090f20] px-3 text-base sm:text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-bold text-slate-300">Email</label>
+                      <label
+                        htmlFor="gameru-reg-email"
+                        className="text-xs font-bold text-slate-300"
+                      >
+                        Email
+                      </label>
                       <input
+                        id="gameru-reg-email"
+                        name="email"
                         type="email"
+                        inputMode="email"
+                        autoComplete="email"
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
                         required
                         placeholder="player@gameru.ru"
                         value={regEmail}
                         onChange={(e) => setRegEmail(e.target.value)}
-                        className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                        className="mt-1 h-11 sm:h-10 w-full select-text touch-manipulation rounded-xl border border-white/15 bg-[#090f20] px-3 text-base sm:text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
                       />
                     </div>
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                       <div>
-                        <label className="text-xs font-bold text-slate-300">
+                        <label
+                          htmlFor="gameru-reg-password"
+                          className="text-xs font-bold text-slate-300"
+                        >
                           Пароль (мин. 8)
                         </label>
                         <input
+                          id="gameru-reg-password"
+                          name="new-password"
                           type="password"
+                          autoComplete="new-password"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
                           required
                           minLength={8}
                           placeholder="Минимум 8 символов"
                           value={regPassword}
                           onChange={(e) => setRegPassword(e.target.value)}
-                          className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-xs sm:text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                          className="mt-1 h-11 sm:h-10 w-full select-text touch-manipulation rounded-xl border border-white/15 bg-[#090f20] px-3 text-base sm:text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-bold text-slate-300">
+                        <label
+                          htmlFor="gameru-reg-confirm"
+                          className="text-xs font-bold text-slate-300"
+                        >
                           Повторите пароль
                         </label>
                         <input
+                          id="gameru-reg-confirm"
+                          name="confirm-password"
                           type="password"
+                          autoComplete="new-password"
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
                           required
                           minLength={8}
                           placeholder="••••••••"
                           value={regConfirm}
                           onChange={(e) => setRegConfirm(e.target.value)}
-                          className="mt-1 h-10 w-full rounded-xl border border-white/15 bg-[#090f20] px-3 text-xs sm:text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
+                          className="mt-1 h-11 sm:h-10 w-full select-text touch-manipulation rounded-xl border border-white/15 bg-[#090f20] px-3 text-base sm:text-sm text-white placeholder-slate-500 outline-none focus:border-amber-400"
                         />
                       </div>
                     </div>
