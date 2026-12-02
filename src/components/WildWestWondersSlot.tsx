@@ -1083,25 +1083,154 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
       return;
     }
 
+    // Award +1 point on Bonus Buy activation
+    recordSpinStats(0.0001);
+
+    spinLockRef.current = true;
     setAutoPlay(false);
+    setIsSpinning(true);
     setWinningCells(new Set());
     setWinningLines([]);
     setLandedScatterCells(new Set());
     setAnticipationReel(null);
-    setIsFreeSpinMode(true);
-    setFreeSpinsLeft(INITIAL_FREE_SPINS);
-    setFreeSpinTotalWin(0);
-    setStickyWilds({});
-    setStatusMsg(
-      `БОНУС КУПЛЕН (${formatAmount(buyBonusCost)}) • Запущен раунд FREESPIN (${INITIAL_FREE_SPINS} вращений)`
-    );
-    setFsBanner({
-      title: "БОНУС КУПЛЕН • FREESPIN!",
-      subtitle: `${INITIAL_FREE_SPINS} фриспинов • Залипающие WILD 2x/3x/5x • Гарантия от 10x`,
-    });
+    setBouncingReels([false, false, false, false, false]);
+    setSpinningReels([true, true, true, true, true]);
+    setFsBanner(null);
+    setStatusMsg(`ПОКУПКА БОНУСА (${formatAmount(buyBonusCost)}) • Выпадение 3 SCATTER...`);
+
     if (soundEnabled) {
-      playTone(660, 0.14, "triangle", 0.08);
-      setTimeout(() => playTone(880, 0.2, "triangle", 0.08), 120);
+      playTone(110, 0.18, "sawtooth", 0.06);
+      playTone(440, 0.1, "triangle", 0.05);
+    }
+
+    // Build cinematic trigger grid with 3 guaranteed SCATTERs on reels 1, 3, and 5 (cols 0, 2, 4)
+    const triggerGrid: CellData[][] = Array.from({ length: 3 }, () =>
+      Array.from({ length: 5 }, () => ({
+        id: REGULAR_SYMBOL_ORDER[Math.floor(Math.random() * REGULAR_SYMBOL_ORDER.length)],
+      }))
+    );
+    const scatterCols = [0, 2, 4];
+    const scatterRowByCol: Record<number, number> = {};
+    for (const sc of scatterCols) {
+      const rr = Math.floor(Math.random() * 3);
+      scatterRowByCol[sc] = rr;
+      triggerGrid[rr][sc] = { id: "scatter" };
+    }
+
+    spinTimeoutsRef.current.forEach(clearTimeout);
+    spinTimeoutsRef.current = [];
+    if (spinIntervalRef.current) {
+      clearInterval(spinIntervalRef.current);
+      spinIntervalRef.current = null;
+    }
+
+    const stopped = [false, false, false, false, false];
+    let tickCounter = 0;
+
+    spinIntervalRef.current = setInterval(() => {
+      tickCounter += 1;
+      setGrid((prev) =>
+        prev.map((rowArr, r) =>
+          rowArr.map((cell, c) => {
+            if (stopped[c]) return cell;
+            if (c === 4 && stopped[3] && tickCounter % 2 !== 0) return cell;
+            return {
+              id: REGULAR_SYMBOL_ORDER[Math.floor(Math.random() * REGULAR_SYMBOL_ORDER.length)],
+            };
+          })
+        )
+      );
+    }, 60);
+
+    // Sequential 1-1 stop times with brief dramatic buildup on reel 5 (3rd SCATTER)
+    const stopTimes = [280, 440, 620, 780, 1280];
+
+    for (let col = 0; col < 5; col++) {
+      const t = setTimeout(() => {
+        stopped[col] = true;
+        setGrid((prev) =>
+          prev.map((rowArr, r) =>
+            rowArr.map((cell, c) => (c === col ? triggerGrid[r][col] : cell))
+          )
+        );
+        setSpinningReels((prev) => {
+          const next = [...prev];
+          next[col] = false;
+          return next;
+        });
+        setBouncingReels((prev) => {
+          const next = [...prev];
+          next[col] = true;
+          return next;
+        });
+        const tClr = setTimeout(() => {
+          setBouncingReels((prev) => {
+            const next = [...prev];
+            next[col] = false;
+            return next;
+          });
+        }, 260);
+        spinTimeoutsRef.current.push(tClr);
+
+        if (col in scatterRowByCol) {
+          const rHit = scatterRowByCol[col];
+          setLandedScatterCells((prev) => {
+            const next = new Set(prev);
+            next.add(`${rHit}-${col}`);
+            return next;
+          });
+          if (soundEnabled) {
+            // Western low impact boom + rising golden chime
+            playTone(95, 0.16, "sawtooth", 0.075);
+            playTone(580 + col * 75, 0.18, "triangle", 0.08);
+          }
+        } else if (soundEnabled) {
+          playTone(220 + col * 24, 0.05, "sine", 0.04);
+        }
+
+        if (col === 3) {
+          setAnticipationReel(4);
+          if (soundEnabled) {
+            playTone(460, 0.18, "sawtooth", 0.035);
+            const tRise = setTimeout(() => playTone(660, 0.22, "triangle", 0.05), 220);
+            spinTimeoutsRef.current.push(tRise);
+          }
+        }
+
+        if (col === 4) {
+          if (spinIntervalRef.current) {
+            clearInterval(spinIntervalRef.current);
+            spinIntervalRef.current = null;
+          }
+          setAnticipationReel(null);
+          setStatusMsg("3 SCATTER ВЫПАЛИ! Запуск раунда FREESPIN...");
+          if (soundEnabled) {
+            playTone(660, 0.15, "triangle", 0.085);
+            const tChord = setTimeout(() => playTone(880, 0.24, "triangle", 0.085), 110);
+            spinTimeoutsRef.current.push(tChord);
+          }
+
+          // Showcase all 3 glowing SCATTERs briefly, then enter FREESPIN seamlessly
+          const tLaunch = setTimeout(() => {
+            setIsFreeSpinMode(true);
+            setFreeSpinsLeft(INITIAL_FREE_SPINS);
+            setFreeSpinTotalWin(0);
+            setStickyWilds({});
+            setStatusMsg(
+              `БОНУС КУПЛЕН (${formatAmount(buyBonusCost)}) • Раунд FREESPIN (${INITIAL_FREE_SPINS} вращений)`
+            );
+            setFsBanner({
+              title: "3 SCATTER • РАУНД FREESPIN!",
+              subtitle: `${INITIAL_FREE_SPINS} фриспинов • Залипающие WILD 2x/3x/5x • Гарантия от 10x`,
+            });
+            setIsSpinning(false);
+            spinLockRef.current = false;
+          }, 680);
+          spinTimeoutsRef.current.push(tLaunch);
+        }
+      }, stopTimes[col]);
+
+      spinTimeoutsRef.current.push(t);
     }
   }, [
     isSpinning,
@@ -1111,6 +1240,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
     formatAmount,
     setDepositModalOpen,
     deductBalance,
+    recordSpinStats,
     soundEnabled,
   ]);
 

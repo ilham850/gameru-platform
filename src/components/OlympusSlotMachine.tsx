@@ -891,16 +891,105 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
       setDepositModalOpen(true);
       return;
     }
+
+    // Award +1 point on Bonus Buy activation
+    recordSpinStats(0.0001);
+
+    timeoutsRef.current.forEach(clearTimeout);
+    timeoutsRef.current = [];
+
     setAutoSpin(false);
+    setIsSpinning(true);
     setWinningCells(new Set());
     setLitOrbs(new Set());
     setAnticipationCol(null);
-    if (soundEnabled) playThunderStrike();
-    setFsIntro({
-      scatters: OLYMPUS_FS_CONFIG.triggerScatters,
-      spins: OLYMPUS_FS_CONFIG.awardedSpins,
-      countdown: OLYMPUS_FS_CONFIG.autoStartDelaySec,
-    });
+    setSpinningCols([true, true, true, true, true, true]);
+    setBouncingCols([false, false, false, false, false, false]);
+    setStatusMessage("ПОКУПКА БОНУСА • Выпадение SCATTER...");
+
+    if (soundEnabled) playTone(110, 0.16, "sawtooth", 0.06);
+
+    // Build cinematic 6x5 trigger board with 4 guaranteed SCATTERs on cols 0, 2, 4, 5
+    const triggerBoard = generateOlympusGrid(false);
+    for (let c = 0; c < COLS; c++) {
+      for (let r = 0; r < ROWS; r++) {
+        if (triggerBoard[c][r].symbol.kind === "scatter") {
+          triggerBoard[c][r] = {
+            ...triggerBoard[c][r],
+            symbol: REGULAR_SYMBOLS[Math.floor(Math.random() * REGULAR_SYMBOLS.length)],
+          };
+        }
+      }
+    }
+    const scatterCols = [0, 2, 4, 5];
+    for (const sc of scatterCols) {
+      const rr = Math.floor(Math.random() * ROWS);
+      triggerBoard[sc][rr] = {
+        uid: `buy-scat-${Date.now()}-${sc}-${rr}`,
+        symbol: OLYMPUS_SCATTER,
+        isNew: true,
+      };
+    }
+
+    const stopTimes = [220, 360, 500, 640, 820, 1260];
+    for (let c = 0; c < COLS; c++) {
+      const tCol = setTimeout(() => {
+        setGrid((prev) => {
+          const next = [...prev];
+          next[c] = triggerBoard[c];
+          return next;
+        });
+        setSpinningCols((prev) => {
+          const next = [...prev];
+          next[c] = false;
+          return next;
+        });
+        setBouncingCols((prev) => {
+          const next = [...prev];
+          next[c] = true;
+          return next;
+        });
+        const tClr = setTimeout(() => {
+          setBouncingCols((prev) => {
+            const next = [...prev];
+            next[c] = false;
+            return next;
+          });
+        }, 260);
+        timeoutsRef.current.push(tClr);
+
+        const isScatCol = scatterCols.includes(c);
+        if (soundEnabled) {
+          if (isScatCol) {
+            playTone(95, 0.15, "sawtooth", 0.07);
+            playTone(620 + c * 45, 0.16, "triangle", 0.075);
+          } else {
+            playTone(220 + c * 22, 0.05, "sine", 0.035);
+          }
+        }
+
+        if (c === 4) {
+          setAnticipationCol(5);
+          if (soundEnabled) playTone(480, 0.2, "sawtooth", 0.04);
+        }
+
+        if (c === COLS - 1) {
+          setAnticipationCol(null);
+          setStatusMessage("SCATTER ВЫПАЛИ! Запуск 15 Free Spins...");
+          if (soundEnabled) playThunderStrike();
+          const tLaunch = setTimeout(() => {
+            setIsSpinning(false);
+            setFsIntro({
+              scatters: OLYMPUS_FS_CONFIG.triggerScatters,
+              spins: OLYMPUS_FS_CONFIG.awardedSpins,
+              countdown: OLYMPUS_FS_CONFIG.autoStartDelaySec,
+            });
+          }, 680);
+          timeoutsRef.current.push(tLaunch);
+        }
+      }, stopTimes[c]);
+      timeoutsRef.current.push(tCol);
+    }
   }, [
     isSpinning,
     splashDone,
@@ -912,6 +1001,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
     currencyInfo.symbol,
     setDepositModalOpen,
     deductBalance,
+    recordSpinStats,
     soundEnabled,
   ]);
 

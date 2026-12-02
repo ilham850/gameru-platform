@@ -1173,22 +1173,136 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       return;
     }
 
+    // Award +1 point on Bonus Buy activation
+    recordSpinStats(0.0001);
+
     setAutoSpin(false);
+    setIsSpinning(true);
     setWinningCells(new Set());
     setScatterCells(new Set());
     setExpandedCols(new Set());
     setAnticipationReel(null);
+    setBouncingReels([false, false, false, false, false]);
+    setSpinningReels([true, true, true, true, true]);
+    setStatusMessage("ПОКУПКА БОНУСА • Выпадение 3 SCATTER...");
 
-    const awarded = isCosmicGame
-      ? FREE_SPINS_CONFIG.cosmicAwardedSpins
-      : FREE_SPINS_CONFIG.awardedSpins;
+    if (soundEnabled) {
+      playTone(110, 0.16, "sawtooth", 0.055);
+      playTone(420, 0.09, "triangle", 0.045);
+    }
 
-    if (isBookGame || isCosmicGame) {
-      triggerBookPicker(FREE_SPINS_CONFIG.minScatters, awarded);
-    } else {
-      const pool = expandablePool.length > 0 ? expandablePool : game.symbols;
-      if (soundEnabled) playFreeSpinsFanfare();
-      startFreeSpinsMode(awarded, pool[0]);
+    // Build 5x3 trigger grid with 3 guaranteed SCATTERs on reels 1, 3, and 5 (cols 0, 2, 4)
+    const nonScatters = game.symbols.filter((s) => !s.isScatter);
+    const fillPool = nonScatters.length > 0 ? nonScatters : game.symbols;
+    const triggerGrid: SlotSymbol[][] = Array.from({ length: 5 }, () =>
+      Array.from({ length: 3 }, () => fillPool[Math.floor(Math.random() * fillPool.length)])
+    );
+    const scatterRowByCol: Record<number, number> = {};
+    for (const sc of [0, 2, 4]) {
+      const rr = Math.floor(Math.random() * 3);
+      scatterRowByCol[sc] = rr;
+      triggerGrid[sc][rr] = scatterSymbol;
+    }
+
+    timeoutsRef.current.forEach(clearTimeout);
+    timeoutsRef.current = [];
+    if (spinIntervalRef.current) {
+      clearInterval(spinIntervalRef.current);
+      spinIntervalRef.current = null;
+    }
+
+    const stopped = [false, false, false, false, false];
+    spinIntervalRef.current = setInterval(() => {
+      setGrid((prev) =>
+        prev.map((colArr, colIdx) =>
+          stopped[colIdx]
+            ? colArr
+            : Array.from(
+                { length: 3 },
+                () => fillPool[Math.floor(Math.random() * fillPool.length)]
+              )
+        )
+      );
+    }, 60);
+
+    const stopTimes = [280, 440, 620, 780, 1260];
+    let hitCount = 0;
+
+    for (let col = 0; col < 5; col++) {
+      const t = setTimeout(() => {
+        stopped[col] = true;
+        setGrid((prev) => {
+          const next = [...prev];
+          next[col] = triggerGrid[col];
+          return next;
+        });
+        setSpinningReels((prev) => {
+          const next = [...prev];
+          next[col] = false;
+          return next;
+        });
+        setBouncingReels((prev) => {
+          const next = [...prev];
+          next[col] = true;
+          return next;
+        });
+        const tClr = setTimeout(() => {
+          setBouncingReels((prev) => {
+            const next = [...prev];
+            next[col] = false;
+            return next;
+          });
+        }, 260);
+        timeoutsRef.current.push(tClr);
+
+        if (col in scatterRowByCol) {
+          const rHit = scatterRowByCol[col];
+          setScatterCells((prev) => {
+            const next = new Set(prev);
+            next.add(`${col}-${rHit}`);
+            return next;
+          });
+          if (soundEnabled) {
+            playTone(100, 0.15, "sawtooth", 0.065);
+            playScatterChime(hitCount);
+          }
+          hitCount += 1;
+        } else if (soundEnabled) {
+          playTone(230 + col * 24, 0.05, "sine", 0.035);
+        }
+
+        if (col === 3) {
+          setAnticipationReel(4);
+          if (soundEnabled) playTone(480, 0.2, "sawtooth", 0.035);
+        }
+
+        if (col === 4) {
+          if (spinIntervalRef.current) {
+            clearInterval(spinIntervalRef.current);
+            spinIntervalRef.current = null;
+          }
+          setAnticipationReel(null);
+          setStatusMessage("3 SCATTER! Запуск раунда фриспинов...");
+          if (soundEnabled) playFreeSpinsFanfare();
+
+          const awarded = isCosmicGame
+            ? FREE_SPINS_CONFIG.cosmicAwardedSpins
+            : FREE_SPINS_CONFIG.awardedSpins;
+
+          const tLaunch = setTimeout(() => {
+            setIsSpinning(false);
+            if (isBookGame || isCosmicGame) {
+              triggerBookPicker(FREE_SPINS_CONFIG.minScatters, awarded);
+            } else {
+              const pool = expandablePool.length > 0 ? expandablePool : game.symbols;
+              startFreeSpinsMode(awarded, pool[0]);
+            }
+          }, 680);
+          timeoutsRef.current.push(tLaunch);
+        }
+      }, stopTimes[col]);
+
+      timeoutsRef.current.push(t);
     }
   }, [
     scatterSymbol,
@@ -1202,6 +1316,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     currencyInfo.symbol,
     setDepositModalOpen,
     deductBalance,
+    recordSpinStats,
     isCosmicGame,
     isBookGame,
     triggerBookPicker,
