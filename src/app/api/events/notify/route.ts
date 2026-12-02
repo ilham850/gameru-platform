@@ -100,11 +100,9 @@ export async function POST(request: Request) {
       });
 
       const txId = body.txId || `DEP-${Date.now()}`;
-      const status = "Зачислено" as const;
-      const balanceAfter =
-        typeof body.balanceAfter === "number"
-          ? Number(body.balanceAfter.toFixed(2))
-          : user.balances[currency];
+      // Always start deposit in pending status until admin clicks "Təsdiq et"
+      const status = "В обработке" as const;
+      const balanceAfter = user.balances[currency];
 
       store.transactions.unshift({
         id: txId,
@@ -129,7 +127,7 @@ export async function POST(request: Request) {
         currency,
         methodLabel: body.methodLabel || `Касса (${currency})`,
         balanceAfter,
-        status,
+        status: "Ожидает подтверждения",
         createdAt: now,
         receiptDataUrl: currency !== "USD" ? body.receiptDataUrl : undefined,
         receiptFileName: currency !== "USD" ? body.receiptFileName : undefined,

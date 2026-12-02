@@ -481,25 +481,24 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       });
 
       if (tx.type === "deposit") {
-        setDepositCurrencyState(tx.currency);
         addNotification({
           category: "finance",
-          title: `Депозит зачислен • +${formattedAmount} (${tx.currency})`,
-          message: `Пополнение через ${tx.methodLabel} успешно прошло и зачислено на ваш баланс.`,
-          status: "success",
-          badgeText: "Успешно",
-          actionLabel: "Открыть кассу",
+          title: `Заявка на депозит отправлена • +${formattedAmount} (${tx.currency})`,
+          message: `Заявка через ${tx.methodLabel} ожидает подтверждения администратора. Баланс пополнится сразу после проверки.`,
+          status: "processing",
+          badgeText: "На проверке",
+          actionLabel: "История операций",
           actionType: "deposit",
         });
       } else {
         addNotification({
           category: "finance",
-          title: `Вывод принят • ${formattedAmount} (${tx.currency})`,
-          message: `Заявка на вывод (${tx.methodLabel}) принята в обработку${
+          title: `Заявка на вывод отправлена • ${formattedAmount} (${tx.currency})`,
+          message: `Заявка на вывод (${tx.methodLabel}) ожидает подтверждения администратора${
             tx.destination ? ` • ${tx.destination}` : ""
           }.`,
           status: "processing",
-          badgeText: "В обработке",
+          badgeText: "На проверке",
           actionLabel: "Проверить статус",
           actionType: "deposit",
         });
@@ -801,11 +800,35 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
             status: "success" | "processing" | "info";
             badgeText: string;
           }[];
+          txStatusUpdates?: {
+            txId: string;
+            status: string;
+            currency?: CurrencyCode;
+            type?: "deposit" | "withdraw";
+          }[];
         };
         if (!data.ok || !active) return;
 
         setIsAccountBlocked(Boolean(data.isBlocked));
         setAccountBlockReason(data.blockReason ?? null);
+
+        if (Array.isArray(data.txStatusUpdates) && data.txStatusUpdates.length > 0) {
+          setTransactions((prev) =>
+            prev.map((tx) => {
+              const upd = data.txStatusUpdates!.find((u) => u.txId === tx.id);
+              return upd ? { ...tx, status: upd.status } : tx;
+            })
+          );
+          for (const upd of data.txStatusUpdates) {
+            if (
+              upd.type === "deposit" &&
+              upd.status === "Подтверждено" &&
+              upd.currency
+            ) {
+              setDepositCurrencyState(upd.currency);
+            }
+          }
+        }
 
         if (Array.isArray(data.adjustments) && data.adjustments.length > 0) {
           let totalRubDelta = 0;

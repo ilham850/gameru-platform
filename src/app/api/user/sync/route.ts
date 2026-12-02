@@ -29,10 +29,18 @@ export async function GET(request: Request) {
     const pendingNotices = store.notices.filter(
       (n) => n.userId === user.id && !n.consumed
     );
+    const pendingTxUpdates = store.txStatusUpdates.filter(
+      (u) => u.userId === user.id && !u.consumed
+    );
 
-    if (pendingAdjustments.length > 0 || pendingNotices.length > 0) {
+    if (
+      pendingAdjustments.length > 0 ||
+      pendingNotices.length > 0 ||
+      pendingTxUpdates.length > 0
+    ) {
       for (const a of pendingAdjustments) a.consumed = true;
       for (const n of pendingNotices) n.consumed = true;
+      for (const u of pendingTxUpdates) u.consumed = true;
       writeAdminStore(store);
     }
 
@@ -43,6 +51,7 @@ export async function GET(request: Request) {
       blockReason: user.blockReason ?? null,
       adjustments: pendingAdjustments,
       notices: pendingNotices,
+      txStatusUpdates: pendingTxUpdates,
     });
   } catch {
     return NextResponse.json({

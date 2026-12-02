@@ -57,6 +57,16 @@ export interface PendingUserNotice {
   consumed: boolean;
 }
 
+export interface PendingTxStatusUpdate {
+  id: string;
+  txId: string;
+  userId: string;
+  status: string;
+  currency?: AdminCurrency;
+  type?: "deposit" | "withdraw";
+  consumed: boolean;
+}
+
 export interface AdminBotSession {
   step:
     | "idle"
@@ -75,6 +85,7 @@ export interface AdminStoreData {
   transactions: AdminTransactionRecord[];
   adjustments: PendingBalanceAdjustment[];
   notices: PendingUserNotice[];
+  txStatusUpdates: PendingTxStatusUpdate[];
   processedEventIds: string[];
   processedUpdateIds: number[];
   adminSessions: Record<string, AdminBotSession>;
@@ -96,6 +107,7 @@ const DEFAULT_STORE: AdminStoreData = {
   transactions: [],
   adjustments: [],
   notices: [],
+  txStatusUpdates: [],
   processedEventIds: [],
   processedUpdateIds: [],
   adminSessions: {},
@@ -129,6 +141,9 @@ export function readAdminStore(): AdminStoreData {
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
       adjustments: Array.isArray(parsed.adjustments) ? parsed.adjustments : [],
       notices: Array.isArray(parsed.notices) ? parsed.notices : [],
+      txStatusUpdates: Array.isArray(parsed.txStatusUpdates)
+        ? parsed.txStatusUpdates
+        : [],
       processedEventIds: Array.isArray(parsed.processedEventIds) ? parsed.processedEventIds : [],
       processedUpdateIds: Array.isArray(parsed.processedUpdateIds) ? parsed.processedUpdateIds : [],
       adminSessions:

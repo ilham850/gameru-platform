@@ -305,7 +305,7 @@ export default function CasinoModals() {
       return;
     }
 
-    addBalance(numeric);
+    // Do NOT auto-credit balance — deposit stays pending until admin confirms in Telegram ("Təsdiq et")
     addTransaction({
       type: "deposit",
       amount: numeric,
@@ -313,7 +313,7 @@ export default function CasinoModals() {
       symbol: currencyInfo.symbol,
       methodLabel: channel.providerName,
       destination: channel.requisitDisplay,
-      status: "Зачислено",
+      status: "Ожидает подтверждения",
       receiptDataUrl: isCardDeposit ? receiptDataUrl ?? undefined : undefined,
       receiptFileName: isCardDeposit ? receiptFileName || undefined : undefined,
     });
@@ -321,12 +321,12 @@ export default function CasinoModals() {
     setAmountInput("");
     clearReceiptFile();
     setCashierSuccess(
-      `Депозит ${formatLimit(numeric, channel)} успешно зачислен на баланс!`
+      `Заявка на депозит ${formatLimit(numeric, channel)} отправлена на проверку администратору!`
     );
     setTimeout(() => {
       setCashierSuccess(null);
-      setDepositModalOpen(false);
-    }, 1300);
+      setCashierTab("history");
+    }, 1500);
   };
 
   const handleWithdrawSubmit = async (e: React.FormEvent) => {
@@ -428,13 +428,13 @@ export default function CasinoModals() {
       symbol: currencyInfo.symbol,
       methodLabel: channel.providerName,
       destination: cleanTarget,
-      status: "В обработке",
+      status: "Ожидает подтверждения",
     });
 
     setAmountInput("");
     setWithdrawTarget("");
     setCashierSuccess(
-      `Заявка на вывод ${formatLimit(numeric, channel)} создана!`
+      `Заявка на вывод ${formatLimit(numeric, channel)} отправлена на подтверждение администратору!`
     );
     setTimeout(() => {
       setCashierSuccess(null);
@@ -997,7 +997,8 @@ export default function CasinoModals() {
 
                 <button
                   type="submit"
-                  className="glow-gold h-11 w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 cursor-pointer"
+                  disabled={cashierTab === "withdraw" && isSubmittingWithdraw}
+                  className="glow-gold h-11 w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {cashierTab === "deposit"
                     ? amountInput

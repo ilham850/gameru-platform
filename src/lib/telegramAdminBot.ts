@@ -193,6 +193,21 @@ export async function editTelegramMessage(
   });
 }
 
+export async function editTelegramCaption(
+  chatId: string | number,
+  messageId: number,
+  caption: string,
+  replyMarkup?: Record<string, unknown>
+) {
+  return callTelegramApi("editMessageCaption", {
+    chat_id: chatId,
+    message_id: messageId,
+    caption: caption.slice(0, 1024),
+    parse_mode: "HTML",
+    ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+  });
+}
+
 export async function answerTelegramCallback(
   callbackQueryId: string,
   text?: string,
@@ -264,14 +279,14 @@ export async function sendDepositNotification(payload: {
   receiptFileName?: string;
 }) {
   const lines = [
-    "💰 <b>Депозит (Depozit)</b>",
+    "💰 <b>Новая заявка на депозит (Depozit)</b>",
     "━━━━━━━━━━━━━━━━━━",
     `🆔 <b>Заявка:</b> <code>${escapeHtml(payload.txId)}</code>`,
     `👤 <b>Игрок:</b> ${escapeHtml(payload.username)} (<code>${escapeHtml(payload.userId)}</code>)`,
     `💵 <b>Сумма депозита:</b> <b>+${formatCurrencyAmount(payload.amount, payload.currency)}</b>`,
     `🏦 <b>Способ:</b> ${escapeHtml(payload.methodLabel)}`,
-    `✅ <b>Статус:</b> ${escapeHtml(payload.status)}`,
-    `💼 <b>Баланс (${payload.currency}):</b> <b>${formatCurrencyAmount(payload.balanceAfter, payload.currency)}</b>`,
+    `⏳ <b>Статус:</b> ${escapeHtml(payload.status)}`,
+    `💼 <b>Текущий баланс (${payload.currency}):</b> <b>${formatCurrencyAmount(payload.balanceAfter, payload.currency)}</b>`,
     `🕒 <b>Время:</b> ${escapeHtml(payload.createdAt)}`,
   ];
 
@@ -280,12 +295,18 @@ export async function sendDepositNotification(payload: {
     inline_keyboard: [
       [
         {
-          text: "👤 Профиль игрока",
-          callback_data: `user_view:${payload.userId}`,
+          text: "✅ Təsdiq et",
+          callback_data: `dep_approve:${payload.txId}`,
         },
         {
-          text: "💳 Баланс",
-          callback_data: `bal_user:${payload.userId}`,
+          text: "❌ Ləğv et",
+          callback_data: `dep_reject:${payload.txId}`,
+        },
+      ],
+      [
+        {
+          text: "👤 Профиль игрока",
+          callback_data: `user_view:${payload.userId}`,
         },
       ],
     ],
@@ -341,11 +362,11 @@ export async function sendWithdrawNotification(payload: {
     inline_keyboard: [
       [
         {
-          text: "✅ Подтвердить вывод",
+          text: "✅ Təsdiq et",
           callback_data: `wd_approve:${payload.txId}`,
         },
         {
-          text: "❌ Отклонить вывод",
+          text: "❌ Ləğv et",
           callback_data: `wd_reject:${payload.txId}`,
         },
       ],
@@ -489,7 +510,13 @@ export interface TelegramUpdate {
   callback_query?: {
     id: string;
     from: { id: number; username?: string; first_name?: string };
-    message?: { message_id: number; chat: { id: number }; text?: string };
+    message?: {
+      message_id: number;
+      chat: { id: number };
+      text?: string;
+      caption?: string;
+      photo?: unknown[];
+    };
     data?: string;
   };
 }
@@ -660,7 +687,109 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
       return { handled: true };
     }
 
-    // Quick Withdraw Approve / Reject
+    // Deposit Approve / Reject ("Təsdiq et" / "Ləğv et")
+    if (data.startsWith("dep_approve:") || data.startsWith("dep_reject:")) {
+      const isApprove = data.startsWith("dep_approve:");
+      const txId = data.split(":")[1];
+      const fresh = readAdminStore();
+      const tx = fresh.transactions.find((t) => t.id === txId && t.type === "deposit");
+
+      if (!tx) {
+        await answerTelegramCallback(cq.id, "Заявка на депозит не найдена", true);
+        return { handled: true };
+      }
+      if (tx.status !== "В обработке") {
+        await answerTelegramCallback(
+          cq.id,
+          `Заявка уже обработана (${tx.status})`,
+          true
+        );
+        return { handled: true };
+      }
+
+      tx.status = isApprove ? "Одобрено" : "Отклонено";
+      tx.updatedAt = formatRuDateTime();
+
+      const user = fresh.users.find((u) => u.id === tx.userId);
+      let nextBal = user ? user.balances[tx.currency] : 0;
+
+      if (isApprove && user) {
+        nextBal = Number((user.balances[tx.currency] + tx.amount).toFixed(2));
+        user.balances[tx.currency] = nextBal;
+        fresh.adjustments.push({
+          id: `adj-dep-${Date.now()}`,
+          userId: user.id,
+          username: user.username,
+          delta: tx.amount,
+          currency: tx.currency,
+          reason: "Депозит подтверждён администратором.",
+          createdAt: formatRuDateTime(),
+          consumed: false,
+        });
+      }
+
+      fresh.txStatusUpdates.push({
+        id: `txu-dep-${Date.now()}`,
+        txId: tx.id,
+        userId: tx.userId,
+        status: isApprove ? "Подтверждено" : "Отменено",
+        currency: tx.currency,
+        type: "deposit",
+        consumed: false,
+      });
+
+      fresh.notices.push({
+        id: `nt-dep-${Date.now()}`,
+        userId: tx.userId,
+        username: tx.username,
+        title: isApprove
+          ? `Депозит подтверждён • +${formatCurrencyAmount(tx.amount, tx.currency)}`
+          : `Депозит отменён • ${formatCurrencyAmount(tx.amount, tx.currency)}`,
+        message: isApprove
+          ? "Təsdiq edildi — депозит подтверждён администратором и зачислен на ваш баланс."
+          : "Ləğv edildi — заявка на депозит отклонена администратором.",
+        status: isApprove ? "success" : "info",
+        badgeText: isApprove ? "Təsdiq edildi" : "Ləğv edildi",
+        createdAt: formatRuDateTime(),
+        consumed: false,
+      });
+
+      writeAdminStore(fresh);
+
+      await answerTelegramCallback(
+        cq.id,
+        isApprove ? "✅ Təsdiq edildi!" : "❌ Ləğv edildi!"
+      );
+
+      if (cq.message) {
+        const updatedText = [
+          isApprove
+            ? "✅ <b>Təsdiq edildi — Депозит подтверждён</b>"
+            : "❌ <b>Ləğv edildi — Депозит отменён</b>",
+          "━━━━━━━━━━━━━━━━━━",
+          `🆔 <b>Заявка:</b> <code>${escapeHtml(tx.id)}</code>`,
+          `👤 <b>Игрок:</b> ${escapeHtml(tx.username)} (<code>${escapeHtml(tx.userId)}</code>)`,
+          `💵 <b>Сумма:</b> <b>${isApprove ? "+" : ""}${formatCurrencyAmount(tx.amount, tx.currency)}</b>`,
+          isApprove
+            ? `💼 <b>Новый баланс (${tx.currency}):</b> <b>${formatCurrencyAmount(nextBal, tx.currency)}</b>`
+            : null,
+          `📌 <b>Статус:</b> ${isApprove ? "Təsdiq edildi" : "Ləğv edildi"} (${tx.updatedAt})`,
+        ]
+          .filter(Boolean)
+          .join("\n");
+
+        const isPhotoMsg = Boolean(cq.message.photo || cq.message.caption);
+        if (isPhotoMsg) {
+          await editTelegramCaption(chatId, cq.message.message_id, updatedText);
+        } else {
+          await editTelegramMessage(chatId, cq.message.message_id, updatedText);
+        }
+      }
+
+      return { handled: true };
+    }
+
+    // Withdraw Approve / Reject ("Təsdiq et" / "Ləğv et")
     if (data.startsWith("wd_approve:") || data.startsWith("wd_reject:")) {
       const isApprove = data.startsWith("wd_approve:");
       const txId = data.split(":")[1];
@@ -685,7 +814,7 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
 
       const user = fresh.users.find((u) => u.id === tx.userId);
       if (!isApprove && user) {
-        // Refund rejected withdrawal back to user's currency balance
+        // Refund held withdrawal amount back to user's currency balance
         user.balances[tx.currency] = Number(
           (user.balances[tx.currency] + tx.amount).toFixed(2)
         );
@@ -695,24 +824,34 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
           username: user.username,
           delta: tx.amount,
           currency: tx.currency,
-          reason: `Возврат отклонённого вывода (${tx.id})`,
+          reason: "Возврат средств по отменённой заявке на вывод.",
           createdAt: formatRuDateTime(),
           consumed: false,
         });
       }
+
+      fresh.txStatusUpdates.push({
+        id: `txu-wd-${Date.now()}`,
+        txId: tx.id,
+        userId: tx.userId,
+        status: isApprove ? "Подтверждено" : "Отменено",
+        currency: tx.currency,
+        type: "withdraw",
+        consumed: false,
+      });
 
       fresh.notices.push({
         id: `nt-wd-${Date.now()}`,
         userId: tx.userId,
         username: tx.username,
         title: isApprove
-          ? `Вывод одобрен • ${formatCurrencyAmount(tx.amount, tx.currency)}`
-          : `Вывод отклонён • ${formatCurrencyAmount(tx.amount, tx.currency)}`,
+          ? `Вывод подтверждён • ${formatCurrencyAmount(tx.amount, tx.currency)}`
+          : `Вывод отменён • ${formatCurrencyAmount(tx.amount, tx.currency)}`,
         message: isApprove
-          ? `Заявка ${tx.id} подтверждена администратором и отправлена на реквизиты.`
-          : `Заявка ${tx.id} отклонена администратором. Средства возвращены на баланс (${tx.currency}).`,
+          ? "Təsdiq edildi — заявка на вывод подтверждена администратором и проведена."
+          : "Ləğv edildi — заявка на вывод отменена. Удержанные средства возвращены на баланс.",
         status: isApprove ? "success" : "info",
-        badgeText: isApprove ? "Одобрено" : "Отклонено",
+        badgeText: isApprove ? "Təsdiq edildi" : "Ləğv edildi",
         createdAt: formatRuDateTime(),
         consumed: false,
       });
@@ -721,20 +860,20 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
 
       await answerTelegramCallback(
         cq.id,
-        isApprove ? "✅ Вывод подтверждён!" : "❌ Вывод отклонён (средства возвращены)"
+        isApprove ? "✅ Təsdiq edildi!" : "❌ Ləğv edildi (средства возвращены)"
       );
 
       if (cq.message) {
         const updatedText = [
           isApprove
-            ? "✅ <b>Вывод ПОДТВЕРЖДЁН (Çıxarış təsdiqləndi)</b>"
-            : "❌ <b>Вывод ОТКЛОНЁН (Çıxarış rədd edildi)</b>",
+            ? "✅ <b>Təsdiq edildi — Вывод подтверждён</b>"
+            : "❌ <b>Ləğv edildi — Вывод отменён</b>",
           "━━━━━━━━━━━━━━━━━━",
           `🆔 <b>Заявка:</b> <code>${escapeHtml(tx.id)}</code>`,
           `👤 <b>Игрок:</b> ${escapeHtml(tx.username)} (<code>${escapeHtml(tx.userId)}</code>)`,
           `💵 <b>Сумма:</b> <b>${formatCurrencyAmount(tx.amount, tx.currency)}</b>`,
           `💳 <b>Реквизиты:</b> <code>${escapeHtml(tx.destination ?? "—")}</code>`,
-          `📌 <b>Статус:</b> ${tx.status} (${tx.updatedAt})`,
+          `📌 <b>Статус:</b> ${isApprove ? "Təsdiq edildi" : "Ləğv edildi"} (${tx.updatedAt})`,
         ].join("\n");
 
         await editTelegramMessage(chatId, cq.message.message_id, updatedText);
