@@ -20,7 +20,17 @@ import {
   VolumeX,
 } from "lucide-react";
 import type { GameItem, SlotSymbol } from "@/data/games";
-import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
+import { CURRENCY_LIST, type CurrencyCode, useCasino } from "@/context/CasinoContext";
+
+interface PersistedFreeSpins {
+  remainingSpins: number;
+  totalSpins: number;
+  expandingSymbolId: string;
+  freeSpinsWin: number;
+  betIndex: number;
+  betAmount: number;
+  currency: CurrencyCode;
+}
 
 // Configurable Free Spins rules
 const FREE_SPINS_CONFIG = {
@@ -286,11 +296,39 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     currency,
     setCurrency,
     currencyInfo,
+    user,
     deductBalance,
     addBalance,
     recordSpinStats,
     setDepositModalOpen,
   } = useCasino();
+
+  const fsStorageKey = useMemo(() => {
+    const slugKey = game.slug.replace(/-/g, "_");
+    const userKey = user.isLoggedIn
+      ? user.username.toLowerCase().replace(/[^a-z0-9_]/g, "_")
+      : "guest";
+    return `gameru_fs_state_${slugKey}_${userKey}`;
+  }, [game.slug, user.isLoggedIn, user.username]);
+
+  const saveFreeSpinsState = useCallback(
+    (payload: PersistedFreeSpins) => {
+      try {
+        localStorage.setItem(fsStorageKey, JSON.stringify(payload));
+      } catch {
+        // ignore storage errors
+      }
+    },
+    [fsStorageKey]
+  );
+
+  const clearFreeSpinsState = useCallback(() => {
+    try {
+      localStorage.removeItem(fsStorageKey);
+    } catch {
+      // ignore storage errors
+    }
+  }, [fsStorageKey]);
 
   const initialGrid = useMemo(
     () =>
@@ -441,6 +479,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     };
   }, []);
 
+  // Reset state on game change & restore active Free Spins session from localStorage if present
   useEffect(() => {
     setGrid(initialGrid);
     setWinningCells(new Set());
@@ -452,28 +491,94 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setIsExpanding(false);
     setLastWin(0);
     setAutoSpin(false);
+    setBookPicker(null);
+    setFsSummaryWin(null);
+    setRetriggerBanner(null);
+
+    try {
+      const raw = localStorage.getItem(fsStorageKey);
+      if (raw) {
+        const saved = JSON.parse(raw) as PersistedFreeSpins;
+        const matchedSym = game.symbols.find((s) => s.id === saved.expandingSymbolId);
+        if (
+          saved &&
+          typeof saved.remainingSpins === "number" &&
+          saved.remainingSpins > 0 &&
+          typeof saved.totalSpins === "number" &&
+          saved.totalSpins > 0 &&
+          matchedSym
+        ) {
+          if (saved.currency === "RUB" || saved.currency === "USD" || saved.currency === "AZN") {
+            setCurrency(saved.currency);
+          }
+          if (typeof saved.betIndex === "number" && saved.betIndex >= 0) {
+            setBetIndex(saved.betIndex);
+          }
+          const restoredWin = round2(Number(saved.freeSpinsWin) || 0);
+          setExpandingSymbol(matchedSym);
+          setFreeSpinsActive(true);
+          setFreeSpinsRemaining(saved.remainingSpins);
+          setFreeSpinsTotal(saved.totalSpins);
+          setFreeSpinsWin(restoredWin);
+          freeSpinsStateRef.current = {
+            active: true,
+            remaining: saved.remainingSpins,
+            totalWin: restoredWin,
+            expandingSymbol: matchedSym,
+          };
+          setStatusMessage(
+            `Бонусный раунд Free Spins продолжен (${saved.remainingSpins} / ${saved.totalSpins})`
+          );
+          return;
+        }
+        localStorage.removeItem(fsStorageKey);
+      }
+    } catch {
+      // ignore malformed storage
+    }
+
     setStatusMessage("");
     setFreeSpinsActive(false);
     setFreeSpinsRemaining(0);
     setFreeSpinsTotal(0);
     setFreeSpinsWin(0);
-    freeSpinsStateRef.current.totalWin = 0;
+    freeSpinsStateRef.current = {
+      active: false,
+      remaining: 0,
+      totalWin: 0,
+      expandingSymbol: null,
+    };
     setExpandingSymbol(null);
-    setBookPicker(null);
-    setFsSummaryWin(null);
-  }, [game.title, initialGrid]);
+  }, [game.slug, game.symbols, initialGrid, fsStorageKey, setCurrency]);
 
-  const startFreeSpinsMode = useCallback((spinsCount: number, specialSym: SlotSymbol) => {
-    setBookPicker(null);
-    setBookOpeningCells(new Set());
-    setExpandingSymbol(specialSym);
-    setFreeSpinsActive(true);
-    setFreeSpinsTotal(spinsCount);
-    setFreeSpinsRemaining(spinsCount);
-    setFreeSpinsWin(0);
-    freeSpinsStateRef.current.totalWin = 0;
-    setStatusMessage(`${spinsCount} БЕСПЛАТНЫХ ВРАЩЕНИЙ • ${specialSym.label}`);
-  }, []);
+  const startFreeSpinsMode = useCallback(
+    (spinsCount: number, specialSym: SlotSymbol) => {
+      setBookPicker(null);
+      setBookOpeningCells(new Set());
+      setExpandingSymbol(specialSym);
+      setFreeSpinsActive(true);
+      setFreeSpinsTotal(spinsCount);
+      setFreeSpinsRemaining(spinsCount);
+      setFreeSpinsWin(0);
+      freeSpinsStateRef.current = {
+        active: true,
+        remaining: spinsCount,
+        totalWin: 0,
+        expandingSymbol: specialSym,
+      };
+      saveFreeSpinsState({
+        remainingSpins: spinsCount,
+        totalSpins: spinsCount,
+        expandingSymbolId: specialSym.id,
+        freeSpinsWin: 0,
+        betIndex: safeBetIndex,
+        betAmount: bet,
+        currency,
+      });
+      setStatusMessage(`${spinsCount} БЕСПЛАТНЫХ ВРАЩЕНИЙ • ${specialSym.label}`);
+    },
+    [saveFreeSpinsState, safeBetIndex, bet, currency]
+  );
 
   // Open Book symbol cycling animation -> decelerate -> lock -> countdown
   const triggerBookPicker = useCallback(
@@ -598,20 +703,36 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     const finalizeFreeSpinRound = (
       finalAccumulatedWin: number,
       retriggered: boolean,
-      remainingAfterSpin: number
+      remainingAfterSpin: number,
+      totalSpinsSnapshot: number
     ) => {
+      const exactTotal = round2(finalAccumulatedWin);
       if (!retriggered && remainingAfterSpin === 0) {
-        const exactTotal = round2(finalAccumulatedWin);
         if (exactTotal > 0) {
           addBalance(exactTotal);
           recordSpinStats(exactTotal, game.title, game.slug);
         }
+        // Clear saved Free Spins progress once round finishes & win is credited
+        clearFreeSpinsState();
         const finishTimer = setTimeout(() => {
           setFreeSpinsActive(false);
           setFsSummaryWin(exactTotal);
           if (soundEnabled) playFreeSpinsFanfare();
         }, 700);
         timeoutsRef.current.push(finishTimer);
+      } else {
+        const specialSym = freeSpinsStateRef.current.expandingSymbol;
+        if (specialSym && remainingAfterSpin > 0) {
+          saveFreeSpinsState({
+            remainingSpins: remainingAfterSpin,
+            totalSpins: totalSpinsSnapshot,
+            expandingSymbolId: specialSym.id,
+            freeSpinsWin: exactTotal,
+            betIndex: safeBetIndex,
+            betAmount: bet,
+            currency,
+          });
+        }
       }
     };
 
@@ -680,15 +801,18 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             freeSpinsStateRef.current.totalWin = totalAfterLineWin;
             setFreeSpinsWin(totalAfterLineWin);
 
-            const remainingAfterThisSpin = Math.max(
+            let remainingAfterThisSpin = Math.max(
               0,
               freeSpinsStateRef.current.remaining
             );
+            let totalSpinsAfterThisSpin = freeSpinsTotal;
 
             let retriggered = false;
             if (result.scatterCount >= FREE_SPINS_CONFIG.minScatters) {
               retriggered = true;
               const extra = FREE_SPINS_CONFIG.retriggerSpins;
+              remainingAfterThisSpin += extra;
+              totalSpinsAfterThisSpin += extra;
               setFreeSpinsRemaining((prev) => prev + extra);
               setFreeSpinsTotal((prev) => prev + extra);
               setBookOpeningCells(result.scatterCells);
@@ -748,7 +872,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                   finalizeFreeSpinRound(
                     totalAfterExpansion,
                     retriggered,
-                    remainingAfterThisSpin
+                    remainingAfterThisSpin,
+                    totalSpinsAfterThisSpin
                   );
                 }, turboMode ? 750 : 1200);
                 timeoutsRef.current.push(doneExpandTimer);
@@ -761,7 +886,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             finalizeFreeSpinRound(
               totalAfterLineWin,
               retriggered,
-              remainingAfterThisSpin
+              remainingAfterThisSpin,
+              totalSpinsAfterThisSpin
             );
           } else {
             // Normal spin mode
@@ -804,6 +930,11 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     game.title,
     game.slug,
     currencyInfo.symbol,
+    currency,
+    safeBetIndex,
+    freeSpinsTotal,
+    saveFreeSpinsState,
+    clearFreeSpinsState,
     turboMode,
     soundEnabled,
     addBalance,
@@ -1475,6 +1606,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 setExpandedCols(new Set());
                 setSpecialHitCells(new Set());
                 setSpecialCharged(false);
+                clearFreeSpinsState();
               }}
               className="glow-gold mt-5 h-12 w-full rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-sm font-black uppercase tracking-[0.16em] text-slate-950 transition hover:brightness-110 cursor-pointer"
             >
