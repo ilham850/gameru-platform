@@ -157,13 +157,28 @@ export default function HeroCarousel() {
                   </p>
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <Link
-                      href={targetHref}
-                      className="glow-gold inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-6 py-3 sm:px-7 sm:py-3.5 text-xs sm:text-sm font-black uppercase tracking-widest text-slate-950 transition hover:scale-[1.02] hover:brightness-110 active:scale-[0.99]"
-                    >
-                      <Play className="h-4 w-4 fill-slate-950" />
-                      <span>{slide.ctaLabel}</span>
-                    </Link>
+                    {slide.ctaLabel === "ИГРАТЬ" ? (
+                      <Link
+                        href={targetHref}
+                        aria-label="ИГРАТЬ"
+                        className="inline-flex items-center justify-center transition-all duration-200 hover:scale-[1.03] hover:brightness-110 active:scale-[0.97]"
+                      >
+                        <img
+                          src="/buttons/play_btn.png"
+                          alt="ИГРАТЬ"
+                          draggable={false}
+                          className="h-12 sm:h-14 w-auto object-contain drop-shadow-[0_4px_18px_rgba(251,191,36,0.45)] pointer-events-none select-none"
+                        />
+                      </Link>
+                    ) : (
+                      <Link
+                        href={targetHref}
+                        className="glow-gold inline-flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-6 py-3 sm:px-7 sm:py-3.5 text-xs sm:text-sm font-black uppercase tracking-widest text-slate-950 transition hover:scale-[1.02] hover:brightness-110 active:scale-[0.99]"
+                      >
+                        <Play className="h-4 w-4 fill-slate-950" />
+                        <span>{slide.ctaLabel}</span>
+                      </Link>
+                    )}
 
                     <div className="flex flex-wrap items-center gap-2">
                       {slide.stats.map((st) => (

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Lock, Play } from "lucide-react";
+import { Lock } from "lucide-react";
 import { isGameLocked, type GameItem } from "@/data/games";
 
 const TOP_ONLINE_SLUGS = new Set([
@@ -114,10 +114,14 @@ export default function GameCard({ game }: GameCardProps) {
             </p>
           </div>
 
-          <span className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 py-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
-            <Lock className="h-3 w-3" />
-            НЕДОСТУПНО
-          </span>
+          <div className="flex w-full items-center justify-center">
+            <img
+              src="/buttons/play_btn.png"
+              alt="Недоступно"
+              draggable={false}
+              className="h-9 sm:h-10 w-full object-contain opacity-35 grayscale pointer-events-none select-none"
+            />
+          </div>
         </div>
       </button>
     );
@@ -190,10 +194,14 @@ export default function GameCard({ game }: GameCardProps) {
           </p>
         </div>
 
-        <span className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-sky-400 py-2 text-[10px] font-black uppercase tracking-widest text-slate-950 shadow-sm transition group-hover:brightness-110 group-hover:shadow-[0_0_16px_rgba(251,191,36,0.35)]">
-          <Play className="h-3 w-3 fill-slate-950" />
-          ИГРАТЬ
-        </span>
+        <div className="flex w-full items-center justify-center">
+          <img
+            src="/buttons/play_btn.png"
+            alt="ИГРАТЬ"
+            draggable={false}
+            className="h-9 sm:h-10 w-full object-contain drop-shadow-[0_4px_10px_rgba(251,191,36,0.28)] transition-all duration-200 group-hover:scale-[1.03] group-hover:brightness-110 group-hover:drop-shadow-[0_0_16px_rgba(251,191,36,0.5)] group-active:scale-[0.97] pointer-events-none select-none"
+          />
+        </div>
       </div>
     </Link>
   );
