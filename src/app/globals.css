@@ -129,6 +129,70 @@
   animation: bonusPopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes bookOpenBurst {
+  0% {
+    transform: scale(1) rotateY(0deg);
+    box-shadow: 0 0 24px rgba(251, 191, 36, 0.85);
+    filter: brightness(1);
+  }
+  40% {
+    transform: scale(1.16) rotateY(-18deg);
+    box-shadow: 0 0 55px rgba(253, 224, 71, 1), 0 0 80px rgba(217, 70, 239, 0.8);
+    filter: brightness(1.35);
+  }
+  70% {
+    transform: scale(1.12) rotateY(14deg);
+    box-shadow: 0 0 65px rgba(253, 224, 71, 1), inset 0 0 32px rgba(255, 255, 255, 0.75);
+    filter: brightness(1.45);
+  }
+  100% {
+    transform: scale(1.06) rotateY(0deg);
+    box-shadow: 0 0 38px rgba(251, 191, 36, 0.95);
+    filter: brightness(1.15);
+  }
+}
+
+.animate-book-open {
+  animation: bookOpenBurst 0.85s ease-in-out infinite;
+}
+
+@keyframes expandVertical {
+  0% {
+    opacity: 0.45;
+    transform: scaleY(0.25) scaleX(0.92);
+    filter: brightness(1.6);
+  }
+  55% {
+    opacity: 1;
+    transform: scaleY(1.06) scaleX(1.03);
+    filter: brightness(1.25);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1) scaleX(1);
+    filter: brightness(1.05);
+  }
+}
+
+.animate-expand-cell {
+  animation: expandVertical 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes pageFlipShimmer {
+  0% {
+    transform: scale(0.9) rotateY(-22deg);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1) rotateY(0deg);
+    opacity: 1;
+  }
+}
+
+.animate-page-flip {
+  animation: pageFlipShimmer 0.16s ease-out;
+}
+
 @keyframes winnerSlideIn {
   0% {
     opacity: 0;

@@ -57,7 +57,7 @@ interface SpinResult {
   summary: string;
 }
 
-// Lightweight Web Audio API sound effects (no external audio files needed)
+// Lightweight Web Audio API sound effects
 function playTone(
   freq: number,
   duration = 0.16,
@@ -101,10 +101,34 @@ function playFreeSpinsFanfare() {
   });
 }
 
+function playExpandChime() {
+  const notes = [440, 554.37, 659.25, 880];
+  notes.forEach((f, idx) => {
+    setTimeout(() => playTone(f, 0.28, "sine", 0.085), idx * 75);
+  });
+}
+
 function getAwardedFreeSpins(scatterCount: number): number {
   if (scatterCount < FREE_SPINS_CONFIG.minScatters) return 0;
   if (scatterCount >= 5) return FREE_SPINS_CONFIG.awardsByCount[5] ?? 20;
   return FREE_SPINS_CONFIG.awardsByCount[scatterCount] ?? 10;
+}
+
+// Premium symbols expand on 2+ reels; low symbols expand on 3+ reels
+function getExpandingMinReels(sym: SlotSymbol): number {
+  return sym.multiplier3 >= 2 ? 2 : 3;
+}
+
+function calculateExpandingPayout(sym: SlotSymbol, reelCount: number, bet: number): number {
+  const minReels = getExpandingMinReels(sym);
+  if (reelCount < minReels) return 0;
+  let mult = 0;
+  if (reelCount >= 5) mult = sym.multiplier5;
+  else if (reelCount === 4) mult = sym.multiplier4;
+  else if (reelCount === 3) mult = sym.multiplier3;
+  else if (reelCount === 2) mult = Number((sym.multiplier3 * 0.5).toFixed(2));
+  // Classic Book-slot rule: pays across all 10 active lines (bet/5 per line * 10 lines)
+  return Number(((bet / 5) * 10 * mult).toFixed(2));
 }
 
 function pickWeightedSymbol(symbols: SlotSymbol[]): SlotSymbol {
@@ -250,6 +274,11 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     [game.symbols]
   );
 
+  const expandablePool = useMemo(
+    () => game.symbols.filter((s) => !s.isWild && !s.isScatter),
+    [game.symbols]
+  );
+
   // Loading splash screen state (0% -> 100% -> reveal)
   const [loadProgress, setLoadProgress] = useState<number>(0);
   const [splashFading, setSplashFading] = useState<boolean>(false);
@@ -260,6 +289,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const [lastWinRub, setLastWinRub] = useState<number>(0);
   const [winningCells, setWinningCells] = useState<Set<string>>(new Set());
   const [scatterCells, setScatterCells] = useState<Set<string>>(new Set());
+  const [bookOpeningCells, setBookOpeningCells] = useState<Set<string>>(new Set());
+  const [expandedCols, setExpandedCols] = useState<Set<number>>(new Set());
+  const [isExpanding, setIsExpanding] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [spinningReels, setSpinningReels] = useState<boolean[]>([
     false,
@@ -275,18 +307,24 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const [showPaytable, setShowPaytable] = useState<boolean>(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState<boolean>(false);
 
-  // Free Spins state
+  // Free Spins + Expanding Symbol state
   const [freeSpinsActive, setFreeSpinsActive] = useState<boolean>(false);
   const [freeSpinsRemaining, setFreeSpinsRemaining] = useState<number>(0);
   const [freeSpinsTotal, setFreeSpinsTotal] = useState<number>(0);
   const [freeSpinsWinRub, setFreeSpinsWinRub] = useState<number>(0);
+  const [expandingSymbol, setExpandingSymbol] = useState<SlotSymbol | null>(null);
 
-  // Free Spins intro & summary overlays
-  const [fsIntro, setFsIntro] = useState<{
+  // Open Book symbol-picker overlay state
+  const [bookPicker, setBookPicker] = useState<{
     scatters: number;
     spins: number;
+    displaySymbol: SlotSymbol;
+    chosenSymbol: SlotSymbol;
+    isSelecting: boolean;
+    flipKey: number;
     countdown: number;
   } | null>(null);
+
   const [fsSummaryRub, setFsSummaryRub] = useState<number | null>(null);
   const [retriggerBanner, setRetriggerBanner] = useState<string | null>(null);
 
@@ -301,19 +339,20 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const currencyRef = useRef<HTMLDivElement | null>(null);
 
-  // Refs for latest Free Spins state inside reel completion callback
   const freeSpinsStateRef = useRef({
     active: false,
     remaining: 0,
     winRub: 0,
+    expandingSymbol: null as SlotSymbol | null,
   });
   useEffect(() => {
     freeSpinsStateRef.current = {
       active: freeSpinsActive,
       remaining: freeSpinsRemaining,
       winRub: freeSpinsWinRub,
+      expandingSymbol,
     };
-  }, [freeSpinsActive, freeSpinsRemaining, freeSpinsWinRub]);
+  }, [freeSpinsActive, freeSpinsRemaining, freeSpinsWinRub, expandingSymbol]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -370,6 +409,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setGrid(initialGrid);
     setWinningCells(new Set());
     setScatterCells(new Set());
+    setBookOpeningCells(new Set());
+    setExpandedCols(new Set());
+    setIsExpanding(false);
     setLastWinRub(0);
     setAutoSpin(false);
     setStatusMessage("");
@@ -377,36 +419,88 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setFreeSpinsRemaining(0);
     setFreeSpinsTotal(0);
     setFreeSpinsWinRub(0);
-    setFsIntro(null);
+    setExpandingSymbol(null);
+    setBookPicker(null);
     setFsSummaryRub(null);
   }, [game.title, initialGrid]);
 
-  const startFreeSpinsMode = useCallback((spinsCount: number) => {
-    setFsIntro(null);
+  const startFreeSpinsMode = useCallback((spinsCount: number, specialSym: SlotSymbol) => {
+    setBookPicker(null);
+    setBookOpeningCells(new Set());
+    setExpandingSymbol(specialSym);
     setFreeSpinsActive(true);
     setFreeSpinsTotal(spinsCount);
     setFreeSpinsRemaining(spinsCount);
     setFreeSpinsWinRub(0);
-    setStatusMessage(`FREE SPINS АКТИВИРОВАНЫ • ${spinsCount} вращений`);
+    setStatusMessage(`${spinsCount} БЕСПЛАТНЫХ ВРАЩЕНИЙ • ${specialSym.label}`);
   }, []);
 
-  // Auto-start countdown on Free Spins intro overlay
+  // Open Book symbol cycling animation -> decelerate -> lock -> countdown
+  const triggerBookPicker = useCallback(
+    (scattersCount: number, spinsAwarded: number) => {
+      const pool = expandablePool.length > 0 ? expandablePool : game.symbols;
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+
+      setBookPicker({
+        scatters: scattersCount,
+        spins: spinsAwarded,
+        displaySymbol: pool[0],
+        chosenSymbol: chosen,
+        isSelecting: true,
+        flipKey: 0,
+        countdown: FREE_SPINS_CONFIG.autoStartDelaySec,
+      });
+
+      // Gradually slowing page-flip schedule
+      const delays = [70, 75, 85, 95, 110, 130, 155, 185, 225, 275, 340, 420];
+      let elapsed = 0;
+
+      delays.forEach((delay, idx) => {
+        elapsed += delay;
+        const isLast = idx === delays.length - 1;
+        const t = setTimeout(() => {
+          if (soundEnabled) {
+            if (isLast) playFreeSpinsFanfare();
+            else playTone(380 + idx * 35, 0.08, "triangle", 0.05);
+          }
+          setBookPicker((prev) => {
+            if (!prev) return null;
+            return {
+              ...prev,
+              displaySymbol: isLast ? chosen : pool[idx % pool.length],
+              isSelecting: !isLast,
+              flipKey: idx + 1,
+            };
+          });
+        }, elapsed);
+        timeoutsRef.current.push(t);
+      });
+    },
+    [expandablePool, game.symbols, soundEnabled]
+  );
+
+  // Auto-start countdown once Special Symbol is locked
   useEffect(() => {
-    if (!fsIntro) return;
-    if (fsIntro.countdown <= 0) {
-      startFreeSpinsMode(fsIntro.spins);
+    if (!bookPicker || bookPicker.isSelecting) return;
+    if (bookPicker.countdown <= 0) {
+      startFreeSpinsMode(bookPicker.spins, bookPicker.chosenSymbol);
       return;
     }
     const timer = setTimeout(() => {
-      setFsIntro((prev) => (prev ? { ...prev, countdown: prev.countdown - 1 } : null));
+      setBookPicker((prev) =>
+        prev ? { ...prev, countdown: prev.countdown - 1 } : null
+      );
     }, 1000);
     return () => clearTimeout(timer);
-  }, [fsIntro, startFreeSpinsMode]);
+  }, [bookPicker, startFreeSpinsMode]);
 
   const handleSpin = useCallback(() => {
-    if (isSpinning || !splashDone || fsIntro || fsSummaryRub !== null) return;
+    if (isSpinning || isExpanding || !splashDone || bookPicker || fsSummaryRub !== null) {
+      return;
+    }
 
-    const inFreeSpins = freeSpinsStateRef.current.active && freeSpinsStateRef.current.remaining > 0;
+    const inFreeSpins =
+      freeSpinsStateRef.current.active && freeSpinsStateRef.current.remaining > 0;
 
     if (!inFreeSpins) {
       if (balance < bet) {
@@ -418,13 +512,14 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       const ok = deductBalance(bet);
       if (!ok) return;
     } else {
-      // Consume 1 Free Spin without deducting from main balance
       setFreeSpinsRemaining((prev) => Math.max(0, prev - 1));
     }
 
     setIsSpinning(true);
     setWinningCells(new Set());
     setScatterCells(new Set());
+    setBookOpeningCells(new Set());
+    setExpandedCols(new Set());
     setLastWinRub(0);
     setStatusMessage("");
     setRetriggerBanner(null);
@@ -458,6 +553,26 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     timeoutsRef.current.forEach(clearTimeout);
     timeoutsRef.current = [];
 
+    const finalizeFreeSpinRound = (
+      accumulatedWinRub: number,
+      retriggered: boolean,
+      remainingAfterSpin: number
+    ) => {
+      if (!retriggered && remainingAfterSpin === 0) {
+        const totalToCredit = Number((accumulatedWinRub * rateSnapshot).toFixed(2));
+        if (totalToCredit > 0) {
+          addBalance(totalToCredit);
+          recordSpinStats(totalToCredit, game.title, game.slug);
+        }
+        const finishTimer = setTimeout(() => {
+          setFreeSpinsActive(false);
+          setFsSummaryRub(accumulatedWinRub);
+          if (soundEnabled) playFreeSpinsFanfare();
+        }, 700);
+        timeoutsRef.current.push(finishTimer);
+      }
+    };
+
     for (let col = 0; col < 5; col++) {
       const t = setTimeout(() => {
         stoppedReels[col] = true;
@@ -472,7 +587,6 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           return next;
         });
 
-        // Highlight scatter cells as each reel lands + rising chime
         const colScatters: string[] = [];
         for (let row = 0; row < 3; row++) {
           if (finalGrid[col][row].isScatter) {
@@ -498,18 +612,17 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           }
           setIsSpinning(false);
 
-          const winRub =
+          const baseWinRub =
             result.totalWin > 0 ? Number((result.totalWin / rateSnapshot).toFixed(2)) : 0;
 
-          setLastWinRub(winRub);
+          setLastWinRub(baseWinRub);
           setWinningCells(result.winningCells);
           setScatterCells(result.scatterCells);
           setStatusMessage(result.totalWin > 0 ? result.summary : "");
 
           if (inFreeSpins) {
-            // Accumulate winnings into Free Spins bank (credited to main balance at end)
-            const updatedFsWinRub = Number(
-              (freeSpinsStateRef.current.winRub + winRub).toFixed(2)
+            let updatedFsWinRub = Number(
+              (freeSpinsStateRef.current.winRub + baseWinRub).toFixed(2)
             );
             setFreeSpinsWinRub(updatedFsWinRub);
 
@@ -518,29 +631,85 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               freeSpinsStateRef.current.remaining
             );
 
-            // Retrigger if 3+ Scatters land during Free Spins
+            let retriggered = false;
             if (result.scatterCount >= FREE_SPINS_CONFIG.minScatters) {
+              retriggered = true;
               const extra = FREE_SPINS_CONFIG.retriggerSpins;
               setFreeSpinsRemaining((prev) => prev + extra);
               setFreeSpinsTotal((prev) => prev + extra);
-              setRetriggerBanner(`+${extra} FREE SPINS!`);
+              setBookOpeningCells(result.scatterCells);
+              setRetriggerBanner(`+${extra} БЕСПЛАТНЫХ ВРАЩЕНИЙ!`);
               if (soundEnabled) playFreeSpinsFanfare();
-            } else if (remainingAfterThisSpin === 0) {
-              // Free Spins round finished -> show summary overlay & credit total to main balance
-              const totalToCreditInCurrency = Number(
-                (updatedFsWinRub * rateSnapshot).toFixed(2)
-              );
-              if (totalToCreditInCurrency > 0) {
-                addBalance(totalToCreditInCurrency);
-                recordSpinStats(totalToCreditInCurrency, game.title, game.slug);
-              }
-              const finishTimer = setTimeout(() => {
-                setFreeSpinsActive(false);
-                setFsSummaryRub(updatedFsWinRub);
-                if (soundEnabled) playFreeSpinsFanfare();
-              }, 700);
-              timeoutsRef.current.push(finishTimer);
             }
+
+            // Classic Book-slot Expanding Symbol check
+            const specialSym = freeSpinsStateRef.current.expandingSymbol;
+            if (specialSym) {
+              const matchingCols: number[] = [];
+              for (let c = 0; c < 5; c++) {
+                if (finalGrid[c].some((cell) => cell.id === specialSym.id)) {
+                  matchingCols.push(c);
+                }
+              }
+
+              const minReels = getExpandingMinReels(specialSym);
+              if (matchingCols.length >= minReels) {
+                const expandWin = calculateExpandingPayout(
+                  specialSym,
+                  matchingCols.length,
+                  bet
+                );
+                const expandWinRub = Number((expandWin / rateSnapshot).toFixed(2));
+                const combinedSpinWinRub = Number((baseWinRub + expandWinRub).toFixed(2));
+                const combinedFsWinRub = Number(
+                  (updatedFsWinRub + expandWinRub).toFixed(2)
+                );
+
+                setIsExpanding(true);
+                const expandDelay = setTimeout(() => {
+                  // Expand matching columns vertically to fill all 3 rows
+                  const expandedGrid = finalGrid.map((colCells, cIdx) =>
+                    matchingCols.includes(cIdx)
+                      ? [specialSym, specialSym, specialSym]
+                      : colCells
+                  );
+                  const expandWinCells = new Set<string>();
+                  matchingCols.forEach((cIdx) => {
+                    expandWinCells.add(`${cIdx}-0`);
+                    expandWinCells.add(`${cIdx}-1`);
+                    expandWinCells.add(`${cIdx}-2`);
+                  });
+
+                  setGrid(expandedGrid);
+                  setExpandedCols(new Set(matchingCols));
+                  setWinningCells(expandWinCells);
+                  setLastWinRub(combinedSpinWinRub);
+                  setFreeSpinsWinRub(combinedFsWinRub);
+                  setStatusMessage(
+                    `РАСШИРЕНИЕ (${matchingCols.length} бар.) • +${expandWin.toLocaleString(
+                      "ru-RU",
+                      { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+                    )} ${currencyInfo.symbol}`
+                  );
+                  if (soundEnabled) playExpandChime();
+
+                  const doneExpandTimer = setTimeout(() => {
+                    setIsExpanding(false);
+                    finalizeFreeSpinRound(
+                      combinedFsWinRub,
+                      retriggered,
+                      remainingAfterThisSpin
+                    );
+                  }, turboMode ? 750 : 1200);
+                  timeoutsRef.current.push(doneExpandTimer);
+                }, turboMode ? 240 : 480);
+
+                timeoutsRef.current.push(expandDelay);
+                return;
+              }
+            }
+
+            finalizeFreeSpinRound(updatedFsWinRub, retriggered, remainingAfterThisSpin);
           } else {
             // Normal spin mode
             if (result.totalWin > 0) {
@@ -548,19 +717,21 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             }
             recordSpinStats(result.totalWin, game.title, game.slug);
 
-            // Check Scatter Free Spins activation (3, 4, or 5 Scatters)
             const awarded = getAwardedFreeSpins(result.scatterCount);
             if (awarded > 0) {
               setAutoSpin(false);
+              // Step 1: Book-opening golden flash right on the reels!
+              setBookOpeningCells(result.scatterCells);
+              setStatusMessage(
+                `ОТКРЫТИЕ КНИГ • ${awarded} БЕСПЛАТНЫХ ВРАЩЕНИЙ!`
+              );
               if (soundEnabled) playFreeSpinsFanfare();
-              const introTimer = setTimeout(() => {
-                setFsIntro({
-                  scatters: result.scatterCount,
-                  spins: awarded,
-                  countdown: FREE_SPINS_CONFIG.autoStartDelaySec,
-                });
-              }, 650);
-              timeoutsRef.current.push(introTimer);
+
+              // Step 2: Open big royal book overlay to pick Special Expanding Symbol
+              const pickerTimer = setTimeout(() => {
+                triggerBookPicker(result.scatterCount, awarded);
+              }, 950);
+              timeoutsRef.current.push(pickerTimer);
             }
           }
         }
@@ -570,8 +741,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     }
   }, [
     isSpinning,
+    isExpanding,
     splashDone,
-    fsIntro,
+    bookPicker,
     fsSummaryRub,
     balance,
     bet,
@@ -586,6 +758,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     soundEnabled,
     addBalance,
     recordSpinStats,
+    triggerBookPicker,
   ]);
 
   // Auto-spin (runs both in regular AUTO mode and automatically during Free Spins)
@@ -593,15 +766,16 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     const shouldAutoRun =
       (autoSpin || (freeSpinsActive && freeSpinsRemaining > 0)) &&
       !isSpinning &&
+      !isExpanding &&
       splashDone &&
-      !fsIntro &&
+      !bookPicker &&
       fsSummaryRub === null;
 
     if (!shouldAutoRun) return;
 
     autoTimerRef.current = setTimeout(() => {
       handleSpin();
-    }, turboMode ? 650 : 1200);
+    }, turboMode ? 650 : 1250);
 
     return () => {
       if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
@@ -611,8 +785,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     freeSpinsActive,
     freeSpinsRemaining,
     isSpinning,
+    isExpanding,
     splashDone,
-    fsIntro,
+    bookPicker,
     fsSummaryRub,
     handleSpin,
     turboMode,
@@ -623,7 +798,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       if (
         e.code === "Space" &&
         splashDone &&
-        !fsIntro &&
+        !bookPicker &&
         fsSummaryRub === null &&
         document.activeElement?.tagName !== "INPUT" &&
         document.activeElement?.tagName !== "TEXTAREA"
@@ -634,13 +809,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleSpin, splashDone, fsIntro, fsSummaryRub]);
+  }, [handleSpin, splashDone, bookPicker, fsSummaryRub]);
 
   const isBigWin = lastWin >= bet * 6;
-  const currentFsNumber = Math.min(
-    freeSpinsTotal,
-    freeSpinsTotal - freeSpinsRemaining + (isSpinning ? 0 : 1)
-  );
 
   return (
     <div
@@ -746,38 +917,65 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           </div>
         </div>
 
-        {/* Free Spins Active HUD Bar */}
+        {/* Free Spins Active HUD Bar with Special Expanding Symbol Mini-Icon */}
         {freeSpinsActive && (
-          <div className="mx-auto mt-1 flex w-full max-w-[820px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-fuchsia-400/50 bg-gradient-to-r from-fuchsia-600/25 via-purple-900/40 to-amber-500/25 px-3.5 py-2 shadow-[0_0_28px_rgba(217,70,239,0.28)] backdrop-blur-md">
+          <div className="mx-auto mt-1 flex w-full max-w-[820px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/50 bg-gradient-to-r from-fuchsia-700/30 via-[#1a1036]/85 to-amber-500/25 px-3 py-2 shadow-[0_0_28px_rgba(217,70,239,0.28)] backdrop-blur-md">
+            {/* Counter */}
             <div className="flex items-center gap-2">
               {scatterSymbol.imageSrc ? (
                 <img
                   src={scatterSymbol.imageSrc}
-                  alt="Scatter"
-                  className="h-6 w-6 object-contain"
+                  alt="Книга"
+                  className="h-7 w-7 object-contain"
                 />
               ) : (
                 <Sparkles className="h-5 w-5 text-amber-300" />
               )}
-              <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300">
-                FREE SPINS: {freeSpinsRemaining} / {freeSpinsTotal}
-              </span>
-              <span className="hidden sm:inline text-[10px] font-bold text-fuchsia-200/80">
-                (Раунд {currentFsNumber})
-              </span>
+              <div className="leading-tight">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-fuchsia-200/80">
+                  БЕСПЛАТНЫЕ ВРАЩЕНИЯ
+                </p>
+                <p className="text-xs sm:text-sm font-black tabular-nums text-amber-300">
+                  {freeSpinsRemaining} / {freeSpinsTotal}
+                </p>
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-fuchsia-200">
-                ВЫИГРЫШ FREE SPINS:
-              </span>
-              <span className="text-xs sm:text-base font-black tabular-nums text-emerald-300">
+            {/* Special Expanding Symbol Reminder Mini-Badge */}
+            {expandingSymbol && (
+              <div className="flex items-center gap-2 rounded-xl border border-amber-400/45 bg-black/45 px-2.5 py-1 shadow-inner">
+                {expandingSymbol.imageSrc ? (
+                  <img
+                    src={expandingSymbol.imageSrc}
+                    alt={expandingSymbol.label}
+                    className="h-8 w-8 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.65)]"
+                  />
+                ) : (
+                  <span className="text-xl">{expandingSymbol.icon}</span>
+                )}
+                <div className="leading-tight">
+                  <p className="text-[8px] font-extrabold uppercase tracking-wider text-amber-300/90">
+                    СПЕЦИАЛЬНЫЙ СИМВОЛ
+                  </p>
+                  <p className="text-[11px] font-black text-white">
+                    {expandingSymbol.label}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Total Free Spins Win */}
+            <div className="text-right leading-tight">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-fuchsia-200/80">
+                ОБЩИЙ ВЫИГРЫШ
+              </p>
+              <p className="text-xs sm:text-base font-black tabular-nums text-emerald-300">
                 +{freeSpinsWin.toLocaleString("ru-RU", {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}{" "}
                 {currencyInfo.symbol}
-              </span>
+              </p>
             </div>
           </div>
         )}
@@ -791,8 +989,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 : "border-amber-400/40 shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_0_40px_rgba(0,0,0,0.85)]"
             }`}
           >
-            {/* Retrigger or Win Pill */}
-            {(retriggerBanner || (lastWin > 0 && !isSpinning && statusMessage)) && (
+            {/* Retrigger or Win / Expansion Pill */}
+            {(retriggerBanner || (statusMessage && !isSpinning)) && (
               <div className="pointer-events-none mb-2.5 flex flex-wrap items-center justify-center gap-2">
                 {retriggerBanner && (
                   <div className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-300 bg-gradient-to-r from-fuchsia-500 to-amber-400 px-4 py-1 text-xs sm:text-sm font-black tracking-wide text-slate-950 shadow-lg">
@@ -800,11 +998,11 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                     {retriggerBanner}
                   </div>
                 )}
-                {lastWin > 0 && !isSpinning && statusMessage && (
+                {statusMessage && !isSpinning && (
                   <div
                     className={`inline-flex items-center gap-2 rounded-full border px-4 py-1 text-xs sm:text-sm font-black tracking-wide shadow-lg ${
-                      isBigWin
-                        ? "border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-slate-950"
+                      expandedCols.size > 0 || isBigWin
+                        ? "border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 text-slate-950"
                         : "border-emerald-400/50 bg-emerald-500/20 text-emerald-300"
                     }`}
                   >
@@ -816,62 +1014,72 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             )}
 
             <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
-              {grid.map((column, colIdx) => (
-                <div
-                  key={`reel-${colIdx}`}
-                  className={`flex flex-col gap-1.5 sm:gap-2.5 rounded-xl border p-1 sm:p-2 overflow-hidden transition-colors ${
-                    freeSpinsActive
-                      ? "border-fuchsia-400/25 bg-gradient-to-b from-[#170e2e] via-[#131736] to-[#0b0d20]"
-                      : "border-white/10 bg-gradient-to-b from-[#0d152a] via-[#111c36] to-[#0a1021]"
-                  }`}
-                >
-                  {column.map((sym, rowIdx) => {
-                    const cellKey = `${colIdx}-${rowIdx}`;
-                    const reelSpinning = spinningReels[colIdx];
-                    const isScatterHit = !reelSpinning && scatterCells.has(cellKey);
-                    const isWinning = !isSpinning && winningCells.has(cellKey);
+              {grid.map((column, colIdx) => {
+                const isExpandedColumn = expandedCols.has(colIdx);
+                return (
+                  <div
+                    key={`reel-${colIdx}`}
+                    className={`flex flex-col gap-1.5 sm:gap-2.5 rounded-xl border p-1 sm:p-2 overflow-hidden transition-all duration-300 ${
+                      isExpandedColumn
+                        ? "border-amber-300 bg-gradient-to-b from-amber-500/35 via-yellow-500/20 to-amber-600/35 shadow-[0_0_30px_rgba(251,191,36,0.5)]"
+                        : freeSpinsActive
+                        ? "border-fuchsia-400/25 bg-gradient-to-b from-[#170e2e] via-[#131736] to-[#0b0d20]"
+                        : "border-white/10 bg-gradient-to-b from-[#0d152a] via-[#111c36] to-[#0a1021]"
+                    }`}
+                  >
+                    {column.map((sym, rowIdx) => {
+                      const cellKey = `${colIdx}-${rowIdx}`;
+                      const reelSpinning = spinningReels[colIdx];
+                      const isBookOpening = !reelSpinning && bookOpeningCells.has(cellKey);
+                      const isScatterHit = !reelSpinning && scatterCells.has(cellKey);
+                      const isWinning = !isSpinning && winningCells.has(cellKey);
 
-                    return (
-                      <div
-                        key={cellKey}
-                        className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border p-1 sm:p-1.5 transition-all duration-200 select-none ${
-                          isScatterHit
-                            ? "animate-scatter-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-fuchsia-500/25 to-yellow-500/30 z-20"
-                            : isWinning
-                            ? "animate-win-cell border-amber-400 bg-gradient-to-br from-amber-500/30 via-yellow-500/15 to-sky-500/25 z-10"
-                            : "border-white/5 bg-[#090f20]/85"
-                        } ${reelSpinning ? "animate-reel-spin" : ""}`}
-                      >
-                        {sym.imageSrc ? (
-                          <img
-                            src={sym.imageSrc}
-                            alt={sym.label}
-                            className="h-[84%] w-[84%] object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)] pointer-events-none select-none"
-                          />
-                        ) : (
-                          <span className="text-3xl sm:text-5xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)]">
-                            {sym.icon}
-                          </span>
-                        )}
+                      return (
+                        <div
+                          key={cellKey}
+                          className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border p-1 sm:p-1.5 transition-all duration-200 select-none ${
+                            isExpandedColumn
+                              ? "animate-expand-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-yellow-300/20 to-amber-500/30 z-20"
+                              : isBookOpening
+                              ? "animate-book-open border-amber-200 bg-gradient-to-br from-amber-400/45 via-yellow-300/30 to-fuchsia-500/40 z-20"
+                              : isScatterHit
+                              ? "animate-scatter-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-fuchsia-500/25 to-yellow-500/30 z-20"
+                              : isWinning
+                              ? "animate-win-cell border-amber-400 bg-gradient-to-br from-amber-500/30 via-yellow-500/15 to-sky-500/25 z-10"
+                              : "border-white/5 bg-[#090f20]/85"
+                          } ${reelSpinning ? "animate-reel-spin" : ""}`}
+                        >
+                          {sym.imageSrc ? (
+                            <img
+                              src={sym.imageSrc}
+                              alt={sym.label}
+                              className="h-[84%] w-[84%] object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)] pointer-events-none select-none"
+                            />
+                          ) : (
+                            <span className="text-3xl sm:text-5xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)]">
+                              {sym.icon}
+                            </span>
+                          )}
 
-                        {sym.isWild && sym.isScatter ? (
-                          <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-amber-400 via-yellow-400 to-fuchsia-400 px-1 sm:px-1.5 py-0.5 text-[6px] sm:text-[8px] font-black uppercase tracking-wider text-slate-950 shadow whitespace-nowrap">
-                            WILD • SCATTER
-                          </span>
-                        ) : sym.isWild ? (
-                          <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-amber-400 to-yellow-500 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
-                            WILD
-                          </span>
-                        ) : sym.isScatter ? (
-                          <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-fuchsia-500 to-amber-400 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
-                            SCATTER
-                          </span>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              ))}
+                          {sym.isWild && sym.isScatter ? (
+                            <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-amber-400 via-yellow-400 to-fuchsia-400 px-1 sm:px-1.5 py-0.5 text-[6px] sm:text-[8px] font-black uppercase tracking-wider text-slate-950 shadow whitespace-nowrap">
+                              WILD • SCATTER
+                            </span>
+                          ) : sym.isWild ? (
+                            <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-amber-400 to-yellow-500 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
+                              WILD
+                            </span>
+                          ) : sym.isScatter ? (
+                            <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-fuchsia-500 to-amber-400 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
+                              SCATTER
+                            </span>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -901,7 +1109,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
             <button
               type="button"
-              disabled={isSpinning || !!fsIntro || fsSummaryRub !== null}
+              disabled={isSpinning || isExpanding || !!bookPicker || fsSummaryRub !== null}
               onClick={handleSpin}
               aria-label={freeSpinsActive ? "FREE SPIN" : "SPIN"}
               className={`flex h-20 w-20 sm:h-24 sm:w-24 flex-col items-center justify-center rounded-full border-2 text-slate-950 transition hover:scale-[1.05] hover:brightness-110 active:scale-[0.96] disabled:opacity-60 cursor-pointer ${
@@ -1065,46 +1273,100 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         </div>
       </div>
 
-      {/* Free Spins Trigger Celebration Overlay */}
-      {fsIntro && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
-          <div className="animate-bonus-pop flex w-full max-w-md flex-col items-center rounded-3xl border-2 border-amber-400/60 bg-gradient-to-b from-[#1e103d] via-[#120d2b] to-[#090d1f] p-6 sm:p-8 text-center shadow-[0_0_70px_rgba(217,70,239,0.45),0_0_40px_rgba(251,191,36,0.3)]">
-            <div className="mb-3 flex h-24 w-24 items-center justify-center rounded-full border-2 border-amber-300/60 bg-amber-400/15 shadow-[0_0_40px_rgba(251,191,36,0.5)]">
-              {scatterSymbol.imageSrc ? (
-                <img
-                  src={scatterSymbol.imageSrc}
-                  alt="Scatter"
-                  className="h-16 w-16 object-contain drop-shadow-[0_0_16px_rgba(253,224,71,0.8)]"
-                />
-              ) : (
-                <span className="text-5xl">{scatterSymbol.icon}</span>
-              )}
-            </div>
-
-            <span className="rounded-full border border-fuchsia-400/45 bg-fuchsia-500/20 px-3.5 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-fuchsia-200">
-              ПОЙМАНО {fsIntro.scatters} SCATTER
+      {/* Big Open Book — Special Expanding Symbol Picker Overlay */}
+      {bookPicker && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
+          <div className="animate-bonus-pop flex w-full max-w-lg flex-col items-center rounded-3xl border-2 border-amber-400/70 bg-gradient-to-b from-[#20123e] via-[#110d2a] to-[#080c1c] p-5 sm:p-7 text-center shadow-[0_0_85px_rgba(251,191,36,0.35),0_0_55px_rgba(168,85,247,0.4)]">
+            <span className="rounded-full border border-amber-400/50 bg-amber-400/15 px-4 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-amber-300">
+              {bookPicker.spins} БЕСПЛАТНЫХ ВРАЩЕНИЙ
             </span>
 
-            <h2 className="mt-3 bg-gradient-to-r from-amber-300 via-yellow-200 to-fuchsia-300 bg-clip-text text-3xl sm:text-4xl font-black uppercase tracking-wider text-transparent">
-              FREE SPINS
+            <h2 className="mt-2.5 bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-xl sm:text-2xl font-black uppercase tracking-[0.14em] text-transparent">
+              СПЕЦИАЛЬНЫЙ СИМВОЛ
             </h2>
 
-            <p className="mt-2 text-base font-extrabold text-white">
-              Вы выиграли{" "}
-              <span className="text-amber-300">{fsIntro.spins} бесплатных вращений</span>!
-            </p>
-            <p className="mt-1 text-xs text-slate-300">
-              Во время Free Spins средства с баланса не списываются, а весь выигрыш
-              суммируется и зачисляется в конце раунда.
-            </p>
+            {/* Royal Open Book Two-Page Frame */}
+            <div className="relative mt-4 grid w-full max-w-[380px] grid-cols-2 overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#2b1f0f] via-[#1c140b] to-[#120d08] shadow-[0_14px_45px_rgba(0,0,0,0.8),inset_0_0_24px_rgba(251,191,36,0.2)]">
+              {/* Golden Book Spine */}
+              <div className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-2 -translate-x-1/2 bg-gradient-to-r from-amber-900 via-amber-400 to-amber-900 shadow-[0_0_16px_rgba(251,191,36,0.75)]" />
 
-            <button
-              type="button"
-              onClick={() => startFreeSpinsMode(fsIntro.spins)}
-              className="glow-gold mt-6 h-12 w-full rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-fuchsia-400 text-sm font-black uppercase tracking-[0.18em] text-slate-950 transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
-            >
-              Начать ({fsIntro.countdown})
-            </button>
+              {/* Left Page: Book Rules */}
+              <div className="flex flex-col items-center justify-center border-r border-amber-400/20 bg-gradient-to-br from-[#3b2914]/60 to-[#191109]/80 p-4 text-center">
+                {scatterSymbol.imageSrc ? (
+                  <img
+                    src={scatterSymbol.imageSrc}
+                    alt="Книга"
+                    className="h-14 w-14 object-contain mb-2 drop-shadow-[0_0_14px_rgba(251,191,36,0.6)]"
+                  />
+                ) : (
+                  <span className="text-4xl mb-2">{scatterSymbol.icon}</span>
+                )}
+                <p className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                  РАСШИРЕНИЕ
+                </p>
+                <p className="mt-1 text-[10px] leading-snug text-amber-100/80">
+                  Символ расширяется на весь барабан и платит по всем 10 линиям!
+                </p>
+              </div>
+
+              {/* Right Page: Flipping / Locked Special Symbol */}
+              <div className="relative flex min-h-[168px] flex-col items-center justify-center bg-gradient-to-bl from-[#3b2914]/60 to-[#191109]/80 p-4">
+                <div
+                  key={bookPicker.flipKey}
+                  className={`flex flex-col items-center ${
+                    bookPicker.isSelecting
+                      ? "animate-page-flip"
+                      : "scale-105 transition-transform duration-300"
+                  }`}
+                >
+                  <div
+                    className={`flex h-24 w-24 items-center justify-center rounded-2xl border ${
+                      bookPicker.isSelecting
+                        ? "border-amber-400/35 bg-black/30"
+                        : "border-amber-300 bg-gradient-to-br from-amber-400/35 via-yellow-300/20 to-fuchsia-500/25 shadow-[0_0_32px_rgba(253,224,71,0.75)]"
+                    }`}
+                  >
+                    {bookPicker.displaySymbol.imageSrc ? (
+                      <img
+                        src={bookPicker.displaySymbol.imageSrc}
+                        alt={bookPicker.displaySymbol.label}
+                        className="h-20 w-20 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]"
+                      />
+                    ) : (
+                      <span className="text-5xl">{bookPicker.displaySymbol.icon}</span>
+                    )}
+                  </div>
+                  <p className="mt-2 text-[11px] font-black text-amber-200">
+                    {bookPicker.displaySymbol.label}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {bookPicker.isSelecting ? (
+              <p className="mt-5 text-xs font-extrabold uppercase tracking-[0.2em] text-amber-300 animate-pulse">
+                Выбор специального символа...
+              </p>
+            ) : (
+              <div className="mt-5 w-full space-y-2">
+                <p className="text-xs text-slate-300">
+                  Выпадает на{" "}
+                  <strong className="text-amber-300">
+                    {getExpandingMinReels(bookPicker.chosenSymbol)}+ барабанах
+                  </strong>{" "}
+                  и расширяется на всю высоту столбца!
+                </p>
+                <button
+                  type="button"
+                  onClick={() =>
+                    startFreeSpinsMode(bookPicker.spins, bookPicker.chosenSymbol)
+                  }
+                  className="glow-gold h-12 w-full rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-fuchsia-400 text-sm font-black uppercase tracking-[0.18em] text-slate-950 transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
+                >
+                  НАЧАТЬ ({bookPicker.countdown})
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1115,13 +1377,13 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           <div className="animate-bonus-pop flex w-full max-w-md flex-col items-center rounded-3xl border-2 border-amber-400/70 bg-gradient-to-b from-[#231442] via-[#13112b] to-[#080d1e] p-6 sm:p-8 text-center shadow-[0_0_75px_rgba(251,191,36,0.4)]">
             <Trophy className="h-14 w-14 text-amber-300 drop-shadow-[0_0_18px_rgba(251,191,36,0.7)] mb-2" />
             <span className="text-xs font-black uppercase tracking-[0.22em] text-fuchsia-300">
-              FREE SPINS ЗАВЕРШЕНЫ
+              БЕСПЛАТНЫЕ ВРАЩЕНИЯ ЗАВЕРШЕНЫ
             </span>
             <h2 className="mt-2 text-2xl sm:text-3xl font-black uppercase tracking-wide text-white">
               ПОЗДРАВЛЯЕМ!
             </h2>
             <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-300">
-              ОБЩИЙ ВЫИГРЫШ FREE SPINS
+              ОБЩИЙ ВЫИГРЫШ
             </p>
 
             <div className="mt-4 rounded-2xl border border-amber-400/40 bg-black/40 px-6 py-4 w-full">
@@ -1135,7 +1397,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             </div>
 
             <p className="mt-3 text-xs text-slate-300">
-              Выигрыш уже зачислен на ваш основной баланс.
+              Выигрыш зачислен на ваш основной баланс.
             </p>
 
             <button
@@ -1145,10 +1407,12 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 setFreeSpinsWinRub(0);
                 setFreeSpinsTotal(0);
                 setFreeSpinsRemaining(0);
+                setExpandingSymbol(null);
+                setExpandedCols(new Set());
               }}
               className="glow-gold mt-5 h-12 w-full rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-sm font-black uppercase tracking-[0.16em] text-slate-950 transition hover:brightness-110 cursor-pointer"
             >
-              Забрать выигрыш
+              ЗАБРАТЬ ВЫИГРЫШ
             </button>
           </div>
         </div>
@@ -1177,16 +1441,23 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               </button>
             </div>
 
-            {/* Free Spins Rule Banner */}
-            <div className="rounded-xl border border-fuchsia-400/30 bg-gradient-to-r from-fuchsia-500/15 via-purple-900/20 to-amber-500/15 p-3 text-xs text-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <span className="font-extrabold text-amber-300">
-                Бонус Free Spins (Scatter):
-              </span>
-              <span>
-                3 Scatter = <strong>{FREE_SPINS_CONFIG.awardsByCount[3]} FS</strong> • 4
-                Scatter = <strong>{FREE_SPINS_CONFIG.awardsByCount[4]} FS</strong> • 5
-                Scatter = <strong>{FREE_SPINS_CONFIG.awardsByCount[5]} FS</strong>
-              </span>
+            {/* Free Spins & Expanding Symbol Rule Banner */}
+            <div className="rounded-xl border border-fuchsia-400/30 bg-gradient-to-r from-fuchsia-500/15 via-purple-900/20 to-amber-500/15 p-3 text-xs text-slate-200 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-extrabold text-amber-300">
+                  Бонус Free Spins (3+ Книги):
+                </span>
+                <span>
+                  3 = <strong>{FREE_SPINS_CONFIG.awardsByCount[3]} FS</strong> • 4 ={" "}
+                  <strong>{FREE_SPINS_CONFIG.awardsByCount[4]} FS</strong> • 5 ={" "}
+                  <strong>{FREE_SPINS_CONFIG.awardsByCount[5]} FS</strong>
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-300">
+                Перед началом Free Spins книга выбирает <strong>Специальный символ</strong>,
+                который расширяется на весь барабан (2+ барабана для старших, 3+ для
+                младших) и платит по всем 10 линиям.
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
