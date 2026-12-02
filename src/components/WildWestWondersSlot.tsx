@@ -950,31 +950,26 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
     return (
       <div
         key={key}
-        className={`relative flex aspect-[1.12/1] sm:aspect-[1.2/1] items-center justify-center overflow-hidden rounded-xl border-2 bg-gradient-to-b ${
-          def.gradient
-        } ${
-          isWin
-            ? "border-amber-300 scale-[1.03] shadow-[0_0_22px_rgba(251,191,36,0.9)] z-10"
-            : cell.sticky
-            ? "border-yellow-300 shadow-[0_0_16px_rgba(250,204,21,0.75)]"
-            : def.border
-        } transition-all duration-200 ${
-          isSpinning && !cell.sticky ? "opacity-75 blur-[1px] scale-95" : ""
-        }`}
+        className={`relative flex aspect-[1.08/1] sm:aspect-[1.16/1] items-center justify-center transition-all duration-200 ${
+          isWin ? "scale-[1.06] z-10" : ""
+        } ${isSpinning && !cell.sticky ? "opacity-75 blur-[1px] scale-95" : ""}`}
       >
-        {/* Subtle inner royal vignette */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/30 via-transparent to-white/10" />
-
         <img
           src={def.imageSrc}
           alt={def.label}
           draggable={false}
-          className="relative z-10 h-[88%] w-[88%] select-none object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)]"
+          className={`relative z-10 h-[92%] w-[92%] select-none object-contain transition-all duration-200 ${
+            isWin
+              ? "drop-shadow-[0_0_18px_rgba(251,191,36,0.95)] brightness-110"
+              : cell.sticky
+              ? "drop-shadow-[0_0_14px_rgba(250,204,21,0.85)]"
+              : "drop-shadow-[0_5px_10px_rgba(0,0,0,0.75)]"
+          }`}
         />
 
         {/* WILD multiplier pill (2x / 3x / 5x) & sticky indicator */}
         {cell.id === "wild" && (
-          <div className="absolute bottom-1 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-amber-300/90 bg-slate-950/90 px-2 py-0.5 shadow-lg">
+          <div className="absolute bottom-0.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full bg-slate-950/90 px-2 py-0.5 shadow-lg">
             <span className="text-[10px] sm:text-xs font-black tracking-wide text-amber-300 leading-none">
               {cell.wildMult ?? 2}x
             </span>
@@ -990,13 +985,13 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
         {cell.overlayScatter && (
           <div
             title="Оверлейный SCATTER (доп. фриспины)"
-            className="absolute top-0.5 right-0.5 z-20 flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-black/45 p-0.5 shadow-[0_0_14px_rgba(251,191,36,0.95)] animate-pulse"
+            className="absolute top-0 right-0 z-20 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center animate-pulse"
           >
             <img
               src={OVERLAY_STAR_SRC}
               alt="Оверлейный SCATTER"
               draggable={false}
-              className="h-full w-full object-contain drop-shadow"
+              className="h-full w-full object-contain drop-shadow-[0_0_12px_rgba(251,191,36,0.95)]"
             />
           </div>
         )}
@@ -1497,23 +1492,19 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
                   <p className="text-xs text-amber-200/90 font-semibold">
                     Все символы оплачиваются слева направо на смежных барабанах, начиная с крайнего левого. Выплаты показаны для текущей ставки ({formatAmount(currentBet)}):
                   </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {REGULAR_SYMBOL_ORDER.map((id) => {
                       const sym = WW_SYMBOLS[id];
                       return (
                         <div
                           key={id}
-                          className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-[#121a30] p-2.5"
+                          className="flex items-center gap-2.5 p-1.5"
                         >
-                          <div
-                            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border ${sym.border} bg-gradient-to-b ${sym.gradient} p-1`}
-                          >
-                            <img
-                              src={sym.imageSrc}
-                              alt={sym.label}
-                              className="h-full w-full object-contain drop-shadow"
-                            />
-                          </div>
+                          <img
+                            src={sym.imageSrc}
+                            alt={sym.label}
+                            className="h-14 w-14 shrink-0 object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)]"
+                          />
                           <div className="min-w-0 flex-1 text-[11px] leading-tight">
                             <p className="truncate font-black text-amber-200 mb-1">
                               {sym.label}

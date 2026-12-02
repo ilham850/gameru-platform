@@ -1133,20 +1133,18 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                     return (
                       <div
                         key={cell.uid}
-                        className={`relative flex aspect-square flex-col items-center justify-center rounded-lg sm:rounded-xl border transition-all duration-200 select-none ${
+                        className={`relative flex aspect-square flex-col items-center justify-center transition-all duration-200 select-none ${
                           cell.isNew ? "animate-tumble-drop" : ""
                         } ${
                           sym.kind === "multiplier"
                             ? isOrbLit
-                              ? `animate-orb-strike border-amber-200 bg-gradient-to-br ${sym.gradient} z-20`
-                              : `border-amber-300/70 bg-gradient-to-br ${sym.gradient} shadow-[0_0_16px_rgba(251,191,36,0.4)]`
+                              ? `animate-orb-strike rounded-full bg-gradient-to-br ${sym.gradient} z-20 drop-shadow-[0_0_20px_rgba(253,224,71,0.95)]`
+                              : `rounded-full bg-gradient-to-br ${sym.gradient} drop-shadow-[0_0_14px_rgba(251,191,36,0.65)]`
                             : sym.kind === "scatter"
-                            ? "animate-scatter-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-sky-500/25 to-yellow-500/35 z-10"
+                            ? "animate-scatter-cell z-10 drop-shadow-[0_0_18px_rgba(251,191,36,0.9)]"
                             : isWin
-                            ? "animate-win-cell border-amber-300 bg-gradient-to-br from-amber-400/40 via-yellow-300/25 to-sky-400/30 z-10"
-                            : sym.imageSrc
-                            ? "border-transparent bg-transparent"
-                            : `border-white/5 bg-gradient-to-br ${sym.gradient}`
+                            ? "animate-win-cell scale-[1.06] z-10 drop-shadow-[0_0_18px_rgba(251,191,36,0.95)]"
+                            : "bg-transparent"
                         }`}
                       >
                         {sym.kind === "multiplier" ? (
@@ -1160,7 +1158,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                           <img
                             src={sym.imageSrc}
                             alt={sym.label}
-                            className="h-[88%] w-[88%] object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)] pointer-events-none select-none"
+                            className="h-[92%] w-[92%] object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)] pointer-events-none select-none"
                           />
                         ) : (
                           <span className="text-xl sm:text-3xl lg:text-[34px] drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">
@@ -1472,20 +1470,20 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
               {REGULAR_SYMBOLS.map((sym) => (
                 <div
                   key={sym.id}
-                  className="flex flex-col items-center rounded-xl border border-white/10 bg-[#070d1d] p-3 text-center"
+                  className="flex flex-col items-center p-2 text-center"
                 >
                   {sym.imageSrc ? (
                     <img
                       src={sym.imageSrc}
                       alt={sym.label}
-                      className="h-14 w-14 object-contain mb-1.5 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)] pointer-events-none select-none"
+                      className="h-16 w-16 object-contain mb-1.5 drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)] pointer-events-none select-none"
                     />
                   ) : (
-                    <span className="text-3xl mb-1">{sym.icon}</span>
+                    <span className="text-4xl mb-1">{sym.icon}</span>
                   )}
                   <span className="text-xs font-bold text-white">{sym.label}</span>
                   <div className="mt-2 w-full space-y-0.5 text-[10px] text-slate-300">

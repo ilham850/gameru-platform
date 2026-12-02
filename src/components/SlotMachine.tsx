@@ -1357,22 +1357,22 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                       return (
                         <div
                           key={cellKey}
-                          className={`relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-xl border p-1 sm:p-1.5 transition-colors duration-200 select-none ${
+                          className={`relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden p-0.5 sm:p-1 transition-all duration-200 select-none ${
                             isExpandedColumn
-                              ? "border-amber-300 bg-gradient-to-br from-amber-400/40 via-yellow-300/25 to-amber-500/35"
+                              ? "scale-[1.04] drop-shadow-[0_0_20px_rgba(251,191,36,0.9)]"
                               : isStickyCube
-                              ? "border-cyan-300 bg-gradient-to-br from-cyan-500/30 via-sky-500/20 to-indigo-600/30 shadow-[inset_0_0_22px_rgba(34,211,238,0.65)]"
+                              ? "drop-shadow-[0_0_18px_rgba(34,211,238,0.85)]"
                               : isSpecialHit && specialCharged
-                              ? "animate-special-charged border-amber-200 bg-gradient-to-br from-amber-400/50 via-yellow-300/35 to-amber-500/45"
+                              ? "animate-special-charged drop-shadow-[0_0_22px_rgba(253,224,71,0.95)]"
                               : isSpecialHit
-                              ? "animate-special-land border-amber-300/90 bg-gradient-to-br from-amber-500/35 via-yellow-400/20 to-amber-600/30"
+                              ? "animate-special-land drop-shadow-[0_0_16px_rgba(251,191,36,0.85)]"
                               : isBookOpening
-                              ? "border-amber-200 bg-gradient-to-br from-amber-400/45 via-yellow-300/30 to-fuchsia-500/40 shadow-[inset_0_0_24px_rgba(253,224,71,0.75)]"
+                              ? "drop-shadow-[0_0_22px_rgba(253,224,71,0.95)]"
                               : isScatterHit
-                              ? "animate-scatter-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-fuchsia-500/25 to-yellow-500/30"
+                              ? "animate-scatter-cell drop-shadow-[0_0_18px_rgba(217,70,239,0.85)]"
                               : isWinning
-                              ? "animate-win-cell border-amber-400 bg-gradient-to-br from-amber-500/30 via-yellow-500/15 to-sky-500/25"
-                              : "border-white/5 bg-[#090f20]/85"
+                              ? "animate-win-cell scale-[1.05] drop-shadow-[0_0_18px_rgba(251,191,36,0.95)]"
+                              : "bg-transparent"
                           }`}
                         >
                           {/* Inner Symbol Container: spin/book/expand animations stay strictly INSIDE the fixed cell */}
@@ -1391,10 +1391,10 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                               <img
                                 src={sym.imageSrc}
                                 alt={sym.label}
-                                className="h-[84%] w-[84%] object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)] pointer-events-none select-none"
+                                className="h-[92%] w-[92%] object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.7)] pointer-events-none select-none"
                               />
                             ) : (
-                              <span className="text-3xl sm:text-5xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)]">
+                              <span className="text-3xl sm:text-5xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)]">
                                 {sym.icon}
                               </span>
                             )}
@@ -1898,20 +1898,20 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
               {game.symbols.map((sym) => (
                 <div
                   key={sym.id}
-                  className="flex flex-col items-center rounded-xl border border-white/10 bg-[#070d1d] p-3 text-center"
+                  className="flex flex-col items-center p-2 text-center"
                 >
                   {sym.imageSrc ? (
                     <img
                       src={sym.imageSrc}
                       alt={sym.label}
-                      className="h-14 w-14 object-contain mb-2 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]"
+                      className="h-16 w-16 object-contain mb-2 drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)]"
                     />
                   ) : (
-                    <span className="text-3xl mb-1.5">{sym.icon}</span>
+                    <span className="text-4xl mb-1.5">{sym.icon}</span>
                   )}
                   <span className="text-[11px] font-bold text-white line-clamp-1">
                     {sym.label}
