@@ -3,8 +3,6 @@ import { notFound } from "next/navigation";
 import { GAMES, getGameBySlug } from "@/data/games";
 import SlotMachine from "@/components/SlotMachine";
 import OlympusSlotMachine from "@/components/OlympusSlotMachine";
-import CrazyTimeGame from "@/components/CrazyTimeGame";
-import RoyalRouletteGame from "@/components/RoyalRouletteGame";
 import LightningBlackjackGame from "@/components/LightningBlackjackGame";
 
 export function generateStaticParams() {
@@ -25,14 +23,6 @@ export default async function GamePage({
 
   if (game.slug === "golden-olympus") {
     return <OlympusSlotMachine game={game} />;
-  }
-
-  if (game.slug === "crazy-time") {
-    return <CrazyTimeGame game={game} />;
-  }
-
-  if (game.slug === "royal-roulette-live") {
-    return <RoyalRouletteGame game={game} />;
   }
 
   if (game.slug === "lightning-blackjack") {

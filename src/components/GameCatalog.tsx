@@ -16,7 +16,6 @@ const CATALOG_FILTERS: { id: CatalogFilter; label: string }[] = [
 ];
 
 const RUSSIAN_ALIASES: Record<string, string[]> = {
-  "crazy-time": ["крейзи тайм", "крэйзи тайм", "колесо", "crazy", "лайв"],
   "book-of-gameru": ["книга", "книга геймеру", "бук", "book"],
   "neon-treasures": ["неон", "неоновые сокровища", "кибер"],
   "fruit-blaze-deluxe": ["фрукты", "фрут", "огонь", "вишня", "делюкс"],
@@ -26,9 +25,7 @@ const RUSSIAN_ALIASES: Record<string, string[]> = {
   "pharaohs-riches": ["фараон", "пирамиды", "египет"],
   "wild-west-wonders": ["дикий запад", "ковбой", "вайлд вест"],
   "golden-olympus": ["олимп", "зевс", "золотой олимп", "голден олимпус", "гейтс"],
-  "royal-roulette-live": ["рулетка", "лайв рулетка", "королевская рулетка"],
-  "vip-blackjack-live": ["блэкджек", "вип блэкджек", "карты"],
-  "crazy-wheel-live": ["колесо", "крейзи", "шоу"],
+  "lightning-blackjack": ["блэкджек", "лайв блэкджек", "карты", "21"],
 };
 
 const CYR_TO_LAT: Record<string, string> = {
