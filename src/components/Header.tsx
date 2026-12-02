@@ -16,6 +16,7 @@ export default function Header() {
     user,
     searchQuery,
     setSearchQuery,
+    setSearchActive,
     setActiveNav,
     toggleSidebar,
     setDepositModalOpen,
@@ -68,14 +69,21 @@ export default function Header() {
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => handleSearchChange(e.target.value)}
+              onFocus={() => setSearchActive(true)}
+              onChange={(e) => {
+                setSearchActive(true);
+                handleSearchChange(e.target.value);
+              }}
               placeholder="Поиск игр (Book of Gameru...)"
               className="h-10 w-full rounded-xl border border-white/10 bg-[#0d152a] pl-9 pr-8 text-xs text-slate-100 placeholder-slate-400 outline-none transition focus:border-amber-400/50 focus:ring-2 focus:ring-amber-500/20"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery("")}
+                onClick={() => {
+                  setSearchQuery("");
+                  setSearchActive(false);
+                }}
                 aria-label="Очистить поиск"
                 className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white cursor-pointer"
               >
@@ -248,14 +256,21 @@ export default function Header() {
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => handleSearchChange(e.target.value)}
+            onFocus={() => setSearchActive(true)}
+            onChange={(e) => {
+              setSearchActive(true);
+              handleSearchChange(e.target.value);
+            }}
             placeholder="Поиск игр..."
             className="h-9 w-full rounded-xl border border-white/10 bg-[#0d152a] pl-9 pr-8 text-xs text-slate-100 placeholder-slate-400 outline-none focus:border-amber-400/50"
           />
           {searchQuery && (
             <button
               type="button"
-              onClick={() => setSearchQuery("")}
+              onClick={() => {
+                setSearchQuery("");
+                setSearchActive(false);
+              }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
             >
               <X className="h-3.5 w-3.5" />

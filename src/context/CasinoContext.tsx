@@ -117,6 +117,8 @@ interface CasinoContextValue {
   recordSpinStats: (wonAmountInCurrentCurrency: number, gameTitle?: string, gameSlug?: string) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
+  searchActive: boolean;
+  setSearchActive: (active: boolean) => void;
   activeNav: NavSection;
   setActiveNav: (nav: NavSection) => void;
   sidebarOpen: boolean;
@@ -294,6 +296,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
   const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchActive, setSearchActive] = useState(false);
   const [activeNav, setActiveNav] = useState<NavSection>("SLOTS");
   const [sidebarOpen, setSidebarOpen] = useState<boolean>(true);
   const [winners, setWinners] = useState<TopWinner[]>(INITIAL_TOP_WINNERS);
@@ -687,6 +690,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         recordSpinStats,
         searchQuery,
         setSearchQuery,
+        searchActive,
+        setSearchActive,
         activeNav,
         setActiveNav,
         sidebarOpen,
