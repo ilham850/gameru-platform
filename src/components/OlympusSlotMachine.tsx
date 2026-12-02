@@ -1190,10 +1190,11 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
               disabled={freeSpinsActive}
               onClick={() => setAutoSpin((v) => !v)}
               aria-label="Автоигра"
-              className={`relative flex h-13 w-13 sm:h-15 sm:w-15 shrink-0 items-center justify-center rounded-full transition cursor-pointer disabled:opacity-40 ${
+              title={autoSpin ? "Остановить автоигру" : "Автоигра"}
+              className={`relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:opacity-40 ${
                 autoSpin
                   ? "scale-105 drop-shadow-[0_0_20px_rgba(244,63,94,0.85)]"
-                  : "opacity-90 hover:scale-105 hover:opacity-100"
+                  : "opacity-90 hover:scale-105 hover:opacity-100 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
               }`}
             >
               <img
@@ -1202,7 +1203,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                 className="h-full w-full object-contain pointer-events-none select-none"
               />
               {autoSpin && (
-                <span className="absolute -bottom-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[8px] font-black text-white">
+                <span className="absolute -bottom-1.5 rounded-full border border-rose-300/70 bg-rose-600 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-white shadow">
                   STOP
                 </span>
               )}
@@ -1212,20 +1213,23 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
               type="button"
               disabled={isSpinning || !!fsIntro || fsSummaryWin !== null}
               onClick={handleSpin}
-              aria-label="SPIN"
-              className={`relative flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center rounded-full transition active:scale-[0.95] disabled:opacity-65 cursor-pointer ${
+              aria-label={freeSpinsActive ? "FREE SPIN" : "SPIN"}
+              title={freeSpinsActive ? `Бесплатных вращений: ${freeSpinsRemaining}` : "SPIN"}
+              className={`relative flex h-24 w-24 sm:h-28 sm:w-28 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-[0.95] disabled:opacity-65 cursor-pointer ${
                 freeSpinsActive
                   ? "drop-shadow-[0_0_28px_rgba(56,189,248,0.8)] hover:scale-[1.04]"
-                  : "drop-shadow-[0_0_24px_rgba(251,191,36,0.55)] hover:scale-[1.04]"
+                  : "drop-shadow-[0_0_24px_rgba(251,191,36,0.55)] hover:scale-[1.04] hover:brightness-110"
               }`}
             >
               <img
                 src="/buttons/btn_spin.png"
                 alt="SPIN"
-                className="h-full w-full object-contain pointer-events-none select-none"
+                className={`h-full w-full object-contain pointer-events-none select-none transition-transform duration-300 ${
+                  isSpinning ? "scale-95 brightness-110" : ""
+                }`}
               />
               {freeSpinsActive && freeSpinsRemaining > 0 && (
-                <span className="absolute -bottom-1.5 rounded-full border border-sky-200/80 bg-gradient-to-r from-sky-500 to-amber-500 px-2.5 py-0.5 text-[9px] font-black text-slate-950 shadow-lg">
+                <span className="absolute -bottom-1.5 rounded-full border border-sky-200/80 bg-gradient-to-r from-sky-500 to-amber-500 px-2.5 py-0.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-slate-950 shadow-lg">
                   FS {freeSpinsRemaining}
                 </span>
               )}
@@ -1235,10 +1239,11 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
               type="button"
               onClick={() => setTurboMode((v) => !v)}
               aria-label="Турбо-режим"
-              className={`relative flex h-13 w-13 sm:h-15 sm:w-15 shrink-0 items-center justify-center rounded-full transition cursor-pointer ${
+              title={turboMode ? "Турбо-режим включён" : "Турбо-режим"}
+              className={`relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer ${
                 turboMode
                   ? "scale-105 drop-shadow-[0_0_20px_rgba(56,189,248,0.85)]"
-                  : "opacity-90 hover:scale-105 hover:opacity-100"
+                  : "opacity-90 hover:scale-105 hover:opacity-100 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
               }`}
             >
               <img
@@ -1247,7 +1252,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                 className="h-full w-full object-contain pointer-events-none select-none"
               />
               {turboMode && (
-                <span className="absolute -bottom-1.5 rounded-full bg-sky-500 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
+                <span className="absolute -bottom-1.5 rounded-full border border-sky-200/70 bg-sky-500 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950 shadow">
                   ON
                 </span>
               )}

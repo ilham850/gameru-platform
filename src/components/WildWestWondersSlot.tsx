@@ -15,10 +15,7 @@ import {
   Check,
   Minus,
   Plus,
-  RotateCw,
-  Zap,
   Sparkles,
-  Repeat,
   Coins,
 } from "lucide-react";
 import type { GameItem } from "@/data/games";
@@ -1160,13 +1157,99 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
         </div>
       </div>
 
-      {/* Bottom Control Deck */}
-      <div className="mx-auto w-full max-w-[920px] rounded-3xl border border-amber-400/30 bg-[#0b1020]/95 p-2.5 sm:p-3.5 shadow-2xl">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+      {/* Unified Bottom Control Deck: AUTO (left) | SPIN (center) | TURBO (right) + Balance / Bet / Win */}
+      <div className="mx-auto w-full max-w-[820px] space-y-2.5 pb-1 pt-1.5">
+        {/* AUTO / SPIN / TURBO — Unified GAMERU PNG Medallion Buttons */}
+        <div className="flex items-center justify-center gap-6 sm:gap-9">
+          {/* AUTO PNG Button */}
+          <button
+            type="button"
+            disabled={isFreeSpinMode}
+            onClick={() => setAutoPlay((v) => !v)}
+            aria-label="Автоигра"
+            title={autoPlay ? "Остановить автоигру" : "Автоигра"}
+            className={`relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:opacity-40 ${
+              autoPlay
+                ? "scale-105 drop-shadow-[0_0_20px_rgba(244,63,94,0.85)]"
+                : "opacity-90 hover:scale-105 hover:opacity-100 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
+            }`}
+          >
+            <img
+              src="/buttons/btn_auto.png"
+              alt="AUTO"
+              className="h-full w-full object-contain pointer-events-none select-none"
+            />
+            {autoPlay && (
+              <span className="absolute -bottom-1.5 rounded-full border border-rose-300/70 bg-rose-600 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-white shadow">
+                STOP
+              </span>
+            )}
+          </button>
+
+          {/* MAIN SPIN PNG Button */}
+          <button
+            type="button"
+            disabled={isSpinning}
+            onClick={handleSpin}
+            aria-label={isFreeSpinMode ? "FREE SPIN" : "SPIN"}
+            title={
+              isFreeSpinMode
+                ? `Бесплатных вращений: ${freeSpinsLeft}`
+                : "SPIN"
+            }
+            className={`relative flex h-24 w-24 sm:h-28 sm:w-28 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-[0.95] disabled:opacity-65 cursor-pointer ${
+              isFreeSpinMode
+                ? "drop-shadow-[0_0_28px_rgba(217,70,239,0.75)] hover:scale-[1.04]"
+                : "drop-shadow-[0_0_24px_rgba(251,191,36,0.55)] hover:scale-[1.04] hover:brightness-110"
+            }`}
+          >
+            <img
+              src="/buttons/btn_spin.png"
+              alt="SPIN"
+              className={`h-full w-full object-contain pointer-events-none select-none transition-transform duration-300 ${
+                isSpinning ? "scale-95 brightness-110" : ""
+              }`}
+            />
+            {isFreeSpinMode && freeSpinsLeft > 0 && (
+              <span className="absolute -bottom-1.5 rounded-full border border-amber-200/80 bg-gradient-to-r from-fuchsia-600 to-amber-500 px-2.5 py-0.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-white shadow-lg">
+                FS {freeSpinsLeft}
+              </span>
+            )}
+          </button>
+
+          {/* TURBO PNG Button */}
+          <button
+            type="button"
+            onClick={() => setTurboMode((v) => !v)}
+            aria-label="Турбо-режим"
+            title={turboMode ? "Турбо-режим включён" : "Турбо-режим"}
+            className={`relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer ${
+              turboMode
+                ? "scale-105 drop-shadow-[0_0_20px_rgba(56,189,248,0.85)]"
+                : "opacity-90 hover:scale-105 hover:opacity-100 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
+            }`}
+          >
+            <img
+              src="/buttons/btn_turbo.png"
+              alt="TURBO"
+              className="h-full w-full object-contain pointer-events-none select-none"
+            />
+            {turboMode && (
+              <span className="absolute -bottom-1.5 rounded-full border border-sky-200/70 bg-sky-500 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950 shadow">
+                ON
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Bottom Info Row: БАЛАНС (left) | СТАВКА (center) | ВЫИГРЫШ (right) */}
+        <div className="grid grid-cols-3 items-end gap-2 px-1 sm:px-2">
           {/* Balance + Currency + Coin Toggle */}
-          <div ref={currencyRef} className="relative min-w-[130px]">
+          <div ref={currencyRef} className="relative flex flex-col items-start">
             <div className="flex items-center gap-1.5">
-              <p className="text-[9px] font-bold uppercase text-slate-400">БАЛАНС</p>
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                БАЛАНС
+              </p>
               <button
                 type="button"
                 onClick={() => setDisplayInCoins((v) => !v)}
@@ -1181,7 +1264,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
               <button
                 type="button"
                 onClick={() => setDepositModalOpen(true)}
-                className="text-sm sm:text-base font-black tabular-nums text-amber-300 cursor-pointer"
+                className="text-left text-sm sm:text-lg font-black tabular-nums text-amber-300 transition hover:opacity-85 cursor-pointer"
               >
                 {formatAmount(balance)}
               </button>
@@ -1189,13 +1272,18 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
                 type="button"
                 disabled={isSpinning || isFreeSpinMode}
                 onClick={() => setCurrencyMenuOpen((v) => !v)}
-                className="flex items-center rounded px-1 py-0.5 text-[10px] font-black text-amber-200 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+                aria-label="Сменить валюту"
+                className="flex items-center rounded-md px-1 py-0.5 text-[10px] font-black text-amber-200/90 transition hover:bg-white/10 hover:text-amber-300 disabled:opacity-40 cursor-pointer"
               >
-                <ChevronDown className="h-3.5 w-3.5" />
+                <ChevronDown
+                  className={`h-3.5 w-3.5 transition-transform ${
+                    currencyMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
               </button>
             </div>
             {currencyMenuOpen && (
-              <div className="absolute bottom-[calc(100%+8px)] left-0 z-40 w-40 rounded-xl border border-amber-400/35 bg-[#0b1326]/95 p-1 shadow-2xl">
+              <div className="absolute bottom-[calc(100%+8px)] left-0 z-40 w-44 overflow-hidden rounded-xl border border-amber-400/30 bg-[#0b1326]/95 p-1 shadow-2xl backdrop-blur-xl">
                 {CURRENCY_LIST.map((item) => (
                   <button
                     key={item.code}
@@ -1204,7 +1292,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
                       setCurrency(item.code);
                       setCurrencyMenuOpen(false);
                     }}
-                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-bold transition cursor-pointer ${
                       item.code === currency
                         ? "bg-amber-400/15 text-amber-300"
                         : "text-slate-200 hover:bg-white/5"
@@ -1223,47 +1311,47 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
           </div>
 
           {/* Bet Selector (- / Bet Menu / +) */}
-          <div ref={betMenuRef} className="relative flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={isSpinning || isFreeSpinMode || betIndex <= 0}
-              onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
-              aria-label="Уменьшить ставку"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/35 bg-[#151e36] text-amber-200 hover:border-amber-300 disabled:opacity-35 cursor-pointer"
-            >
-              <Minus className="h-4 w-4" />
-            </button>
+          <div ref={betMenuRef} className="relative flex flex-col items-center">
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              {isFreeSpinMode && freeSpinsLeft > 0 ? "FREE SPIN" : "СТАВКА"}
+            </p>
+            <div className="flex items-center gap-1.5 sm:gap-2.5">
+              <button
+                type="button"
+                disabled={isSpinning || isFreeSpinMode || betIndex <= 0}
+                onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
+                aria-label="Уменьшить ставку"
+                className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:border-amber-400/60 disabled:opacity-30 cursor-pointer"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
 
-            <button
-              type="button"
-              disabled={isSpinning || isFreeSpinMode}
-              onClick={() => setBetMenuOpen((v) => !v)}
-              className="flex min-w-[104px] flex-col items-center rounded-xl border border-amber-400/35 bg-[#121a30] px-3 py-1 hover:border-amber-300 disabled:opacity-50 cursor-pointer"
-            >
-              <span className="text-[9px] font-bold uppercase text-slate-400">
-                СТАВКА
-              </span>
-              <span className="text-xs sm:text-sm font-black tabular-nums text-white">
+              <button
+                type="button"
+                disabled={isSpinning || isFreeSpinMode}
+                onClick={() => setBetMenuOpen((v) => !v)}
+                className="min-w-[74px] text-center text-sm sm:text-base font-black tabular-nums text-white transition hover:text-amber-300 disabled:opacity-50 cursor-pointer"
+              >
                 {formatAmount(currentBet)}
-              </span>
-            </button>
+              </button>
 
-            <button
-              type="button"
-              disabled={
-                isSpinning || isFreeSpinMode || betIndex >= betSteps.length - 1
-              }
-              onClick={() =>
-                setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))
-              }
-              aria-label="Увеличить ставку"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/35 bg-[#151e36] text-amber-200 hover:border-amber-300 disabled:opacity-35 cursor-pointer"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
+              <button
+                type="button"
+                disabled={
+                  isSpinning || isFreeSpinMode || betIndex >= betSteps.length - 1
+                }
+                onClick={() =>
+                  setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))
+                }
+                aria-label="Увеличить ставку"
+                className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:border-amber-400/60 disabled:opacity-30 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
 
             {betMenuOpen && (
-              <div className="absolute bottom-[calc(100%+10px)] left-1/2 z-40 w-64 -translate-x-1/2 rounded-2xl border border-amber-400/40 bg-[#0b1326]/95 p-2.5 shadow-2xl">
+              <div className="absolute bottom-[calc(100%+10px)] left-1/2 z-40 w-64 -translate-x-1/2 rounded-2xl border border-amber-400/40 bg-[#0b1326]/95 p-2.5 shadow-2xl backdrop-blur-xl">
                 <p className="mb-2 text-center text-[10px] font-black uppercase tracking-wider text-amber-300">
                   Выбор ставки ({betSteps[0]} – {betSteps[betSteps.length - 1]}{" "}
                   {currencyInfo.symbol})
@@ -1296,61 +1384,17 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
           </div>
 
           {/* Win Readout */}
-          <div className="min-w-[96px] text-center sm:text-right">
-            <p className="text-[9px] font-bold uppercase text-slate-400">
+          <div className="text-right">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
               ВЫИГРЫШ
             </p>
             <p
-              className={`text-sm sm:text-base font-black tabular-nums ${
+              className={`text-sm sm:text-lg font-black tabular-nums ${
                 lastWin > 0 ? "text-emerald-400" : "text-slate-200"
               }`}
             >
               {formatAmount(lastWin)}
             </p>
-          </div>
-
-          {/* Action Buttons: Turbo / Auto / Spin */}
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setTurboMode((v) => !v)}
-              title="Быстрый спин"
-              className={`flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
-                turboMode
-                  ? "border-amber-300 bg-amber-400/25 text-amber-300"
-                  : "border-white/15 bg-[#151e36] text-slate-300 hover:border-amber-400/45"
-              }`}
-            >
-              <Zap className="h-4 w-4" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setAutoPlay((v) => !v)}
-              title="Автоигра"
-              className={`flex h-10 items-center gap-1 rounded-xl border px-3 text-[11px] font-black uppercase transition cursor-pointer ${
-                autoPlay
-                  ? "border-rose-400 bg-rose-600/30 text-rose-200"
-                  : "border-white/15 bg-[#151e36] text-slate-200 hover:border-amber-400/45"
-              }`}
-            >
-              <Repeat className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">
-                {autoPlay ? "Стоп" : "Авто"}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              disabled={isSpinning}
-              onClick={handleSpin}
-              className="glow-gold inline-flex h-11 items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 px-5 sm:px-7 text-xs sm:text-sm font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
-            >
-              <RotateCw
-                className={`h-4 w-4 ${isSpinning ? "animate-spin" : ""}`}
-              />
-              <span>{isFreeSpinMode ? `FS (${freeSpinsLeft})` : "СПИН"}</span>
-            </button>
           </div>
         </div>
       </div>
