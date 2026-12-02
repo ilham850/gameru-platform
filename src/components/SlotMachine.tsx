@@ -1380,13 +1380,32 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
   return (
     <div
-      className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden px-3 py-3 sm:px-6 sm:py-4 transition-all duration-700"
-      style={{
-        background: freeSpinsActive
-          ? "radial-gradient(circle at 50% 15%, rgba(168,85,247,0.45) 0%, rgba(180,83,9,0.22) 38%, #070a18 72%, #04050c 100%)"
-          : `radial-gradient(circle at 50% 18%, ${game.accentVia}60 0%, #070c1a 58%, #04060d 100%)`,
-      }}
+      className={`relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden px-3 py-3 sm:px-6 sm:py-4 transition-all duration-700 ${
+        isBookGame ? "bg-cover bg-center bg-no-repeat" : ""
+      }`}
+      style={
+        isBookGame
+          ? {
+              backgroundImage: "url('/backgrounds/book-of-gameru-bg.webp')",
+            }
+          : {
+              background: freeSpinsActive
+                ? "radial-gradient(circle at 50% 15%, rgba(168,85,247,0.45) 0%, rgba(180,83,9,0.22) 38%, #070a18 72%, #04050c 100%)"
+                : `radial-gradient(circle at 50% 18%, ${game.accentVia}60 0%, #070c1a 58%, #04060d 100%)`,
+            }
+      }
     >
+      {/* Atmospheric Royal Library Vignette for Book of Gameru */}
+      {isBookGame && (
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: freeSpinsActive
+              ? "radial-gradient(circle at 50% 42%, rgba(126,34,206,0.28) 0%, rgba(9,10,26,0.62) 72%, rgba(4,6,14,0.88) 100%)"
+              : "radial-gradient(circle at 50% 42%, rgba(12,16,32,0.18) 0%, rgba(7,10,22,0.56) 72%, rgba(4,6,14,0.84) 100%)",
+          }}
+        />
+      )}
       {/* Loading Splash Overlay (0% -> 100% -> Reveal) */}
       {!splashDone && (
         <div
@@ -1546,14 +1565,33 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         )}
 
         {/* Center 5x3 Reel Matrix */}
-        <div className="my-auto py-2 sm:py-3">
+        <div className="relative z-10 my-auto py-2 sm:py-3">
           <div
-            className={`relative mx-auto w-full max-w-[820px] rounded-3xl border-2 bg-[#050812]/90 p-2.5 sm:p-4 transition-all duration-500 ${
-              freeSpinsActive
-                ? "border-fuchsia-400/75 shadow-[0_0_55px_rgba(217,70,239,0.35),0_0_28px_rgba(251,191,36,0.3),inset_0_0_40px_rgba(0,0,0,0.85)]"
-                : "border-amber-400/40 shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_0_40px_rgba(0,0,0,0.85)]"
+            className={`relative mx-auto w-full max-w-[820px] rounded-[26px] p-2.5 sm:p-4 transition-all duration-500 ${
+              isBookGame
+                ? freeSpinsActive
+                  ? "border-[3px] border-[#f5c869] bg-[#070b1a]/84 backdrop-blur-[2px] shadow-[0_0_55px_rgba(217,70,239,0.4),0_0_30px_rgba(245,200,105,0.4),inset_0_0_34px_rgba(0,0,0,0.8)]"
+                  : "border-[3px] border-[#d4a24c] bg-[#070b1a]/82 backdrop-blur-[2px] shadow-[0_24px_75px_rgba(0,0,0,0.85),inset_0_0_30px_rgba(212,162,76,0.2)]"
+                : freeSpinsActive
+                ? "border-2 border-fuchsia-400/75 bg-[#050812]/90 shadow-[0_0_55px_rgba(217,70,239,0.35),0_0_28px_rgba(251,191,36,0.3),inset_0_0_40px_rgba(0,0,0,0.85)]"
+                : "border-2 border-amber-400/40 bg-[#050812]/90 shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_0_40px_rgba(0,0,0,0.85)]"
             }`}
           >
+            {/* Ornate Book of Gameru Gold Frame Trim & Sapphire Gems */}
+            {isBookGame && (
+              <>
+                <div className="pointer-events-none absolute inset-[6px] rounded-[20px] border border-[#f5c869]/45" />
+                {/* Top Center Sapphire Gem */}
+                <div className="pointer-events-none absolute -top-2.5 left-1/2 z-20 flex h-6 w-6 -translate-x-1/2 rotate-45 items-center justify-center rounded-sm border-2 border-[#f5c869] bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-900 shadow-[0_0_14px_rgba(56,189,248,0.85)]" />
+                {/* Bottom Center Sapphire Gem */}
+                <div className="pointer-events-none absolute -bottom-2.5 left-1/2 z-20 flex h-6 w-6 -translate-x-1/2 rotate-45 items-center justify-center rounded-sm border-2 border-[#f5c869] bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-900 shadow-[0_0_14px_rgba(56,189,248,0.85)]" />
+                {/* Corner Gold Ornaments */}
+                <div className="pointer-events-none absolute -top-1.5 -left-1.5 z-20 h-4 w-4 rounded-full border-2 border-[#f5c869] bg-[#162246] shadow" />
+                <div className="pointer-events-none absolute -top-1.5 -right-1.5 z-20 h-4 w-4 rounded-full border-2 border-[#f5c869] bg-[#162246] shadow" />
+                <div className="pointer-events-none absolute -bottom-1.5 -left-1.5 z-20 h-4 w-4 rounded-full border-2 border-[#f5c869] bg-[#162246] shadow" />
+                <div className="pointer-events-none absolute -bottom-1.5 -right-1.5 z-20 h-4 w-4 rounded-full border-2 border-[#f5c869] bg-[#162246] shadow" />
+              </>
+            )}
             {/* Fixed-height Status / Retrigger / Win Slot (prevents any vertical layout shift during spin) */}
             <div className="pointer-events-none mb-2 flex h-8 sm:h-9 items-center justify-center gap-2 overflow-hidden">
               {retriggerBanner && (
@@ -1590,6 +1628,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                         ? "animate-anticipation-col z-20 scale-[1.07] border-amber-300 bg-gradient-to-b from-amber-500/25 via-yellow-400/15 to-amber-600/25"
                         : isExpandedColumn
                         ? "border-amber-300 bg-gradient-to-b from-amber-500/35 via-yellow-500/20 to-amber-600/35 shadow-[inset_0_0_24px_rgba(251,191,36,0.45)]"
+                        : isBookGame
+                        ? "border-[#d4a24c]/30 bg-gradient-to-b from-[#0b132b]/70 via-[#0e1733]/65 to-[#080e20]/75"
                         : freeSpinsActive
                         ? "border-fuchsia-400/25 bg-gradient-to-b from-[#170e2e] via-[#131736] to-[#0b0d20]"
                         : "border-white/10 bg-gradient-to-b from-[#0d152a] via-[#111c36] to-[#0a1021]"
