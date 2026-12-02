@@ -662,9 +662,26 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       return;
     }
 
+    // Hard guard: if Free Spins has 0 remaining, force-exit Free Spins before proceeding
+    if (freeSpinsStateRef.current.active && freeSpinsStateRef.current.remaining <= 0) {
+      freeSpinsStateRef.current = {
+        active: false,
+        remaining: 0,
+        totalWin: 0,
+        expandingSymbol: null,
+      };
+      setFreeSpinsActive(false);
+      setFreeSpinsRemaining(0);
+      setFreeSpinsTotal(0);
+      setFreeSpinsWin(0);
+      setExpandingSymbol(null);
+      clearFreeSpinsState();
+    }
+
     const inFreeSpins =
       freeSpinsStateRef.current.active && freeSpinsStateRef.current.remaining > 0;
 
+    let remainingForThisSpin = 0;
     if (!inFreeSpins) {
       if (balance < bet) {
         setAutoSpin(false);
@@ -675,7 +692,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       const ok = deductBalance(bet);
       if (!ok) return;
     } else {
-      setFreeSpinsRemaining((prev) => Math.max(0, prev - 1));
+      remainingForThisSpin = Math.max(0, freeSpinsStateRef.current.remaining - 1);
+      freeSpinsStateRef.current.remaining = remainingForThisSpin;
+      setFreeSpinsRemaining(remainingForThisSpin);
     }
 
     setIsSpinning(true);
@@ -725,19 +744,30 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       totalSpinsSnapshot: number
     ) => {
       const exactTotal = round2(finalAccumulatedWin);
-      if (!retriggered && remainingAfterSpin === 0) {
+      if (!retriggered && remainingAfterSpin <= 0) {
+        // Hard-close Free Spins synchronously so no race or extra click can ever leave FS 0 active
+        freeSpinsStateRef.current = {
+          active: false,
+          remaining: 0,
+          totalWin: 0,
+          expandingSymbol: null,
+        };
+        setFreeSpinsActive(false);
+        setFreeSpinsRemaining(0);
+        setFreeSpinsTotal(0);
+        setFreeSpinsWin(0);
+        setExpandingSymbol(null);
+        setSpecialHitCells(new Set());
+        setSpecialCharged(false);
+        clearFreeSpinsState();
+
         if (exactTotal > 0) {
           addBalance(exactTotal);
           recordSpinStats(exactTotal, game.title, game.slug);
         }
-        // Clear saved Free Spins progress once round finishes & win is credited
-        clearFreeSpinsState();
-        const finishTimer = setTimeout(() => {
-          setFreeSpinsActive(false);
-          setFsSummaryWin(exactTotal);
-          if (soundEnabled) playFreeSpinsFanfare();
-        }, 700);
-        timeoutsRef.current.push(finishTimer);
+
+        setFsSummaryWin(exactTotal);
+        if (soundEnabled) playFreeSpinsFanfare();
       } else {
         const specialSym = freeSpinsStateRef.current.expandingSymbol;
         if (specialSym && remainingAfterSpin > 0) {
@@ -750,6 +780,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             betAmount: bet,
             currency,
           });
+        } else {
+          clearFreeSpinsState();
         }
       }
     };
@@ -819,10 +851,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             freeSpinsStateRef.current.totalWin = totalAfterLineWin;
             setFreeSpinsWin(totalAfterLineWin);
 
-            let remainingAfterThisSpin = Math.max(
-              0,
-              freeSpinsStateRef.current.remaining
-            );
+            let remainingAfterThisSpin = remainingForThisSpin;
             let totalSpinsAfterThisSpin = freeSpinsTotal;
 
             let retriggered = false;
@@ -831,8 +860,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               const extra = FREE_SPINS_CONFIG.retriggerSpins;
               remainingAfterThisSpin += extra;
               totalSpinsAfterThisSpin += extra;
-              setFreeSpinsRemaining((prev) => prev + extra);
-              setFreeSpinsTotal((prev) => prev + extra);
+              freeSpinsStateRef.current.remaining = remainingAfterThisSpin;
+              setFreeSpinsRemaining(remainingAfterThisSpin);
+              setFreeSpinsTotal(totalSpinsAfterThisSpin);
               setBookOpeningCells(result.scatterCells);
               setRetriggerBanner(`+${extra} БЕСПЛАТНЫХ ВРАЩЕНИЙ!`);
               if (soundEnabled) playFreeSpinsFanfare();
@@ -1117,7 +1147,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         </div>
 
         {/* Free Spins Active HUD Bar with Special Expanding Symbol Mini-Icon */}
-        {freeSpinsActive && (
+        {freeSpinsActive && freeSpinsRemaining > 0 && (
           <div className="mx-auto mt-1 flex w-full max-w-[820px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/50 bg-gradient-to-r from-fuchsia-700/30 via-[#1a1036]/85 to-amber-500/25 px-3 py-2 shadow-[0_0_28px_rgba(217,70,239,0.28)] backdrop-blur-md">
             {/* Counter */}
             <div className="flex items-center gap-2">
@@ -1337,7 +1367,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                   isSpinning ? "scale-95 brightness-110" : ""
                 }`}
               />
-              {freeSpinsActive && (
+              {freeSpinsActive && freeSpinsRemaining > 0 && (
                 <span className="absolute -bottom-1.5 rounded-full border border-amber-200/80 bg-gradient-to-r from-fuchsia-600 to-amber-500 px-2.5 py-0.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-white shadow-lg">
                   FS {freeSpinsRemaining}
                 </span>
@@ -1439,7 +1469,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             {/* СТАВКА (BET) */}
             <div className="flex flex-col items-center">
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
-                {freeSpinsActive ? "FREE SPIN" : "СТАВКА"}
+                {freeSpinsActive && freeSpinsRemaining > 0 ? "FREE SPIN" : "СТАВКА"}
               </p>
               <div className="flex items-center gap-2 sm:gap-3">
                 <button
