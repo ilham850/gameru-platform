@@ -923,6 +923,7 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
           "⚡ <b>Быстрые команды:</b>",
           "• <code>/artir ID сумма [RUB|AZN|USD]</code> — пополнить баланс",
           "• <code>/cixart ID сумма [RUB|AZN|USD]</code> — списать с баланса",
+          "• <code>/sifirla ID</code> — обнулить балансы во всех валютах",
           "• Отправьте <b>ID игрока</b> (например <code>100482</code>), чтобы увидеть Имя, ID и Gmail",
         ].join("\n"),
         MAIN_ADMIN_KEYBOARD
@@ -1061,6 +1062,82 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
 
     if (text === "/cixart" || text.startsWith("/cixart ")) {
       await runBalanceCommand("cixart", text.slice("/cixart".length));
+      return { handled: true };
+    }
+
+    if (text === "/sifirla" || text.startsWith("/sifirla ")) {
+      const targetId = text.slice("/sifirla".length).trim().split(/\s+/)[0] ?? "";
+      if (!targetId) {
+        await sendTelegramMessage(
+          chatId,
+          "⚠️ Укажите ID пользователя для обнуления баланса.\nПример: <code>/sifirla 100482</code>"
+        );
+        return { handled: true };
+      }
+
+      const freshStore = readAdminStore();
+      const user = freshStore.users.find(
+        (u) =>
+          u.id.toLowerCase() === targetId.toLowerCase() ||
+          u.username.toLowerCase() === targetId.toLowerCase()
+      );
+      if (!user) {
+        await sendTelegramMessage(
+          chatId,
+          `⚠️ Пользователь с ID «${escapeHtml(targetId)}» не найден.`
+        );
+        return { handled: true };
+      }
+
+      // Zero out ALL currency balances immediately
+      for (const cur of ADMIN_CURRENCIES) {
+        user.balances[cur] = 0;
+      }
+
+      const nowStr = formatRuDateTime();
+      freshStore.adjustments.push({
+        id: `adj-zero-${Date.now()}`,
+        userId: user.id,
+        username: user.username,
+        delta: 0,
+        currency: user.currency,
+        reason: "Баланс обновлён администратором.",
+        resetToZero: true,
+        createdAt: nowStr,
+        consumed: false,
+      });
+
+      freshStore.notices.push({
+        id: `nt-zero-${Date.now()}`,
+        userId: user.id,
+        username: user.username,
+        title: "Баланс обнулён администратором",
+        message: "Все валютные балансы вашего аккаунта были обнулены администратором.",
+        status: "info",
+        badgeText: "Обновление",
+        createdAt: nowStr,
+        consumed: false,
+      });
+
+      freshStore.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+      writeAdminStore(freshStore);
+
+      await sendTelegramMessage(
+        chatId,
+        [
+          "✅ <b>Все валютные балансы игрока обнулены</b>",
+          "━━━━━━━━━━━━━━━━━━",
+          `📛 <b>Имя:</b> ${escapeHtml(user.username)}`,
+          `🆔 <b>ID:</b> <code>${escapeHtml(user.id)}</code>`,
+          `📧 <b>Gmail:</b> ${escapeHtml(user.email || "Не указан")}`,
+          "",
+          "💼 <b>Актуальные балансы:</b>",
+          "  • RUB: <b>0,00 RUB</b>",
+          "  • AZN: <b>0,00 AZN</b>",
+          "  • USD: <b>0,00 USD</b>",
+        ].join("\n"),
+        MAIN_ADMIN_KEYBOARD
+      );
       return { handled: true };
     }
 

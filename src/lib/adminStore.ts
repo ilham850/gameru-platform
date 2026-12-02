@@ -41,6 +41,7 @@ export interface PendingBalanceAdjustment {
   delta: number;
   currency: AdminCurrency;
   reason: string;
+  resetToZero?: boolean;
   createdAt: string;
   consumed: boolean;
 }

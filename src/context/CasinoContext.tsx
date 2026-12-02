@@ -984,7 +984,11 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
           ok?: boolean;
           isBlocked?: boolean;
           blockReason?: string | null;
-          adjustments?: { delta: number; currency: CurrencyCode }[];
+          adjustments?: {
+            delta: number;
+            currency: CurrencyCode;
+            resetToZero?: boolean;
+          }[];
           notices?: {
             title: string;
             message: string;
@@ -1080,12 +1084,21 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (Array.isArray(data.adjustments) && data.adjustments.length > 0) {
+          let hasZeroReset = false;
           let totalRubDelta = 0;
           for (const adj of data.adjustments) {
-            const rate = CURRENCIES[adj.currency]?.rateFromRub ?? 1;
-            totalRubDelta += adj.delta / rate;
+            if (adj.resetToZero) {
+              hasZeroReset = true;
+              totalRubDelta = 0;
+            } else {
+              const rate = CURRENCIES[adj.currency]?.rateFromRub ?? 1;
+              totalRubDelta += adj.delta / rate;
+            }
           }
-          if (totalRubDelta !== 0) {
+          if (hasZeroReset) {
+            setBalanceRub(Math.max(0, Number(totalRubDelta.toFixed(2))));
+            setWagerState({ ...DEFAULT_WAGER_STATE, currency });
+          } else if (totalRubDelta !== 0) {
             setBalanceRub((prev) =>
               Math.max(0, Number((prev + totalRubDelta).toFixed(2)))
             );
