@@ -31,12 +31,10 @@ interface PersistedFreeSpins {
 // Configurable Free Spins rules
 const FREE_SPINS_CONFIG = {
   minScatters: 3,
-  awardsByCount: {
-    3: 10,
-    4: 15,
-    5: 20,
-  } as Record<number, number>,
-  retriggerSpins: 5,
+  maxScattersPerReel: 1,
+  maxScattersPerSpin: 3,
+  awardedSpins: 10,
+  retriggerSpins: 10,
   autoStartDelaySec: 4,
 };
 
@@ -115,9 +113,9 @@ function playExpandChime() {
 }
 
 function getAwardedFreeSpins(scatterCount: number): number {
-  if (scatterCount < FREE_SPINS_CONFIG.minScatters) return 0;
-  if (scatterCount >= 5) return FREE_SPINS_CONFIG.awardsByCount[5] ?? 20;
-  return FREE_SPINS_CONFIG.awardsByCount[scatterCount] ?? 10;
+  return scatterCount === FREE_SPINS_CONFIG.minScatters
+    ? FREE_SPINS_CONFIG.awardedSpins
+    : 0;
 }
 
 function round2(value: number): number {
@@ -169,26 +167,50 @@ function evaluateExpansionWin(
   return { matchingCols, expansionWin, minReels };
 }
 
-function pickWeightedSymbol(symbols: SlotSymbol[]): SlotSymbol {
-  const weights = symbols.map((sym, idx) => {
-    if (sym.isWild && sym.isScatter) return 11;
-    if (sym.isWild) return 8;
-    if (sym.isScatter) return 11;
-    return 12 + idx * 3;
+function pickWeightedSymbol(
+  symbols: SlotSymbol[],
+  allowScatter: boolean,
+  inFreeSpins: boolean
+): SlotSymbol {
+  const pool = allowScatter ? symbols : symbols.filter((s) => !s.isScatter);
+  const candidates = pool.length > 0 ? pool : symbols;
+
+  const weights = candidates.map((sym, idx) => {
+    if (sym.isScatter) {
+      // Natural casino frequency: rare in base game (~1 in 60 spins for 3 Books), even rarer in Free Spins
+      return inFreeSpins ? 2.0 : 4.5;
+    }
+    if (sym.isWild) return 7;
+    return 14 + idx * 3;
   });
+
   const total = weights.reduce((a, b) => a + b, 0);
   let r = Math.random() * total;
-  for (let i = 0; i < symbols.length; i++) {
+  for (let i = 0; i < candidates.length; i++) {
     r -= weights[i];
-    if (r <= 0) return symbols[i];
+    if (r <= 0) return candidates[i];
   }
-  return symbols[symbols.length - 1];
+  return candidates[candidates.length - 1];
 }
 
-function generateGrid(symbols: SlotSymbol[]): SlotSymbol[][] {
-  return Array.from({ length: 5 }, () =>
-    Array.from({ length: 3 }, () => pickWeightedSymbol(symbols))
-  );
+function generateGrid(symbols: SlotSymbol[], inFreeSpins: boolean): SlotSymbol[][] {
+  let totalScatters = 0;
+
+  return Array.from({ length: 5 }, () => {
+    let reelScatters = 0;
+    return Array.from({ length: 3 }, () => {
+      const canSpawnScatter =
+        reelScatters < FREE_SPINS_CONFIG.maxScattersPerReel &&
+        totalScatters < FREE_SPINS_CONFIG.maxScattersPerSpin;
+
+      const sym = pickWeightedSymbol(symbols, canSpawnScatter, inFreeSpins);
+      if (sym.isScatter) {
+        reelScatters++;
+        totalScatters++;
+      }
+      return sym;
+    });
+  });
 }
 
 function evaluateGrid(
@@ -668,7 +690,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setRetriggerBanner(null);
     setSpinningReels([true, true, true, true, true]);
 
-    const finalGrid = generateGrid(game.symbols);
+    const finalGrid = generateGrid(game.symbols, inFreeSpins);
     const result = evaluateGrid(finalGrid, bet, currencyInfo.symbol);
     const lineWin = round2(result.totalWin);
 
@@ -804,7 +826,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             let totalSpinsAfterThisSpin = freeSpinsTotal;
 
             let retriggered = false;
-            if (result.scatterCount >= FREE_SPINS_CONFIG.minScatters) {
+            if (result.scatterCount === FREE_SPINS_CONFIG.minScatters) {
               retriggered = true;
               const extra = FREE_SPINS_CONFIG.retriggerSpins;
               remainingAfterThisSpin += extra;
@@ -1661,12 +1683,10 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             <div className="rounded-xl border border-fuchsia-400/30 bg-gradient-to-r from-fuchsia-500/15 via-purple-900/20 to-amber-500/15 p-3 text-xs text-slate-200 space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-extrabold text-amber-300">
-                  Бонус Free Spins (3+ Книги):
+                  Бонус Free Spins (3 Книги):
                 </span>
                 <span>
-                  3 = <strong>{FREE_SPINS_CONFIG.awardsByCount[3]} FS</strong> • 4 ={" "}
-                  <strong>{FREE_SPINS_CONFIG.awardsByCount[4]} FS</strong> • 5 ={" "}
-                  <strong>{FREE_SPINS_CONFIG.awardsByCount[5]} FS</strong>
+                  3 Книги = <strong>{FREE_SPINS_CONFIG.awardedSpins} бесплатных вращений</strong>
                 </span>
               </div>
               <p className="text-[11px] text-slate-300">
