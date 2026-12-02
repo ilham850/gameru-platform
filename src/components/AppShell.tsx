@@ -7,6 +7,7 @@ import Header from "@/components/Header";
 import SidebarNav from "@/components/SidebarNav";
 import Footer from "@/components/Footer";
 import CasinoModals from "@/components/CasinoModals";
+import RouteTransitionOverlay from "@/components/RouteTransitionOverlay";
 
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -14,6 +15,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <CasinoProvider>
+      <RouteTransitionOverlay />
       {isGamePage ? (
         <div className="flex min-h-[100dvh] flex-col bg-[#050812] text-slate-100">
           <main className="flex flex-1 flex-col">{children}</main>
