@@ -1,0 +1,1710 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  Home,
+  Info,
+  Volume2,
+  VolumeX,
+  Settings,
+  X,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  Check,
+  Minus,
+  Plus,
+  RotateCw,
+  Zap,
+  Sparkles,
+  Repeat,
+  Coins,
+} from "lucide-react";
+import type { GameItem } from "@/data/games";
+import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
+
+type WWSymbolId =
+  | "cowboy_gold"
+  | "cowboy_black"
+  | "cowgirl_white"
+  | "lady_purple"
+  | "gold_bags"
+  | "revolvers"
+  | "card_a"
+  | "card_k"
+  | "card_q"
+  | "card_j"
+  | "card_10"
+  | "wild"
+  | "scatter";
+
+interface WWSymbolDef {
+  id: WWSymbolId;
+  label: string;
+  shortLabel: string;
+  glyph: string;
+  subGlyph?: string;
+  /** Multipliers relative to total bet (at $2.00 bet: 20x = $40.00, 0.1x = $0.20) */
+  pay3: number;
+  pay4: number;
+  pay5: number;
+  gradient: string;
+  border: string;
+  textColor: string;
+  isWild?: boolean;
+  isScatter?: boolean;
+}
+
+const WW_SYMBOLS: Record<WWSymbolId, WWSymbolDef> = {
+  cowboy_gold: {
+    id: "cowboy_gold",
+    label: "Ковбой в золотой шляпе",
+    shortLabel: "ШЕРИФ",
+    glyph: "🤠",
+    subGlyph: "⭐",
+    pay5: 20.0, // $40.00 @ $2
+    pay4: 5.0, // $10.00 @ $2
+    pay3: 1.5, // $3.00 @ $2
+    gradient: "from-amber-700 via-yellow-600 to-amber-900",
+    border: "border-amber-300/80",
+    textColor: "text-amber-200",
+  },
+  cowboy_black: {
+    id: "cowboy_black",
+    label: "Ковбой в чёрной шляпе",
+    shortLabel: "СТРЕЛОК",
+    glyph: "🎩",
+    subGlyph: "🔫",
+    pay5: 12.5, // $25.00 @ $2
+    pay4: 3.75, // $7.50 @ $2
+    pay3: 1.25, // $2.50 @ $2
+    gradient: "from-slate-800 via-zinc-700 to-slate-950",
+    border: "border-amber-400/60",
+    textColor: "text-slate-100",
+  },
+  cowgirl_white: {
+    id: "cowgirl_white",
+    label: "Ковбойка в белой шляпе",
+    shortLabel: "КОВБОЙКА",
+    glyph: "👩🏼‍🌾",
+    subGlyph: "✨",
+    pay5: 7.5, // $15.00 @ $2
+    pay4: 2.0, // $4.00 @ $2
+    pay3: 0.75, // $1.50 @ $2
+    gradient: "from-rose-900 via-amber-800 to-stone-900",
+    border: "border-rose-300/65",
+    textColor: "text-rose-100",
+  },
+  lady_purple: {
+    id: "lady_purple",
+    label: "Девушка в фиолетовом",
+    shortLabel: "ЛЕДИ",
+    glyph: "💃",
+    subGlyph: "💎",
+    pay5: 5.0, // $10.00 @ $2
+    pay4: 1.25, // $2.50 @ $2
+    pay3: 0.5, // $1.00 @ $2
+    gradient: "from-purple-800 via-fuchsia-800 to-indigo-950",
+    border: "border-fuchsia-300/65",
+    textColor: "text-fuchsia-100",
+  },
+  gold_bags: {
+    id: "gold_bags",
+    label: "Мешки с золотом",
+    shortLabel: "ЗОЛОТО",
+    glyph: "💰",
+    pay5: 3.75, // $7.50 @ $2
+    pay4: 0.75, // $1.50 @ $2
+    pay3: 0.35, // $0.70 @ $2
+    gradient: "from-yellow-700 via-amber-700 to-stone-900",
+    border: "border-yellow-400/60",
+    textColor: "text-yellow-200",
+  },
+  revolvers: {
+    id: "revolvers",
+    label: "Револьверы и патронташ",
+    shortLabel: "КОЛЬТ",
+    glyph: "🔫",
+    pay5: 2.5, // $5.00 @ $2
+    pay4: 0.5, // $1.00 @ $2
+    pay3: 0.25, // $0.50 @ $2
+    gradient: "from-stone-700 via-amber-900 to-stone-950",
+    border: "border-orange-300/55",
+    textColor: "text-orange-200",
+  },
+  card_a: {
+    id: "card_a",
+    label: "Туз (A)",
+    shortLabel: "A",
+    glyph: "A",
+    pay5: 1.5, // $3.00 @ $2
+    pay4: 0.3, // $0.60 @ $2
+    pay3: 0.15, // $0.30 @ $2
+    gradient: "from-red-950 via-rose-900 to-slate-950",
+    border: "border-rose-400/50",
+    textColor: "text-rose-200",
+  },
+  card_k: {
+    id: "card_k",
+    label: "Король (K)",
+    shortLabel: "K",
+    glyph: "K",
+    pay5: 1.5, // $3.00 @ $2
+    pay4: 0.3, // $0.60 @ $2
+    pay3: 0.15, // $0.30 @ $2
+    gradient: "from-amber-950 via-yellow-900 to-slate-950",
+    border: "border-amber-400/50",
+    textColor: "text-amber-200",
+  },
+  card_q: {
+    id: "card_q",
+    label: "Дама (Q)",
+    shortLabel: "Q",
+    glyph: "Q",
+    pay5: 1.0, // $2.00 @ $2
+    pay4: 0.25, // $0.50 @ $2
+    pay3: 0.1, // $0.20 @ $2
+    gradient: "from-purple-950 via-violet-900 to-slate-950",
+    border: "border-violet-400/50",
+    textColor: "text-violet-200",
+  },
+  card_j: {
+    id: "card_j",
+    label: "Валет (J)",
+    shortLabel: "J",
+    glyph: "J",
+    pay5: 1.0, // $2.00 @ $2
+    pay4: 0.25, // $0.50 @ $2
+    pay3: 0.1, // $0.20 @ $2
+    gradient: "from-sky-950 via-blue-900 to-slate-950",
+    border: "border-sky-400/50",
+    textColor: "text-sky-200",
+  },
+  card_10: {
+    id: "card_10",
+    label: "Десятка (10)",
+    shortLabel: "10",
+    glyph: "10",
+    pay5: 1.0, // $2.00 @ $2
+    pay4: 0.25, // $0.50 @ $2
+    pay3: 0.1, // $0.20 @ $2
+    gradient: "from-emerald-950 via-teal-900 to-slate-950",
+    border: "border-emerald-400/50",
+    textColor: "text-emerald-200",
+  },
+  wild: {
+    id: "wild",
+    label: "WILD (Звезда шерифа)",
+    shortLabel: "WILD",
+    glyph: "⭐",
+    pay5: 0,
+    pay4: 0,
+    pay3: 0,
+    gradient: "from-amber-400 via-yellow-500 to-orange-600",
+    border: "border-yellow-200",
+    textColor: "text-slate-950",
+    isWild: true,
+  },
+  scatter: {
+    id: "scatter",
+    label: "SCATTER (Каньон Запада)",
+    shortLabel: "SCATTER",
+    glyph: "🏜️",
+    pay5: 0,
+    pay4: 0,
+    pay3: 0,
+    gradient: "from-orange-500 via-rose-600 to-purple-800",
+    border: "border-amber-300",
+    textColor: "text-amber-100",
+    isScatter: true,
+  },
+};
+
+const REGULAR_SYMBOL_ORDER: WWSymbolId[] = [
+  "cowboy_gold",
+  "cowboy_black",
+  "cowgirl_white",
+  "lady_purple",
+  "gold_bags",
+  "revolvers",
+  "card_a",
+  "card_k",
+  "card_q",
+  "card_j",
+  "card_10",
+];
+
+/** 40 fixed paylines on a 5x4 grid (row indices 0..3 for reels 0..4) */
+const PAYLINES_40: number[][] = [
+  [0, 0, 0, 0, 0], // 1
+  [1, 1, 1, 1, 1], // 2
+  [2, 2, 2, 2, 2], // 3
+  [3, 3, 3, 3, 3], // 4
+  [0, 1, 2, 1, 0], // 5
+  [3, 2, 1, 2, 3], // 6
+  [1, 0, 0, 0, 1], // 7
+  [2, 3, 3, 3, 2], // 8
+  [0, 0, 1, 0, 0], // 9
+  [3, 3, 2, 3, 3], // 10
+  [1, 2, 2, 2, 1], // 11
+  [2, 1, 1, 1, 2], // 12
+  [1, 1, 0, 1, 1], // 13
+  [2, 2, 3, 2, 2], // 14
+  [0, 1, 1, 1, 0], // 15
+  [3, 2, 2, 2, 3], // 16
+  [0, 1, 0, 1, 0], // 17
+  [3, 2, 3, 2, 3], // 18
+  [1, 0, 1, 0, 1], // 19
+  [2, 3, 2, 3, 2], // 20
+  [1, 2, 1, 2, 1], // 21
+  [2, 1, 2, 1, 2], // 22
+  [0, 2, 0, 2, 0], // 23
+  [3, 1, 3, 1, 3], // 24
+  [0, 0, 1, 2, 3], // 25
+  [3, 3, 2, 1, 0], // 26
+  [0, 1, 2, 3, 3], // 27
+  [3, 2, 1, 0, 0], // 28
+  [1, 2, 3, 2, 1], // 29
+  [2, 1, 0, 1, 2], // 30
+  [0, 0, 2, 0, 0], // 31
+  [3, 3, 1, 3, 3], // 32
+  [1, 0, 2, 0, 1], // 33
+  [2, 3, 1, 3, 2], // 34
+  [0, 2, 2, 2, 0], // 35
+  [3, 1, 1, 1, 3], // 36
+  [0, 1, 3, 1, 0], // 37
+  [3, 2, 0, 2, 3], // 38
+  [1, 3, 1, 3, 1], // 39
+  [2, 0, 2, 0, 2], // 40
+];
+
+const USD_BET_STEPS = [0.2, 0.4, 0.6, 1, 2, 4, 8, 12, 20, 40, 80, 120, 240];
+
+const BET_STEPS_BY_CURRENCY: Record<string, number[]> = {
+  USD: USD_BET_STEPS,
+  AZN: [0.35, 0.7, 1, 1.7, 3.4, 6.8, 13.6, 20, 34, 68, 136, 204, 408],
+  RUB: [20, 40, 60, 100, 200, 400, 800, 1200, 2000, 4000, 8000, 12000, 24000],
+};
+
+const MAX_WIN_MULTIPLIER = 10000;
+const FS_GUARANTEE_MULTIPLIER = 10;
+const INITIAL_FREE_SPINS = 8;
+const WILD_MULTIPLIERS = [2, 3, 5] as const;
+
+interface CellData {
+  id: WWSymbolId;
+  wildMult?: number;
+  overlayScatter?: boolean;
+  sticky?: boolean;
+}
+
+interface WinningLineResult {
+  lineIndex: number; // 0..39
+  symbol: WWSymbolId;
+  count: number; // 3..5
+  wildMultSum: number; // 1 if no wilds, otherwise sum of wild multipliers on line
+  payout: number;
+  cells: string[]; // "r-c"
+}
+
+function round2(v: number): number {
+  return Math.round((v + Number.EPSILON) * 100) / 100;
+}
+
+function pickWildMultiplier(): number {
+  const r = Math.random();
+  if (r < 0.52) return 2;
+  if (r < 0.84) return 3;
+  return 5;
+}
+
+function pickWeightedRegularSymbol(isFreeSpin: boolean): WWSymbolId {
+  // Low volatility tuned weights (frequent line hits with solid 4/5-of-a-kind potential)
+  const weights: [WWSymbolId, number][] = isFreeSpin
+    ? [
+        ["cowboy_gold", 7],
+        ["cowboy_black", 8],
+        ["cowgirl_white", 9],
+        ["lady_purple", 10],
+        ["gold_bags", 12],
+        ["revolvers", 13],
+        ["card_a", 14],
+        ["card_k", 14],
+        ["card_q", 15],
+        ["card_j", 15],
+        ["card_10", 15],
+      ]
+    : [
+        ["cowboy_gold", 6],
+        ["cowboy_black", 7],
+        ["cowgirl_white", 8],
+        ["lady_purple", 9],
+        ["gold_bags", 11],
+        ["revolvers", 12],
+        ["card_a", 14],
+        ["card_k", 14],
+        ["card_q", 16],
+        ["card_j", 16],
+        ["card_10", 16],
+      ];
+  const total = weights.reduce((s, [, w]) => s + w, 0);
+  let roll = Math.random() * total;
+  for (const [id, w] of weights) {
+    roll -= w;
+    if (roll <= 0) return id;
+  }
+  return "card_10";
+}
+
+function generateGrid(
+  isFreeSpin: boolean,
+  stickyWilds: Record<string, number>
+): CellData[][] {
+  // 4 rows x 5 cols
+  const grid: CellData[][] = Array.from({ length: 4 }, () =>
+    Array.from({ length: 5 }, () => ({ id: "card_10" as WWSymbolId }))
+  );
+
+  // Determine scatter reels (only reels 0, 2, 4 in base game; max 1 scatter per reel)
+  const scatterReels = new Set<number>();
+  if (!isFreeSpin) {
+    for (const col of [0, 2, 4]) {
+      if (Math.random() < 0.145) {
+        scatterReels.add(col);
+      }
+    }
+  }
+
+  for (let c = 0; c < 5; c++) {
+    const scatterRow = scatterReels.has(c) ? Math.floor(Math.random() * 4) : -1;
+    // Slight symbol clustering for authentic low-volatility 40-line hit frequency
+    const reelFavSymbol = pickWeightedRegularSymbol(isFreeSpin);
+
+    for (let r = 0; r < 4; r++) {
+      const key = `${r}-${c}`;
+      if (isFreeSpin && stickyWilds[key]) {
+        grid[r][c] = {
+          id: "wild",
+          wildMult: stickyWilds[key],
+          sticky: true,
+        };
+        continue;
+      }
+
+      if (!isFreeSpin && r === scatterRow) {
+        grid[r][c] = { id: "scatter" };
+        continue;
+      }
+
+      // WILD only on reels 2, 3, 4 (indices 1, 2, 3)
+      const canBeWild = c === 1 || c === 2 || c === 3;
+      const wildChance = isFreeSpin ? 0.085 : 0.075;
+      if (canBeWild && Math.random() < wildChance) {
+        grid[r][c] = {
+          id: "wild",
+          wildMult: pickWildMultiplier(),
+          sticky: isFreeSpin,
+        };
+        continue;
+      }
+
+      const chosen =
+        Math.random() < 0.34 ? reelFavSymbol : pickWeightedRegularSymbol(isFreeSpin);
+      grid[r][c] = { id: chosen };
+    }
+  }
+
+  // During Free Spins, randomly place Overlay Star Scatters on ANY cell (including sticky wilds)
+  if (isFreeSpin) {
+    const overlayRoll = Math.random();
+    let overlayCount = 0;
+    if (overlayRoll < 0.008) overlayCount = 5;
+    else if (overlayRoll < 0.024) overlayCount = 4;
+    else if (overlayRoll < 0.065) overlayCount = 3;
+    else if (overlayRoll < 0.16) overlayCount = 2;
+    else if (overlayRoll < 0.32) overlayCount = 1;
+
+    if (overlayCount > 0) {
+      const positions: [number, number][] = [];
+      for (let r = 0; r < 4; r++) {
+        for (let c = 0; c < 5; c++) {
+          positions.push([r, c]);
+        }
+      }
+      for (let i = positions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [positions[i], positions[j]] = [positions[j], positions[i]];
+      }
+      for (let k = 0; k < overlayCount; k++) {
+        const [rr, cc] = positions[k];
+        grid[rr][cc] = { ...grid[rr][cc], overlayScatter: true };
+      }
+    }
+  }
+
+  return grid;
+}
+
+function evaluate40Lines(grid: CellData[][], bet: number): {
+  wins: WinningLineResult[];
+  totalWin: number;
+  winningCells: Set<string>;
+} {
+  const wins: WinningLineResult[] = [];
+  const winningCells = new Set<string>();
+  let totalWin = 0;
+
+  for (let lineIdx = 0; lineIdx < PAYLINES_40.length; lineIdx++) {
+    const line = PAYLINES_40[lineIdx];
+    const firstCell = grid[line[0]][0];
+    if (firstCell.id === "scatter" || firstCell.id === "wild") {
+      // Wilds never appear on reel 1; scatter doesn't form paylines
+      continue;
+    }
+
+    const baseSymbol = firstCell.id;
+    let count = 1;
+    let wildSum = 0;
+    const cells: string[] = [`${line[0]}-0`];
+
+    for (let col = 1; col < 5; col++) {
+      const row = line[col];
+      const cell = grid[row][col];
+      if (cell.id === baseSymbol) {
+        count += 1;
+        cells.push(`${row}-${col}`);
+      } else if (cell.id === "wild") {
+        count += 1;
+        wildSum += cell.wildMult ?? 2;
+        cells.push(`${row}-${col}`);
+      } else {
+        break;
+      }
+    }
+
+    if (count >= 3) {
+      const def = WW_SYMBOLS[baseSymbol];
+      const baseMult = count === 5 ? def.pay5 : count === 4 ? def.pay4 : def.pay3;
+      const effectiveWildMult = wildSum > 0 ? wildSum : 1;
+      const payout = round2(bet * baseMult * effectiveWildMult);
+      if (payout > 0) {
+        wins.push({
+          lineIndex: lineIdx,
+          symbol: baseSymbol,
+          count,
+          wildMultSum: effectiveWildMult,
+          payout,
+          cells,
+        });
+        totalWin = round2(totalWin + payout);
+        cells.forEach((ck) => winningCells.add(ck));
+      }
+    }
+  }
+
+  return { wins, totalWin, winningCells };
+}
+
+function playTone(
+  freq: number,
+  dur = 0.09,
+  type: OscillatorType = "triangle",
+  vol = 0.055
+) {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(vol, ctx.currentTime + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + dur + 0.02);
+    setTimeout(() => ctx.close().catch(() => {}), (dur + 0.08) * 1000);
+  } catch {
+    // ignore
+  }
+}
+
+export default function WildWestWondersSlot({ game }: { game: GameItem }) {
+  const {
+    balance,
+    currency,
+    setCurrency,
+    currencyInfo,
+    deductBalance,
+    addBalance,
+    recordSpinStats,
+    setDepositModalOpen,
+  } = useCasino();
+
+  const betSteps = useMemo(
+    () => BET_STEPS_BY_CURRENCY[currency] ?? USD_BET_STEPS,
+    [currency]
+  );
+
+  // Default to index 4 ($2.00 in USD so paytable matches the exact $40/$25/... reference)
+  const [betIndex, setBetIndex] = useState<number>(4);
+  const currentBet = betSteps[Math.min(betIndex, betSteps.length - 1)] ?? betSteps[0];
+
+  const [grid, setGrid] = useState<CellData[][]>(() => generateGrid(false, {}));
+  const [isSpinning, setIsSpinning] = useState<boolean>(false);
+  const [winningCells, setWinningCells] = useState<Set<string>>(new Set());
+  const [winningLines, setWinningLines] = useState<WinningLineResult[]>([]);
+  const [lastWin, setLastWin] = useState<number>(0);
+  const [statusMsg, setStatusMsg] = useState<string>(
+    "40 линий • Wild 2x/3x/5x • 3 Scatter = 8 Фриспинов"
+  );
+
+  // Free Spins state
+  const [freeSpinsLeft, setFreeSpinsLeft] = useState<number>(0);
+  const [isFreeSpinMode, setIsFreeSpinMode] = useState<boolean>(false);
+  const [freeSpinTotalWin, setFreeSpinTotalWin] = useState<number>(0);
+  const [stickyWilds, setStickyWilds] = useState<Record<string, number>>({});
+  const [fsBanner, setFsBanner] = useState<{
+    title: string;
+    subtitle: string;
+    highlight?: string;
+  } | null>(null);
+
+  // Controls & Modals
+  const [autoPlay, setAutoPlay] = useState<boolean>(false);
+  const [turboMode, setTurboMode] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(false);
+  const [displayInCoins, setDisplayInCoins] = useState<boolean>(false);
+  const [rulesOpen, setRulesOpen] = useState<boolean>(false);
+  const [rulesPage, setRulesPage] = useState<number>(1);
+  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [betMenuOpen, setBetMenuOpen] = useState<boolean>(false);
+  const [currencyMenuOpen, setCurrencyMenuOpen] = useState<boolean>(false);
+
+  const spinLockRef = useRef<boolean>(false);
+  const currencyRef = useRef<HTMLDivElement | null>(null);
+  const betMenuRef = useRef<HTMLDivElement | null>(null);
+  const musicIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (currencyRef.current && !currencyRef.current.contains(e.target as Node)) {
+        setCurrencyMenuOpen(false);
+      }
+      if (betMenuRef.current && !betMenuRef.current.contains(e.target as Node)) {
+        setBetMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
+  }, []);
+
+  // Subtle optional ambient western chord pulse when musicEnabled
+  useEffect(() => {
+    if (!musicEnabled || !soundEnabled) {
+      if (musicIntervalRef.current) {
+        clearInterval(musicIntervalRef.current);
+        musicIntervalRef.current = null;
+      }
+      return;
+    }
+    const notes = [196, 246.94, 293.66, 220];
+    let idx = 0;
+    musicIntervalRef.current = setInterval(() => {
+      playTone(notes[idx % notes.length], 0.35, "sine", 0.018);
+      idx += 1;
+    }, 1800);
+    return () => {
+      if (musicIntervalRef.current) {
+        clearInterval(musicIntervalRef.current);
+        musicIntervalRef.current = null;
+      }
+    };
+  }, [musicEnabled, soundEnabled]);
+
+  const formatAmount = useCallback(
+    (amount: number) => {
+      if (displayInCoins) {
+        const coinValue = betSteps[0] || 0.2;
+        const coins = Math.round(amount / coinValue);
+        return `${coins.toLocaleString("ru-RU")} мон.`;
+      }
+      return `${amount.toLocaleString("ru-RU", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} ${currencyInfo.symbol}`;
+    },
+    [displayInCoins, betSteps, currencyInfo.symbol]
+  );
+
+  const handleSpin = useCallback(() => {
+    if (spinLockRef.current || isSpinning) return;
+
+    const activeFS = isFreeSpinMode && freeSpinsLeft > 0;
+
+    if (!activeFS) {
+      if (balance < currentBet) {
+        setAutoPlay(false);
+        setStatusMsg("Недостаточно средств на балансе!");
+        setDepositModalOpen(true);
+        return;
+      }
+      const ok = deductBalance(currentBet, "bet");
+      if (!ok) {
+        setAutoPlay(false);
+        setStatusMsg("Недостаточно средств на балансе!");
+        setDepositModalOpen(true);
+        return;
+      }
+    }
+
+    spinLockRef.current = true;
+    setIsSpinning(true);
+    setWinningCells(new Set());
+    setWinningLines([]);
+    setFsBanner(null);
+
+    if (soundEnabled) {
+      playTone(activeFS ? 540 : 420, 0.08, "triangle", 0.05);
+    }
+
+    const spinDuration = turboMode ? 240 : 560;
+    const activeSticky = activeFS ? { ...stickyWilds } : {};
+
+    setTimeout(() => {
+      const nextGrid = generateGrid(activeFS, activeSticky);
+
+      // Update sticky wilds if in Free Spins
+      const nextSticky = { ...activeSticky };
+      if (activeFS) {
+        for (let r = 0; r < 4; r++) {
+          for (let c = 1; c <= 3; c++) {
+            const cell = nextGrid[r][c];
+            if (cell.id === "wild" && !nextSticky[`${r}-${c}`]) {
+              nextSticky[`${r}-${c}`] = cell.wildMult ?? 2;
+              nextGrid[r][c] = { ...cell, sticky: true };
+            }
+          }
+        }
+        setStickyWilds(nextSticky);
+      }
+
+      const evalRes = evaluate40Lines(nextGrid, currentBet);
+      const maxWinCap = round2(currentBet * MAX_WIN_MULTIPLIER);
+
+      let spinPayout = evalRes.totalWin;
+      let hitMaxCap = false;
+
+      if (activeFS) {
+        const projectedTotal = round2(freeSpinTotalWin + spinPayout);
+        if (projectedTotal >= maxWinCap) {
+          spinPayout = Math.max(0, round2(maxWinCap - freeSpinTotalWin));
+          hitMaxCap = true;
+        }
+      } else if (spinPayout >= maxWinCap) {
+        spinPayout = maxWinCap;
+        hitMaxCap = true;
+      }
+
+      setGrid(nextGrid);
+      setWinningCells(evalRes.winningCells);
+      setWinningLines(evalRes.wins);
+      setLastWin(spinPayout);
+
+      if (spinPayout > 0) {
+        addBalance(spinPayout);
+        if (soundEnabled) {
+          playTone(740, 0.14, "triangle", 0.075);
+          setTimeout(() => playTone(980, 0.16, "sine", 0.065), 95);
+        }
+      }
+
+      recordSpinStats(spinPayout, game.title, game.slug);
+
+      if (!activeFS) {
+        // Count base game scatters on reels 1, 3, 5 (cols 0, 2, 4)
+        let scatterCount = 0;
+        for (const col of [0, 2, 4]) {
+          for (let r = 0; r < 4; r++) {
+            if (nextGrid[r][col].id === "scatter") {
+              scatterCount += 1;
+              break;
+            }
+          }
+        }
+
+        if (hitMaxCap) {
+          setStatusMsg(
+            `МАКСИМАЛЬНЫЙ ВЫИГРЫШ 10 000x! +${formatAmount(spinPayout)}`
+          );
+          setFsBanner({
+            title: "МАКСИМАЛЬНЫЙ ВЫИГРЫШ 10 000x!",
+            subtitle: "Достигнут лимит выигрыша за раунд",
+            highlight: `+${formatAmount(spinPayout)}`,
+          });
+          setAutoPlay(false);
+        } else if (scatterCount >= 3) {
+          setIsFreeSpinMode(true);
+          setFreeSpinsLeft(INITIAL_FREE_SPINS);
+          setFreeSpinTotalWin(0);
+          setStickyWilds({});
+          setStatusMsg(
+            `3 SCATTER! Запущен раунд FREESPIN (${INITIAL_FREE_SPINS} вращений)`
+          );
+          setFsBanner({
+            title: "РАУНД FREESPIN АКТИВИРОВАН!",
+            subtitle: `${INITIAL_FREE_SPINS} фриспинов • Залипающие WILD 2x/3x/5x • Гарантия от 10x`,
+          });
+          if (soundEnabled) {
+            playTone(660, 0.14, "triangle", 0.08);
+            setTimeout(() => playTone(880, 0.2, "triangle", 0.08), 120);
+          }
+        } else if (spinPayout > 0) {
+          setStatusMsg(
+            `Выигрыш по ${evalRes.wins.length} ${
+              evalRes.wins.length === 1 ? "линии" : "линиям"
+            }: +${formatAmount(spinPayout)}`
+          );
+        } else {
+          setStatusMsg("Крутите барабаны • 40 линий выплат");
+        }
+      } else {
+        // Inside Free Spins
+        let overlayScatters = 0;
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 5; c++) {
+            if (nextGrid[r][c].overlayScatter) overlayScatters += 1;
+          }
+        }
+        const extraSpins =
+          overlayScatters >= 5
+            ? 20
+            : overlayScatters === 4
+            ? 12
+            : overlayScatters === 3
+            ? 8
+            : overlayScatters === 2
+            ? 4
+            : 0;
+
+        const newTotalFsWin = round2(freeSpinTotalWin + spinPayout);
+        const remaining = hitMaxCap ? 0 : freeSpinsLeft - 1 + extraSpins;
+
+        if (hitMaxCap) {
+          setFreeSpinTotalWin(maxWinCap);
+          setFreeSpinsLeft(0);
+          setIsFreeSpinMode(false);
+          setStickyWilds({});
+          setAutoPlay(false);
+          setStatusMsg(
+            `МАКС. ВЫИГРЫШ 10 000x! Оставшиеся фриспины завершены • +${formatAmount(
+              maxWinCap
+            )}`
+          );
+          setFsBanner({
+            title: "МАКСИМАЛЬНЫЙ ВЫИГРЫШ 10 000x!",
+            subtitle: "Раунд FREESPIN завершён по лимиту максимального выигрыша",
+            highlight: `+${formatAmount(maxWinCap)}`,
+          });
+        } else if (remaining <= 0) {
+          // End of Free Spins — check 10x Guarantee!
+          const guaranteeMin = round2(currentBet * FS_GUARANTEE_MULTIPLIER);
+          let finalFsTotal = newTotalFsWin;
+          let guaranteeTopUp = 0;
+          if (newTotalFsWin < guaranteeMin) {
+            guaranteeTopUp = round2(guaranteeMin - newTotalFsWin);
+            addBalance(guaranteeTopUp);
+            recordSpinStats(guaranteeTopUp, game.title, game.slug);
+            finalFsTotal = guaranteeMin;
+            setLastWin(round2(spinPayout + guaranteeTopUp));
+          }
+          setFreeSpinTotalWin(finalFsTotal);
+          setFreeSpinsLeft(0);
+          setIsFreeSpinMode(false);
+          setStickyWilds({});
+          setStatusMsg(
+            guaranteeTopUp > 0
+              ? `FREESPIN завершён • Сработала гарантия 10x! Итого: +${formatAmount(
+                  finalFsTotal
+                )}`
+              : `FREESPIN завершён! Общий выигрыш: +${formatAmount(finalFsTotal)}`
+          );
+          setFsBanner({
+            title:
+              guaranteeTopUp > 0
+                ? "ГАРАНТИЯ 10x В FREESPIN!"
+                : "РАУНД FREESPIN ЗАВЕРШЁН!",
+            subtitle:
+              guaranteeTopUp > 0
+                ? "Общий выигрыш был меньше 10x ставки — начислен гарантированный приз 10x"
+                : "Поздравляем! Все выигрыши зачислены на ваш баланс",
+            highlight: `+${formatAmount(finalFsTotal)}`,
+          });
+        } else {
+          setFreeSpinTotalWin(newTotalFsWin);
+          setFreeSpinsLeft(remaining);
+          if (extraSpins > 0) {
+            setStatusMsg(
+              `+${extraSpins} ФРИСПИНОВ (${overlayScatters}★)! Осталось: ${remaining} • Банк FS: ${formatAmount(
+                newTotalFsWin
+              )}`
+            );
+            setFsBanner({
+              title: `+${extraSpins} ДОПОЛНИТЕЛЬНЫХ ФРИСПИНОВ!`,
+              subtitle: `Выпало ${overlayScatters} золотых звёзд SCATTER`,
+            });
+          } else if (spinPayout > 0) {
+            setStatusMsg(
+              `FREESPIN (${remaining} ост.) • Выигрыш: +${formatAmount(
+                spinPayout
+              )} • Всего: ${formatAmount(newTotalFsWin)}`
+            );
+          } else {
+            setStatusMsg(
+              `FREESPIN (${remaining} ост.) • Банк раунда: ${formatAmount(newTotalFsWin)}`
+            );
+          }
+        }
+      }
+
+      setIsSpinning(false);
+      spinLockRef.current = false;
+    }, spinDuration);
+  }, [
+    isSpinning,
+    isFreeSpinMode,
+    freeSpinsLeft,
+    balance,
+    currentBet,
+    deductBalance,
+    setDepositModalOpen,
+    soundEnabled,
+    turboMode,
+    stickyWilds,
+    freeSpinTotalWin,
+    addBalance,
+    recordSpinStats,
+    game.title,
+    game.slug,
+    formatAmount,
+  ]);
+
+  // Auto-spin (either user autoplay or continuing Free Spins smoothly)
+  useEffect(() => {
+    if (isSpinning || rulesOpen || settingsOpen) return;
+    if (autoPlay || (isFreeSpinMode && freeSpinsLeft > 0)) {
+      const delay = turboMode ? 480 : 950;
+      const timer = setTimeout(() => {
+        handleSpin();
+      }, delay);
+      return () => clearTimeout(timer);
+    }
+  }, [
+    autoPlay,
+    isFreeSpinMode,
+    freeSpinsLeft,
+    isSpinning,
+    rulesOpen,
+    settingsOpen,
+    turboMode,
+    handleSpin,
+  ]);
+
+  // Spacebar spin shortcut
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === "Space" && !rulesOpen && !settingsOpen) {
+        e.preventDefault();
+        handleSpin();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleSpin, rulesOpen, settingsOpen]);
+
+  const renderCell = (cell: CellData, r: number, c: number) => {
+    const key = `${r}-${c}`;
+    const def = WW_SYMBOLS[cell.id];
+    const isWin = winningCells.has(key);
+    const isCard =
+      cell.id === "card_a" ||
+      cell.id === "card_k" ||
+      cell.id === "card_q" ||
+      cell.id === "card_j" ||
+      cell.id === "card_10";
+
+    return (
+      <div
+        key={key}
+        className={`relative flex aspect-[1.15/1] sm:aspect-[1.22/1] flex-col items-center justify-center overflow-hidden rounded-xl border-2 bg-gradient-to-b ${
+          def.gradient
+        } ${
+          isWin
+            ? "border-amber-300 scale-[1.03] shadow-[0_0_20px_rgba(251,191,36,0.85)] z-10"
+            : cell.sticky
+            ? "border-yellow-300 shadow-[0_0_16px_rgba(250,204,21,0.7)]"
+            : def.border
+        } transition-all duration-200 ${
+          isSpinning && !cell.sticky ? "opacity-75 blur-[1px] scale-95" : ""
+        }`}
+      >
+        {/* Subtle inner royal sheen */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/35 via-transparent to-white/15" />
+
+        {cell.id === "wild" ? (
+          <div className="relative z-10 flex flex-col items-center justify-center leading-none">
+            <span className="text-xl sm:text-3xl drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
+              ⭐
+            </span>
+            <span className="mt-0.5 rounded bg-slate-950/90 px-1.5 py-0.5 text-[9px] sm:text-[11px] font-black tracking-wider text-amber-300">
+              WILD {cell.wildMult ?? 2}x
+            </span>
+            {cell.sticky && (
+              <span className="mt-0.5 text-[8px] font-black uppercase tracking-widest text-slate-950">
+                ЗАЛИП
+              </span>
+            )}
+          </div>
+        ) : cell.id === "scatter" ? (
+          <div className="relative z-10 flex flex-col items-center justify-center leading-none">
+            <span className="text-xl sm:text-3xl drop-shadow">🏜️</span>
+            <span className="mt-0.5 rounded bg-amber-400 px-1.5 py-0.5 text-[8px] sm:text-[10px] font-black tracking-wider text-slate-950">
+              SCATTER
+            </span>
+          </div>
+        ) : isCard ? (
+          <span
+            className={`relative z-10 font-serif text-2xl sm:text-4xl font-black drop-shadow-[0_3px_6px_rgba(0,0,0,0.85)] ${def.textColor}`}
+          >
+            {def.glyph}
+          </span>
+        ) : (
+          <div className="relative z-10 flex flex-col items-center justify-center leading-none">
+            <span className="text-2xl sm:text-4xl drop-shadow-[0_3px_6px_rgba(0,0,0,0.75)]">
+              {def.glyph}
+            </span>
+            <span className="mt-0.5 text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-amber-200/90 drop-shadow">
+              {def.shortLabel}
+            </span>
+          </div>
+        )}
+
+        {/* Overlay Golden Star Scatter during Free Spins */}
+        {cell.overlayScatter && (
+          <div
+            title="Оверлейный SCATTER (доп. фриспины)"
+            className="absolute top-1 right-1 z-20 flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full border-2 border-yellow-200 bg-gradient-to-b from-amber-300 to-orange-500 text-[11px] sm:text-sm shadow-[0_0_12px_rgba(251,191,36,0.95)] animate-pulse"
+          >
+            ★
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div
+      className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-hidden px-2 py-2 sm:px-4 sm:py-3"
+      style={{
+        background: isFreeSpinMode
+          ? "radial-gradient(circle at 50% 10%, rgba(245,158,11,0.34) 0%, rgba(88,28,135,0.78) 46%, #070614 92%)"
+          : "radial-gradient(circle at 50% 10%, rgba(217,119,6,0.28) 0%, rgba(69,26,3,0.75) 45%, #070b14 92%)",
+      }}
+    >
+      {/* Top Bar */}
+      <div className="mx-auto flex w-full max-w-[1040px] items-center justify-between gap-2">
+        <Link
+          href="/"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/30 bg-black/50 px-3 text-xs font-extrabold text-amber-100 hover:border-amber-300 hover:text-amber-300"
+        >
+          <Home className="h-4 w-4" />
+          <span className="hidden sm:inline">На главную</span>
+        </Link>
+
+        <div className="flex flex-col items-center text-center">
+          <div className="flex items-center gap-1.5">
+            <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-black uppercase text-slate-950">
+              40 ЛИНИЙ
+            </span>
+            <h1 className="text-xs sm:text-lg font-black uppercase tracking-wider text-amber-300 drop-shadow">
+              WILD WEST WONDERS
+            </h1>
+          </div>
+          <span className="text-[9px] sm:text-[10px] font-bold text-amber-200/75">
+            RTP 96.51% • Низкая волатильность • Макс. 10 000x
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setRulesPage(1);
+              setRulesOpen(true);
+            }}
+            aria-label="Правила и таблица выплат"
+            title="Как играть / Правила и таблица выплат"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/35 bg-black/50 text-amber-200 hover:border-amber-300 hover:text-amber-300 cursor-pointer"
+          >
+            <Info className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            aria-label="Настройки"
+            title="Настройки игры"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-black/50 text-slate-200 hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setSoundEnabled((v) => !v)}
+            aria-label="Звук"
+            title={soundEnabled ? "Выключить звук" : "Включить звук"}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-black/50 text-slate-200 hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
+          >
+            {soundEnabled ? (
+              <Volume2 className="h-4 w-4" />
+            ) : (
+              <VolumeX className="h-4 w-4" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Free Spins HUD Strip (only visible during Free Spins) */}
+      {isFreeSpinMode && (
+        <div className="mx-auto mt-1.5 flex w-full max-w-[920px] items-center justify-between gap-2 rounded-2xl border-2 border-amber-300/70 bg-gradient-to-r from-amber-500/25 via-purple-900/75 to-amber-500/25 px-3 py-1.5 shadow-[0_0_24px_rgba(251,191,36,0.3)]">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-amber-300" />
+            <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-amber-200">
+              РАУНД FREESPIN • ОСТАЛОСЬ:{" "}
+              <span className="text-amber-300 text-sm">{freeSpinsLeft}</span>
+            </span>
+          </div>
+          <div className="text-right text-[11px] sm:text-xs font-black text-emerald-300">
+            БАНК FS: {formatAmount(freeSpinTotalWin)}
+          </div>
+        </div>
+      )}
+
+      {/* Main 5x4 Reels Frame */}
+      <div className="relative mx-auto my-2 flex w-full max-w-[920px] flex-1 flex-col items-center justify-center">
+        <div className="relative w-full rounded-3xl border-[3px] border-amber-400/70 bg-gradient-to-b from-[#1f1209]/95 via-[#130b06]/95 to-[#0b070c]/95 p-2 sm:p-3.5 shadow-[0_24px_65px_rgba(0,0,0,0.85)]">
+          {/* Reel column headers */}
+          <div className="mb-1.5 grid grid-cols-5 gap-1.5 sm:gap-2 text-center text-[9px] font-black uppercase tracking-widest text-amber-300/70">
+            <span>Барабан 1 • SC</span>
+            <span>Барабан 2 • W</span>
+            <span>Барабан 3 • W/SC</span>
+            <span>Барабан 4 • W</span>
+            <span>Барабан 5 • SC</span>
+          </div>
+
+          {/* 5x4 Grid */}
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+            {Array.from({ length: 4 }).map((_, r) =>
+              Array.from({ length: 5 }).map((__, c) => renderCell(grid[r][c], r, c))
+            )}
+          </div>
+
+          {/* Status & Winning Lines Summary Pill */}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/25 bg-black/60 px-3 py-1.5">
+            <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold text-amber-200">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+              <span>{statusMsg}</span>
+            </div>
+            {winningLines.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1">
+                {winningLines.slice(0, 4).map((wl) => (
+                  <span
+                    key={`${wl.lineIndex}-${wl.symbol}`}
+                    className="rounded-md bg-amber-400/20 border border-amber-300/40 px-1.5 py-0.5 text-[10px] font-black text-amber-200"
+                  >
+                    Л{wl.lineIndex + 1}: {wl.count}×
+                    {wl.wildMultSum > 1 ? ` (${wl.wildMultSum}xW)` : ""}
+                  </span>
+                ))}
+                {winningLines.length > 4 && (
+                  <span className="text-[10px] font-bold text-amber-300">
+                    +{winningLines.length - 4} лин.
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Free Spin / Max Win Banner Overlay */}
+          {fsBanner && (
+            <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center p-4">
+              <div className="max-w-md rounded-3xl border-2 border-amber-300 bg-[#120b1e]/95 px-6 py-4 text-center shadow-[0_0_50px_rgba(251,191,36,0.6)]">
+                <p className="text-sm sm:text-lg font-black uppercase tracking-wider text-amber-300">
+                  {fsBanner.title}
+                </p>
+                <p className="mt-1 text-xs font-bold text-slate-200">
+                  {fsBanner.subtitle}
+                </p>
+                {fsBanner.highlight && (
+                  <p className="mt-2 text-xl sm:text-2xl font-black text-emerald-400">
+                    {fsBanner.highlight}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Bottom Control Deck */}
+      <div className="mx-auto w-full max-w-[920px] rounded-3xl border border-amber-400/30 bg-[#0b1020]/95 p-2.5 sm:p-3.5 shadow-2xl">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          {/* Balance + Currency + Coin Toggle */}
+          <div ref={currencyRef} className="relative min-w-[130px]">
+            <div className="flex items-center gap-1.5">
+              <p className="text-[9px] font-bold uppercase text-slate-400">БАЛАНС</p>
+              <button
+                type="button"
+                onClick={() => setDisplayInCoins((v) => !v)}
+                title="Переключить отображение в валюте / монетах"
+                className="inline-flex items-center gap-0.5 rounded bg-white/10 px-1 py-0.5 text-[9px] font-bold text-amber-200 hover:bg-amber-400/20 cursor-pointer"
+              >
+                <Coins className="h-2.5 w-2.5" />
+                <span>{displayInCoins ? "МОН." : currency}</span>
+              </button>
+            </div>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => setDepositModalOpen(true)}
+                className="text-sm sm:text-base font-black tabular-nums text-amber-300 cursor-pointer"
+              >
+                {formatAmount(balance)}
+              </button>
+              <button
+                type="button"
+                disabled={isSpinning || isFreeSpinMode}
+                onClick={() => setCurrencyMenuOpen((v) => !v)}
+                className="flex items-center rounded px-1 py-0.5 text-[10px] font-black text-amber-200 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronDown className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {currencyMenuOpen && (
+              <div className="absolute bottom-[calc(100%+8px)] left-0 z-40 w-40 rounded-xl border border-amber-400/35 bg-[#0b1326]/95 p-1 shadow-2xl">
+                {CURRENCY_LIST.map((item) => (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => {
+                      setCurrency(item.code);
+                      setCurrencyMenuOpen(false);
+                    }}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+                      item.code === currency
+                        ? "bg-amber-400/15 text-amber-300"
+                        : "text-slate-200 hover:bg-white/5"
+                    }`}
+                  >
+                    <span>
+                      {item.code} ({item.symbol})
+                    </span>
+                    {item.code === currency && (
+                      <Check className="h-3.5 w-3.5 text-amber-400" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Bet Selector (- / Bet Menu / +) */}
+          <div ref={betMenuRef} className="relative flex items-center gap-1.5">
+            <button
+              type="button"
+              disabled={isSpinning || isFreeSpinMode || betIndex <= 0}
+              onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
+              aria-label="Уменьшить ставку"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/35 bg-[#151e36] text-amber-200 hover:border-amber-300 disabled:opacity-35 cursor-pointer"
+            >
+              <Minus className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              disabled={isSpinning || isFreeSpinMode}
+              onClick={() => setBetMenuOpen((v) => !v)}
+              className="flex min-w-[104px] flex-col items-center rounded-xl border border-amber-400/35 bg-[#121a30] px-3 py-1 hover:border-amber-300 disabled:opacity-50 cursor-pointer"
+            >
+              <span className="text-[9px] font-bold uppercase text-slate-400">
+                СТАВКА
+              </span>
+              <span className="text-xs sm:text-sm font-black tabular-nums text-white">
+                {formatAmount(currentBet)}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={
+                isSpinning || isFreeSpinMode || betIndex >= betSteps.length - 1
+              }
+              onClick={() =>
+                setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))
+              }
+              aria-label="Увеличить ставку"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/35 bg-[#151e36] text-amber-200 hover:border-amber-300 disabled:opacity-35 cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+            </button>
+
+            {betMenuOpen && (
+              <div className="absolute bottom-[calc(100%+10px)] left-1/2 z-40 w-64 -translate-x-1/2 rounded-2xl border border-amber-400/40 bg-[#0b1326]/95 p-2.5 shadow-2xl">
+                <p className="mb-2 text-center text-[10px] font-black uppercase tracking-wider text-amber-300">
+                  Выбор ставки ({betSteps[0]} – {betSteps[betSteps.length - 1]}{" "}
+                  {currencyInfo.symbol})
+                </p>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {betSteps.map((step, idx) => (
+                    <button
+                      key={step}
+                      type="button"
+                      onClick={() => {
+                        setBetIndex(idx);
+                        setBetMenuOpen(false);
+                      }}
+                      className={`rounded-lg border py-1.5 text-xs font-black tabular-nums cursor-pointer ${
+                        idx === betIndex
+                          ? "border-amber-300 bg-amber-400 text-slate-950"
+                          : "border-white/10 bg-[#131d38] text-slate-200 hover:border-amber-400/50"
+                      }`}
+                    >
+                      {step.toLocaleString("ru-RU", {
+                        minimumFractionDigits: step < 1 ? 2 : 0,
+                        maximumFractionDigits: 2,
+                      })}{" "}
+                      {currencyInfo.symbol}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Win Readout */}
+          <div className="min-w-[96px] text-center sm:text-right">
+            <p className="text-[9px] font-bold uppercase text-slate-400">
+              ВЫИГРЫШ
+            </p>
+            <p
+              className={`text-sm sm:text-base font-black tabular-nums ${
+                lastWin > 0 ? "text-emerald-400" : "text-slate-200"
+              }`}
+            >
+              {formatAmount(lastWin)}
+            </p>
+          </div>
+
+          {/* Action Buttons: Turbo / Auto / Spin */}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTurboMode((v) => !v)}
+              title="Быстрый спин"
+              className={`flex h-10 w-10 items-center justify-center rounded-xl border transition cursor-pointer ${
+                turboMode
+                  ? "border-amber-300 bg-amber-400/25 text-amber-300"
+                  : "border-white/15 bg-[#151e36] text-slate-300 hover:border-amber-400/45"
+              }`}
+            >
+              <Zap className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAutoPlay((v) => !v)}
+              title="Автоигра"
+              className={`flex h-10 items-center gap-1 rounded-xl border px-3 text-[11px] font-black uppercase transition cursor-pointer ${
+                autoPlay
+                  ? "border-rose-400 bg-rose-600/30 text-rose-200"
+                  : "border-white/15 bg-[#151e36] text-slate-200 hover:border-amber-400/45"
+              }`}
+            >
+              <Repeat className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {autoPlay ? "Стоп" : "Авто"}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isSpinning}
+              onClick={handleSpin}
+              className="glow-gold inline-flex h-11 items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 px-5 sm:px-7 text-xs sm:text-sm font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
+            >
+              <RotateCw
+                className={`h-4 w-4 ${isSpinning ? "animate-spin" : ""}`}
+              />
+              <span>{isFreeSpinMode ? `FS (${freeSpinsLeft})` : "СПИН"}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Settings Modal */}
+      {settingsOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl border border-amber-400/40 bg-[#0b1224] p-5 shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-base font-black uppercase tracking-wider text-amber-300">
+                Настройки игры
+              </h2>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-3 text-sm">
+              <label className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 cursor-pointer">
+                <span className="font-bold text-slate-200">Быстрый спин (Турбо)</span>
+                <input
+                  type="checkbox"
+                  checked={turboMode}
+                  onChange={(e) => setTurboMode(e.target.checked)}
+                  className="h-4 w-4 accent-amber-400"
+                />
+              </label>
+              <label className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 cursor-pointer">
+                <span className="font-bold text-slate-200">Звуковые эффекты</span>
+                <input
+                  type="checkbox"
+                  checked={soundEnabled}
+                  onChange={(e) => setSoundEnabled(e.target.checked)}
+                  className="h-4 w-4 accent-amber-400"
+                />
+              </label>
+              <label className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 cursor-pointer">
+                <span className="font-bold text-slate-200">Фоновая музыка</span>
+                <input
+                  type="checkbox"
+                  checked={musicEnabled}
+                  onChange={(e) => setMusicEnabled(e.target.checked)}
+                  className="h-4 w-4 accent-amber-400"
+                />
+              </label>
+              <label className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 cursor-pointer">
+                <span className="font-bold text-slate-200">Показывать в монетах</span>
+                <input
+                  type="checkbox"
+                  checked={displayInCoins}
+                  onChange={(e) => setDisplayInCoins(e.target.checked)}
+                  className="h-4 w-4 accent-amber-400"
+                />
+              </label>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Page Rules / Paytable Modal ("КАК ИГРАТЬ / ПРАВИЛА") */}
+      {rulesOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-4 backdrop-blur-sm">
+          <div className="flex max-h-[90dvh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border-2 border-amber-400/50 bg-[#0b1122] shadow-2xl">
+            {/* Header */}
+            <div className="flex items-center justify-between border-b border-amber-400/20 px-4 py-3 sm:px-6">
+              <div>
+                <h2 className="text-sm sm:text-lg font-black uppercase tracking-wider text-amber-300">
+                  WILD WEST WONDERS — ПРАВИЛА И ВЫПЛАТЫ
+                </h2>
+                <p className="text-[11px] font-bold text-slate-400">
+                  Страница {rulesPage} из 5
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRulesOpen(false)}
+                className="rounded-xl border border-white/15 p-1.5 text-slate-300 hover:border-amber-300 hover:text-amber-300 cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="flex-1 overflow-y-auto p-4 sm:p-6 text-xs sm:text-sm text-slate-200">
+              {rulesPage === 1 && (
+                <div className="space-y-4">
+                  <p className="text-xs text-amber-200/90 font-semibold">
+                    Все символы оплачиваются слева направо на смежных барабанах, начиная с крайнего левого. Выплаты показаны для текущей ставки ({formatAmount(currentBet)}):
+                  </p>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {REGULAR_SYMBOL_ORDER.map((id) => {
+                      const sym = WW_SYMBOLS[id];
+                      return (
+                        <div
+                          key={id}
+                          className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-[#121a30] p-2.5"
+                        >
+                          <div
+                            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${sym.border} bg-gradient-to-b ${sym.gradient} text-xl font-black ${sym.textColor}`}
+                          >
+                            {sym.glyph}
+                          </div>
+                          <div className="min-w-0 flex-1 text-[11px] leading-tight">
+                            <p className="truncate font-black text-amber-200 mb-1">
+                              {sym.label}
+                            </p>
+                            <p className="tabular-nums text-slate-200">
+                              <span className="text-amber-400 font-black">5</span> —{" "}
+                              {formatAmount(round2(currentBet * sym.pay5))}
+                            </p>
+                            <p className="tabular-nums text-slate-300">
+                              <span className="text-amber-400 font-black">4</span> —{" "}
+                              {formatAmount(round2(currentBet * sym.pay4))}
+                            </p>
+                            <p className="tabular-nums text-slate-400">
+                              <span className="text-amber-400 font-black">3</span> —{" "}
+                              {formatAmount(round2(currentBet * sym.pay3))}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* WILD & SCATTER Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div className="rounded-2xl border border-amber-300/45 bg-amber-500/10 p-3">
+                      <p className="font-black text-amber-300 uppercase mb-1">
+                        ⭐ WILD (Звезда шерифа)
+                      </p>
+                      <p className="text-xs text-slate-200 leading-relaxed">
+                        Заменяет все символы, кроме SCATTER. Появляется только на{" "}
+                        <b>2, 3 и 4 барабанах</b>. Каждый WILD получает случайный множитель{" "}
+                        <b>2x, 3x или 5x</b>. Если на одной выигрышной линии несколько WILD, их множители{" "}
+                        <b>складываются (+)</b>.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-rose-400/45 bg-rose-500/10 p-3">
+                      <p className="font-black text-rose-300 uppercase mb-1">
+                        🏜️ SCATTER (Каньон Запада)
+                      </p>
+                      <p className="text-xs text-slate-200 leading-relaxed">
+                        Появляется только на <b>1, 3 и 5 барабанах</b>. Выпадение{" "}
+                        <b>3 SCATTER</b> запускает раунд <b>FREESPIN</b> с{" "}
+                        <b>8 бесплатными вращениями</b>.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {rulesPage === 2 && (
+                <div className="space-y-3.5">
+                  <h3 className="text-sm sm:text-base font-black uppercase text-amber-300">
+                    ПРАВИЛА РАУНДА FREESPIN
+                  </h3>
+                  <ul className="space-y-2 text-xs sm:text-sm leading-relaxed list-disc pl-5">
+                    <li>
+                      Раунд <b>FREESPIN</b> начинается с <b>8 бесплатных вращений</b> при выпадении 3 символов SCATTER на 1, 3 и 5 барабанах.
+                    </li>
+                    <li>
+                      Во время раунда все символы <b>WILD</b>, выпавшие на <b>2, 3 и 4 барабанах</b>,{" "}
+                      <b>залипают на экране</b> до окончания серии фриспинов со своим случайным множителем (<b>2x, 3x или 5x</b>).
+                    </li>
+                    <li>
+                      Во время раунда действуют специальные барабаны фриспинов.
+                    </li>
+                    <li>
+                      Поверх любого символа (включая залипшие WILD) может появиться оверлейный символ{" "}
+                      <b>★ SCATTER</b>, дающий дополнительные фриспины:
+                      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                        <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-2 font-black">
+                          5× ★ → <span className="text-amber-300">+20 FS</span>
+                        </div>
+                        <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-2 font-black">
+                          4× ★ → <span className="text-amber-300">+12 FS</span>
+                        </div>
+                        <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-2 font-black">
+                          3× ★ → <span className="text-amber-300">+8 FS</span>
+                        </div>
+                        <div className="rounded-xl border border-amber-400/35 bg-amber-500/10 p-2 font-black">
+                          2× ★ → <span className="text-amber-300">+4 FS</span>
+                        </div>
+                      </div>
+                    </li>
+                    <li>
+                      <b>Гарантия минимума 10x:</b> если по итогам серии FREESPIN общий выигрыш составил меньше{" "}
+                      <b>10x от ставки</b>, игроку начисляется гарантированный приз ровно <b>10x от ставки</b>.
+                    </li>
+                    <li>
+                      <b>Лимит максимального выигрыша 10 000x:</b> максимальный выигрыш ограничен{" "}
+                      <b>10 000x от ставки</b>. При достижении 10 000x раунд мгновенно завершается, выигрыш выплачивается, а оставшиеся фриспины аннулируются.
+                    </li>
+                  </ul>
+                </div>
+              )}
+
+              {rulesPage === 3 && (
+                <div className="space-y-3">
+                  <h3 className="text-sm sm:text-base font-black uppercase text-amber-300">
+                    40 ЛИНИЙ ВЫПЛАТ (СХЕМЫ 1–40)
+                  </h3>
+                  <p className="text-xs text-slate-300">
+                    Выигрыши по нескольким линиям суммируются. На каждой отдельной линии оплачивается только самая высокая комбинация слева направо.
+                  </p>
+                  <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                    {PAYLINES_40.map((line, idx) => (
+                      <div
+                        key={idx}
+                        className="rounded-xl border border-white/10 bg-[#121a30] p-1.5 text-center"
+                      >
+                        <p className="mb-1 text-[9px] font-black text-amber-300">
+                          № {idx + 1}
+                        </p>
+                        <div className="grid grid-cols-5 gap-[2px]">
+                          {Array.from({ length: 4 }).map((_, r) =>
+                            Array.from({ length: 5 }).map((__, c) => {
+                              const active = line[c] === r;
+                              return (
+                                <div
+                                  key={`${r}-${c}`}
+                                  className={`h-2 rounded-[2px] ${
+                                    active ? "bg-amber-400" : "bg-white/10"
+                                  }`}
+                                />
+                              );
+                            })
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {rulesPage === 4 && (
+                <div className="space-y-3">
+                  <h3 className="text-sm sm:text-base font-black uppercase text-amber-300">
+                    ПАРАМЕТРЫ И ПРАВИЛА ИГРЫ
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="rounded-2xl border border-white/10 bg-[#121a30] p-3.5">
+                      <p className="text-[11px] text-slate-400 font-bold uppercase">
+                        Теоретический возврат (RTP)
+                      </p>
+                      <p className="text-xl font-black text-emerald-400">96.51%</p>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-[#121a30] p-3.5">
+                      <p className="text-[11px] text-slate-400 font-bold uppercase">
+                        Волатильность
+                      </p>
+                      <p className="text-xl font-black text-amber-300">
+                        Низкая (частые выплаты)
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-[#121a30] p-3.5">
+                      <p className="text-[11px] text-slate-400 font-bold uppercase">
+                        Диапазон ставок (USD)
+                      </p>
+                      <p className="text-xl font-black text-white">
+                        0.20 $ — 240.00 $
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-white/10 bg-[#121a30] p-3.5">
+                      <p className="text-[11px] text-slate-400 font-bold uppercase">
+                        Максимальный выигрыш
+                      </p>
+                      <p className="text-xl font-black text-amber-300">
+                        10 000x от ставки
+                      </p>
+                    </div>
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed">
+                    Все ставки учитываются в 100% обороте (вейджер) в выбранной валюте аккаунта. За каждый выигрышный раунд начисляется <b>+1 point</b> в программе лояльности GAMERU.
+                  </p>
+                </div>
+              )}
+
+              {rulesPage === 5 && (
+                <div className="space-y-3">
+                  <h3 className="text-sm sm:text-base font-black uppercase text-amber-300">
+                    КАК ИГРАТЬ И УПРАВЛЕНИЕ
+                  </h3>
+                  <div className="space-y-2 text-xs sm:text-sm">
+                    <p>
+                      • <b>Кнопки «+» и «−» / меню СТАВКА:</b> изменяют размер общей ставки от минимума (`0.20 $`) до максимума (`240.00 $`) в выбранной валюте.
+                    </p>
+                    <p>
+                      • <b>Кнопка «СПИН» (или клавиша Пробел):</b> запускает вращение 5 барабанов.
+                    </p>
+                    <p>
+                      • <b>Кнопка «Авто»:</b> включает/останавливает автоматическую серию вращений.
+                    </p>
+                    <p>
+                      • <b>Кнопка ⚡ (Турбо):</b> ускоряет анимацию вращения барабанов.
+                    </p>
+                    <p>
+                      • <b>Кнопка ⚙️ (Настройки):</b> управление быстрым спином, звуковыми эффектами, фоновой музыкой и режимом отображения в монетах.
+                    </p>
+                    <p>
+                      • <b>Кнопка 🔊 (Звук) и переключатель «МОН. / валюта»:</b> мгновенное отключение звука и переключение отображения баланса/ставки между валютой и монетами.
+                    </p>
+                    <p>
+                      • <b>Кнопка «i»:</b> открывает данное окно правил и таблицы выплат.
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Footer Pagination */}
+            <div className="flex items-center justify-between border-t border-amber-400/20 px-4 py-3 sm:px-6">
+              <button
+                type="button"
+                disabled={rulesPage <= 1}
+                onClick={() => setRulesPage((p) => Math.max(1, p - 1))}
+                className="inline-flex items-center gap-1 rounded-xl border border-white/15 px-3 py-1.5 text-xs font-black text-slate-200 hover:border-amber-300 disabled:opacity-35 cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                <span>Назад</span>
+              </button>
+
+              <div className="flex items-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setRulesPage(p)}
+                    className={`h-2.5 w-2.5 rounded-full transition cursor-pointer ${
+                      rulesPage === p ? "bg-amber-400 scale-110" : "bg-white/20"
+                    }`}
+                    aria-label={`Страница ${p}`}
+                  />
+                ))}
+              </div>
+
+              <button
+                type="button"
+                disabled={rulesPage >= 5}
+                onClick={() => setRulesPage((p) => Math.min(5, p + 1))}
+                className="inline-flex items-center gap-1 rounded-xl border border-white/15 px-3 py-1.5 text-xs font-black text-slate-200 hover:border-amber-300 disabled:opacity-35 cursor-pointer"
+              >
+                <span>Далее</span>
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
