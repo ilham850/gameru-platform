@@ -2,8 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Play } from "lucide-react";
-import type { GameItem } from "@/data/games";
+import { Lock, Play } from "lucide-react";
+import { isGameLocked, type GameItem } from "@/data/games";
 
 const TOP_ONLINE_SLUGS = new Set([
   "book-of-gameru",
@@ -33,6 +33,8 @@ interface GameCardProps {
 }
 
 export default function GameCard({ game }: GameCardProps) {
+  const locked = isGameLocked(game);
+  const [lockedNotice, setLockedNotice] = useState<boolean>(false);
   const [onlineCount, setOnlineCount] = useState<number>(() =>
     getInitialOnline(game.slug)
   );
@@ -63,6 +65,63 @@ export default function GameCard({ game }: GameCardProps) {
       if (timer) clearTimeout(timer);
     };
   }, [game.slug]);
+
+  if (locked) {
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setLockedNotice(true);
+          setTimeout(() => setLockedNotice(false), 2400);
+        }}
+        aria-disabled="true"
+        className="group relative flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-[#090f1f] text-left opacity-80 transition-all duration-200 hover:border-amber-400/30 cursor-not-allowed"
+      >
+        {/* Dimmed Game Cover Image */}
+        <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#070b14]">
+          <img
+            src={`/games/${game.slug}.png`}
+            alt={game.title}
+            loading="lazy"
+            className="h-full w-full object-cover object-center brightness-[0.45] grayscale-[35%]"
+          />
+
+          {/* Center Lock Overlay */}
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-black/25 p-3 text-center">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-amber-400/50 bg-[#0b1326]/90 text-amber-300 shadow-[0_0_20px_rgba(0,0,0,0.75)]">
+              <Lock className="h-5 w-5" />
+            </div>
+            {lockedNotice ? (
+              <span className="rounded-xl border border-amber-400/60 bg-[#0b1326]/95 px-2.5 py-1 text-[10px] font-black text-amber-200 shadow-lg">
+                Игра временно недоступна
+              </span>
+            ) : (
+              <span className="rounded-full border border-white/15 bg-black/70 px-2.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-slate-300">
+                Скоро
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Bottom Info & Locked Pill */}
+        <div className="flex flex-1 flex-col justify-between gap-2 bg-[#0c1427] p-2.5 sm:p-3">
+          <div className="min-w-0">
+            <h3 className="truncate text-xs font-extrabold text-slate-300">
+              {game.title}
+            </h3>
+            <p className="truncate text-[10px] font-medium text-slate-500">
+              {game.provider}
+            </p>
+          </div>
+
+          <span className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/5 py-2 text-[10px] font-black uppercase tracking-widest text-slate-400">
+            <Lock className="h-3 w-3" />
+            НЕДОСТУПНО
+          </span>
+        </div>
+      </button>
+    );
+  }
 
   return (
     <Link

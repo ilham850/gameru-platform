@@ -1,6 +1,8 @@
 import React from "react";
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { GAMES, getGameBySlug } from "@/data/games";
+import { Lock, Home } from "lucide-react";
+import { GAMES, getGameBySlug, isGameLocked } from "@/data/games";
 import SlotMachine from "@/components/SlotMachine";
 import OlympusSlotMachine from "@/components/OlympusSlotMachine";
 import LightningBlackjackGame from "@/components/LightningBlackjackGame";
@@ -20,6 +22,34 @@ export default async function GamePage({
 
   if (!game) {
     notFound();
+  }
+
+  if (isGameLocked(game)) {
+    return (
+      <div className="flex min-h-[100dvh] w-full flex-col items-center justify-center bg-[#070b14] px-4 text-center">
+        <div className="w-full max-w-md rounded-3xl border border-amber-400/35 bg-gradient-to-b from-[#131d3b] via-[#0c1327] to-[#080d1b] p-7 shadow-[0_24px_75px_rgba(0,0,0,0.85)]">
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-amber-400/50 bg-amber-400/15 text-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.25)]">
+            <Lock className="h-7 w-7" />
+          </div>
+          <h1 className="mt-4 text-xl font-black uppercase tracking-wider text-white">
+            {game.title}
+          </h1>
+          <p className="mt-2 text-sm font-semibold text-amber-200">
+            Игра временно недоступна
+          </p>
+          <p className="mt-1.5 text-xs text-slate-400">
+            Эта игра находится в процессе графического обновления. Выберите другой слот в каталоге GAMERU.
+          </p>
+          <Link
+            href="/"
+            className="glow-gold mt-6 inline-flex h-11 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-6 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110"
+          >
+            <Home className="h-4 w-4" />
+            <span>Вернуться в каталог</span>
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   if (game.slug === "golden-olympus") {

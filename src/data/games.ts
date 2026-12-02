@@ -590,6 +590,21 @@ export const GAME_CATEGORIES: ("Все" | GameCategory)[] = [
   "Live Казино",
 ];
 
+export const PLAYABLE_CUSTOM_SLUGS = new Set<string>([
+  "book-of-gameru",
+  "neon-treasures",
+  "fruit-blaze-deluxe",
+  "cosmic-cubes",
+  "dragons-fortune",
+  "wild-west-wonders",
+  "golden-olympus",
+  "lightning-blackjack",
+]);
+
+export function isGameLocked(game: GameItem): boolean {
+  return !PLAYABLE_CUSTOM_SLUGS.has(game.slug);
+}
+
 export function getGameBySlug(slug: string): GameItem | undefined {
   return GAMES.find((g) => g.slug === slug);
 }
