@@ -418,6 +418,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [showPaytable, setShowPaytable] = useState<boolean>(false);
   const [buyConfirmOpen, setBuyConfirmOpen] = useState<boolean>(false);
+  const [promoFsWelcomeDismissed, setPromoFsWelcomeDismissed] = useState<boolean>(false);
+  const [promoFsAutoRunning, setPromoFsAutoRunning] = useState<boolean>(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState<boolean>(false);
 
   // Free Spins + Expanding Symbol + Sticky Cubes (Cosmic Cubes) state
@@ -1096,6 +1098,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               recordSpinStats(lineWin, game.title, game.slug);
               if (fsRes.finished) {
                 setAutoSpin(false);
+                setPromoFsAutoRunning(false);
+                setPromoFsWelcomeDismissed(false);
                 setStatusMessage(
                   fsRes.creditedUsd > 0
                     ? `FS завершены! Выигрыш $${fsRes.creditedUsd.toFixed(2)} • Вейджер ${fsRes.wagerMultiplier}x ($${fsRes.wagerRequiredUsd.toFixed(2)})`
@@ -1357,10 +1361,12 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     startFreeSpinsMode,
   ]);
 
-  // Auto-spin (runs both in regular AUTO mode and automatically during Free Spins)
+  // Auto-spin (runs in regular AUTO mode, during in-game Free Spins, and during granted FRUIT BLAZE DELUXE FS)
   useEffect(() => {
     const shouldAutoRun =
-      (autoSpin || (freeSpinsActive && freeSpinsRemaining > 0)) &&
+      (autoSpin ||
+        (freeSpinsActive && freeSpinsRemaining > 0) ||
+        (promoFsAutoRunning && isPromoFsSpinning)) &&
       !isSpinning &&
       !isExpanding &&
       splashDone &&
@@ -1371,7 +1377,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
     autoTimerRef.current = setTimeout(() => {
       handleSpin();
-    }, turboMode ? 650 : 1250);
+    }, turboMode ? 550 : 950);
 
     return () => {
       if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
@@ -1380,6 +1386,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     autoSpin,
     freeSpinsActive,
     freeSpinsRemaining,
+    promoFsAutoRunning,
+    isPromoFsSpinning,
     isSpinning,
     isExpanding,
     splashDone,
@@ -2197,6 +2205,44 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 </button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* Granted FS Welcome Overlay in FRUIT BLAZE DELUXE ("50 FS qazandınız" + "КРУТИТЬ") */}
+      {splashDone && isPromoFsSpinning && promoFs && !promoFsWelcomeDismissed && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
+          <div className="animate-bonus-pop flex w-full max-w-sm flex-col items-center rounded-3xl border-2 border-amber-400/75 bg-gradient-to-b from-[#1a1333] via-[#0e152c] to-[#080c1a] p-6 sm:p-7 text-center shadow-[0_0_70px_rgba(251,191,36,0.38)]">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-amber-400/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-amber-300">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>FRUIT BLAZE DELUXE</span>
+            </span>
+
+            <h2 className="mt-4 text-2xl sm:text-3xl font-black tracking-tight text-amber-300 drop-shadow-[0_0_16px_rgba(251,191,36,0.45)]">
+              {promoFs.remainingSpins} FS qazandınız
+            </h2>
+
+            <p className="mt-2 text-xs sm:text-sm font-semibold text-slate-300">
+              Нажмите «КРУТИТЬ», чтобы запустить{" "}
+              <strong className="text-white">{promoFs.remainingSpins} бесплатных вращений</strong>.{" "}
+              Средства с баланса не списываются.
+            </p>
+
+            <p className="mt-2 text-[11px] font-bold text-slate-400">
+              Вейджер выигрыша: {promoFs.wagerMultiplier}x • Макс. после вейджера: ${promoFs.maxPostWagerUsd} (лимит ${promoFs.maxTotalWinUsd})
+            </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                setPromoFsWelcomeDismissed(true);
+                setPromoFsAutoRunning(true);
+                handleSpin();
+              }}
+              className="glow-gold mt-5 inline-flex h-12 w-full items-center justify-center rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 px-6 text-sm font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
+            >
+              КРУТИТЬ
+            </button>
           </div>
         </div>
       )}

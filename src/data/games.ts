@@ -108,7 +108,7 @@ const FRUIT_BLAZE_SYMBOLS: SlotSymbol[] = [
   { id: "fire7", icon: "🔥", imageSrc: "/symbols/fruit-blaze-deluxe/fire_wild.png", label: "Огонь Wild", multiplier3: 6, multiplier4: 20, multiplier5: 70, isWild: true, color: "from-orange-400 to-red-600" },
   { id: "seven", icon: "7️⃣", imageSrc: "/symbols/fruit-blaze-deluxe/gold_7.png", label: "Золотая 7", multiplier3: 4.5, multiplier4: 15, multiplier5: 50, color: "from-amber-400 to-yellow-600" },
   { id: "watermelon", icon: "🍉", imageSrc: "/symbols/fruit-blaze-deluxe/watermelon.png", label: "Арбуз", multiplier3: 3, multiplier4: 9, multiplier5: 28, color: "from-emerald-400 to-green-600" },
-  { id: "star", icon: "⭐", imageSrc: "/symbols/fruit-blaze-deluxe/star_scatter.png", label: "Звезда Scatter", multiplier3: 3, multiplier4: 12, multiplier5: 40, isScatter: true, color: "from-yellow-300 to-amber-500" },
+  { id: "star", icon: "⭐", imageSrc: "/symbols/fruit-blaze-deluxe/star_scatter.png", label: "Золотая звезда", multiplier3: 3, multiplier4: 12, multiplier5: 40, color: "from-yellow-300 to-amber-500" },
   { id: "grapes", icon: "🍇", imageSrc: "/symbols/fruit-blaze-deluxe/grapes.png", label: "Виноград", multiplier3: 2, multiplier4: 6, multiplier5: 18, color: "from-purple-400 to-violet-700" },
   { id: "cherry", icon: "🍒", imageSrc: "/symbols/fruit-blaze-deluxe/cherries.png", label: "Вишня", multiplier3: 1.5, multiplier4: 4, multiplier5: 12, color: "from-rose-500 to-red-700" },
   { id: "lemon", icon: "🍋", imageSrc: "/symbols/fruit-blaze-deluxe/lemon.png", label: "Лимон", multiplier3: 1, multiplier4: 3, multiplier5: 8, color: "from-yellow-300 to-amber-400" },
