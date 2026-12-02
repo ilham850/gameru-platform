@@ -259,10 +259,11 @@ function formatUserCard(user: AdminUserRecord): string {
     : "✅ <b>Статус:</b> Активен";
 
   return [
-    `👤 <b>Профиль игрока — ${escapeHtml(user.username)}</b>`,
+    `👤 <b>Профиль пользователя</b>`,
     "━━━━━━━━━━━━━━━━━━",
+    `📛 <b>Имя:</b> ${escapeHtml(user.username)}`,
     `🆔 <b>ID:</b> <code>${escapeHtml(user.id)}</code>`,
-    `📧 <b>Email:</b> ${escapeHtml(user.email)}`,
+    `📧 <b>Gmail:</b> ${escapeHtml(user.email || "Не указан")}`,
     user.telegramId
       ? `📱 <b>Telegram ID:</b> <code>${escapeHtml(user.telegramId)}</code>`
       : null,
@@ -665,14 +666,171 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
         [
           "👑 <b>GAMERU — Панель администратора</b>",
           "━━━━━━━━━━━━━━━━━━",
-          "Выберите нужный раздел в меню ниже:",
+          "Выберите нужный раздел в меню ниже или используйте команды:",
           "• 👥 <b>Пользователи</b> — список, поиск и профили",
           "• 📊 <b>Статистика</b> — сводка по валютам (RUB, AZN, USD)",
           "• 💳 <b>Управление балансом</b> — начисление и списание",
           "• 🚫 <b>Блокировка</b> — блокировка и разблокировка аккаунтов",
+          "",
+          "⚡ <b>Быстрые команды:</b>",
+          "• <code>/artir ID сумма [RUB|AZN|USD]</code> — пополнить баланс",
+          "• <code>/cixart ID сумма [RUB|AZN|USD]</code> — списать с баланса",
+          "• Отправьте <b>ID игрока</b> (например <code>100482</code>), чтобы увидеть Имя, ID и Gmail",
         ].join("\n"),
         MAIN_ADMIN_KEYBOARD
       );
+      return { handled: true };
+    }
+
+    // Helper for /artir and /cixart commands (direct args or step-by-step)
+    const runBalanceCommand = async (
+      mode: "artir" | "cixart",
+      argsRaw: string
+    ) => {
+      const tokens = argsRaw.trim().split(/\s+/).filter(Boolean);
+      const freshStore = readAdminStore();
+
+      if (tokens.length < 2) {
+        freshStore.adminSessions[adminKey] = {
+          step: mode === "artir" ? "artir_input" : "cixart_input",
+          updatedAt: Date.now(),
+        };
+        writeAdminStore(freshStore);
+        await sendTelegramMessage(
+          chatId,
+          mode === "artir"
+            ? "💰 <b>Пополнение баланса (/artir)</b>\n\nОтправьте данные в формате:\n<code>ID сумма [RUB|AZN|USD]</code>\n\nПример: <code>100482 500 RUB</code>"
+            : "💸 <b>Списание с баланса (/cixart)</b>\n\nОтправьте данные в формате:\n<code>ID сумма [RUB|AZN|USD]</code>\n\nПример: <code>100482 250 RUB</code>"
+        );
+        return;
+      }
+
+      const targetId = tokens[0];
+      const amount = parseFloat(tokens[1].replace(",", "."));
+      const maybeCur = tokens[2]?.toUpperCase() as AdminCurrency | undefined;
+
+      if (Number.isNaN(amount) || amount <= 0) {
+        await sendTelegramMessage(
+          chatId,
+          "⚠️ Укажите положительную сумму. Пример: <code>/artir 100482 500 RUB</code>"
+        );
+        return;
+      }
+
+      const user = freshStore.users.find(
+        (u) =>
+          u.id.toLowerCase() === targetId.toLowerCase() ||
+          u.username.toLowerCase() === targetId.toLowerCase()
+      );
+      if (!user) {
+        await sendTelegramMessage(
+          chatId,
+          `⚠️ Пользователь с ID «${escapeHtml(targetId)}» не найден.`
+        );
+        return;
+      }
+
+      const cur: AdminCurrency =
+        maybeCur && ADMIN_CURRENCIES.includes(maybeCur) ? maybeCur : user.currency;
+
+      const reasonStartIdx = maybeCur && ADMIN_CURRENCIES.includes(maybeCur) ? 3 : 2;
+      const reason =
+        tokens.slice(reasonStartIdx).join(" ").trim() ||
+        (mode === "artir"
+          ? "Пополнение администратором (/artir)"
+          : "Списание администратором (/cixart)");
+
+      if (mode === "cixart" && user.balances[cur] < amount) {
+        await sendTelegramMessage(
+          chatId,
+          [
+            "⚠️ <b>Недостаточно средств на балансе!</b>",
+            `👤 <b>Имя:</b> ${escapeHtml(user.username)} (<code>${escapeHtml(user.id)}</code>)`,
+            `💼 <b>Доступно (${cur}):</b> <b>${formatCurrencyAmount(user.balances[cur], cur)}</b>`,
+            `💸 <b>Запрошено к списанию:</b> <b>${formatCurrencyAmount(amount, cur)}</b>`,
+          ].join("\n")
+        );
+        return;
+      }
+
+      const delta = mode === "artir" ? amount : -amount;
+      const nextBal = Math.max(0, Number((user.balances[cur] + delta).toFixed(2)));
+      user.balances[cur] = nextBal;
+
+      freshStore.adjustments.push({
+        id: `adj-${mode}-${Date.now()}`,
+        userId: user.id,
+        username: user.username,
+        delta,
+        currency: cur,
+        reason,
+        createdAt: formatRuDateTime(),
+        consumed: false,
+      });
+
+      freshStore.notices.push({
+        id: `nt-${mode}-${Date.now()}`,
+        userId: user.id,
+        username: user.username,
+        title:
+          mode === "artir"
+            ? `Баланс пополнен • +${formatCurrencyAmount(amount, cur)}`
+            : `Списание с баланса • -${formatCurrencyAmount(amount, cur)}`,
+        message: reason,
+        status: mode === "artir" ? "success" : "info",
+        badgeText: mode === "artir" ? "Пополнение" : "Списание",
+        createdAt: formatRuDateTime(),
+        consumed: false,
+      });
+
+      freshStore.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+      writeAdminStore(freshStore);
+
+      await sendTelegramMessage(
+        chatId,
+        [
+          mode === "artir"
+            ? "✅ <b>Баланс успешно пополнен (/artir)</b>"
+            : "✅ <b>Средства успешно списаны (/cixart)</b>",
+          "━━━━━━━━━━━━━━━━━━",
+          `📛 <b>Имя:</b> ${escapeHtml(user.username)}`,
+          `🆔 <b>ID:</b> <code>${escapeHtml(user.id)}</code>`,
+          `📧 <b>Gmail:</b> ${escapeHtml(user.email || "Не указан")}`,
+          `💱 <b>Операция:</b> <b>${delta > 0 ? "+" : ""}${formatCurrencyAmount(delta, cur)}</b>`,
+          `💼 <b>Обновлённый баланс (${cur}):</b> <b>${formatCurrencyAmount(nextBal, cur)}</b>`,
+        ].join("\n"),
+        MAIN_ADMIN_KEYBOARD
+      );
+    };
+
+    if (text === "/artir" || text.startsWith("/artir ")) {
+      await runBalanceCommand("artir", text.slice("/artir".length));
+      return { handled: true };
+    }
+
+    if (text === "/cixart" || text.startsWith("/cixart ")) {
+      await runBalanceCommand("cixart", text.slice("/cixart".length));
+      return { handled: true };
+    }
+
+    if (text.startsWith("/user ")) {
+      const lookupId = text.slice("/user ".length).trim();
+      const freshStore = readAdminStore();
+      const found = freshStore.users.find(
+        (u) => u.id.toLowerCase() === lookupId.toLowerCase()
+      );
+      if (!found) {
+        await sendTelegramMessage(
+          chatId,
+          `⚠️ Пользователь с ID «${escapeHtml(lookupId)}» не найден.`
+        );
+      } else {
+        await sendTelegramMessage(
+          chatId,
+          formatUserCard(found),
+          getUserCardInlineKeyboard(found)
+        );
+      }
       return { handled: true };
     }
 
@@ -862,10 +1020,44 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
       return { handled: true };
     }
 
+    if (session && session.step === "artir_input" && text.length > 0) {
+      await runBalanceCommand("artir", text);
+      return { handled: true };
+    }
+
+    if (session && session.step === "cixart_input" && text.length > 0) {
+      await runBalanceCommand("cixart", text);
+      return { handled: true };
+    }
+
+    // Direct lookup when admin sends a User ID (e.g. "100482" or "USR-1001")
+    const looksLikeId = /^(USR-\d+|\d{4,12})$/i.test(text);
+    if (looksLikeId) {
+      const found = fresh.users.find(
+        (u) =>
+          u.id.toLowerCase() === text.toLowerCase() ||
+          (u.telegramId && u.telegramId === text)
+      );
+      if (!found) {
+        await sendTelegramMessage(
+          chatId,
+          `⚠️ Пользователь с ID «${escapeHtml(text)}» не найден.`,
+          MAIN_ADMIN_KEYBOARD
+        );
+      } else {
+        await sendTelegramMessage(
+          chatId,
+          formatUserCard(found),
+          getUserCardInlineKeyboard(found)
+        );
+      }
+      return { handled: true };
+    }
+
     // Fallback help
     await sendTelegramMessage(
       chatId,
-      "Используйте кнопки меню ниже или команду /start.",
+      "Используйте кнопки меню ниже, команды /artir, /cixart или отправьте ID пользователя.",
       MAIN_ADMIN_KEYBOARD
     );
     return { handled: true };

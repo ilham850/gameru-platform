@@ -23,6 +23,7 @@ export async function POST(request: Request) {
       type?: "registration" | "deposit" | "withdraw";
       eventId?: string;
       txId?: string;
+      userId?: string;
       username?: string;
       email?: string;
       telegramId?: string;
@@ -57,10 +58,12 @@ export async function POST(request: Request) {
 
     if (type === "registration") {
       const { user } = upsertUser(store, {
+        userId: body.userId,
         username: body.username || "Новый игрок",
         email: body.email,
         telegramId: body.telegramId,
         currency,
+        balanceInCurrency: 0,
       });
       writeAdminStore(store);
 
@@ -86,6 +89,7 @@ export async function POST(request: Request) {
       }
 
       const { user } = upsertUser(store, {
+        userId: body.userId,
         username: body.username || "Гость",
         email: body.email,
         currency,
@@ -140,6 +144,7 @@ export async function POST(request: Request) {
       }
 
       const { user } = upsertUser(store, {
+        userId: body.userId,
         username: body.username || "Гость",
         email: body.email,
         currency,

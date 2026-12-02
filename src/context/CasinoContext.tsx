@@ -54,6 +54,7 @@ export const CURRENCY_LIST: CurrencyMeta[] = [
 ];
 
 export interface RegisteredAccount {
+  id?: string;
   username: string;
   email: string;
   password: string;
@@ -158,7 +159,7 @@ interface CasinoContextValue {
 
 const CasinoContext = createContext<CasinoContextValue | null>(null);
 
-const STORAGE_KEY_BALANCE_RUB = "gameru_balance_rub_v3";
+const STORAGE_KEY_BALANCE_RUB = "gameru_balance_rub_v4";
 const STORAGE_KEY_CURRENCY = "gameru_currency_v3";
 const STORAGE_KEY_DEPOSIT_CURRENCY = "gameru_deposit_currency_v1";
 const STORAGE_KEY_USER = "gameru_user_profile_v3";
@@ -294,7 +295,7 @@ const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
   },
 ];
 
-const DEFAULT_BALANCE_RUB = 125000.0;
+const DEFAULT_BALANCE_RUB = 0;
 
 const DEFAULT_USER: UserProfile = {
   id: "100482",
@@ -510,6 +511,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
           type: tx.type,
           eventId: `evt-${txId}`,
           txId,
+          userId: user.id,
           username: user.username,
           email: user.email || undefined,
           amount: tx.amount,
@@ -642,8 +644,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         if (found.password !== password) {
           return { ok: false, error: "Неверный пароль. Попробуйте снова." };
         }
+        const resolvedId = found.id || generateUserId();
         setUser((prev) => ({
           ...prev,
+          id: resolvedId,
           isLoggedIn: true,
           username: found.username,
           email: found.email,
@@ -653,8 +657,11 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
 
       const derivedName = cleanId.includes("@") ? cleanId.split("@")[0] : cleanId;
       const derivedEmail = cleanId.includes("@") ? cleanId : `${cleanId}@gameru.ru`;
+      const freshId = generateUserId();
+      setBalanceRub(0);
       setUser((prev) => ({
         ...prev,
+        id: freshId,
         isLoggedIn: true,
         username: derivedName,
         email: derivedEmail,
@@ -691,13 +698,15 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         };
       }
 
+      const newUserId = generateUserId();
       const newAcc: RegisteredAccount = {
+        id: newUserId,
         username: cleanUser,
         email: cleanEmail,
         password,
       };
-      const newUserId = generateUserId();
       setAccounts((prev) => [...prev, newAcc]);
+      setBalanceRub(0);
       setUser({
         id: newUserId,
         isLoggedIn: true,
@@ -714,7 +723,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: "registration",
-          eventId: `reg-${Date.now()}-${cleanUser.toLowerCase()}`,
+          eventId: `reg-${Date.now()}-${newUserId}`,
+          userId: newUserId,
           username: cleanUser,
           email: cleanEmail,
           currency,
@@ -734,7 +744,9 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     const syncAdminState = async () => {
       try {
         const res = await fetch(
-          `/api/user/sync?username=${encodeURIComponent(user.username)}`
+          `/api/user/sync?userId=${encodeURIComponent(
+            user.id
+          )}&username=${encodeURIComponent(user.username)}`
         );
         if (!res.ok || !active) return;
         const data = (await res.json()) as {

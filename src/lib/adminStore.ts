@@ -62,7 +62,9 @@ export interface AdminBotSession {
     | "idle"
     | "search_user"
     | "balance_amount"
-    | "block_reason";
+    | "block_reason"
+    | "artir_input"
+    | "cixart_input";
   targetUserId?: string;
   targetCurrency?: AdminCurrency;
   updatedAt: number;
@@ -81,11 +83,11 @@ export interface AdminStoreData {
 const DEFAULT_STORE: AdminStoreData = {
   users: [
     {
-      id: "USR-1001",
+      id: "100482",
       username: "Гость",
       email: "guest@gameru.vip",
       currency: "RUB",
-      balances: { RUB: 125000, AZN: 2337.5, USD: 1375 },
+      balances: { RUB: 0, AZN: 0, USD: 0 },
       isBlocked: false,
       createdAt: "02.12.2026, 12:00",
       lastActiveAt: "02.12.2026, 17:00",
@@ -190,6 +192,7 @@ export function findUserByQuery(
 export function upsertUser(
   store: AdminStoreData,
   input: {
+    userId?: string;
     username: string;
     email?: string;
     currency?: AdminCurrency;
@@ -198,17 +201,22 @@ export function upsertUser(
   }
 ): { user: AdminUserRecord; isNew: boolean } {
   const cleanUsername = input.username.trim() || "Гость";
+  const cleanId = input.userId?.trim();
   const now = formatRuDateTime();
   const existing = store.users.find(
     (u) =>
+      (cleanId && u.id.toLowerCase() === cleanId.toLowerCase()) ||
       u.username.toLowerCase() === cleanUsername.toLowerCase() ||
       (input.email && u.email.toLowerCase() === input.email.trim().toLowerCase())
   );
 
   if (existing) {
     existing.lastActiveAt = now;
+    if (cleanId && existing.id !== cleanId) existing.id = cleanId;
     if (input.currency) existing.currency = input.currency;
-    if (input.email && !existing.email) existing.email = input.email.trim();
+    if (input.email && (!existing.email || existing.email.endsWith("@gameru.vip"))) {
+      existing.email = input.email.trim();
+    }
     if (input.telegramId) existing.telegramId = input.telegramId;
     if (
       typeof input.balanceInCurrency === "number" &&
@@ -220,18 +228,27 @@ export function upsertUser(
     return { user: existing, isNew: false };
   }
 
-  const nextNum = 1001 + store.users.length;
+  const nextNum = String(100483 + store.users.length);
   const currency: AdminCurrency = input.currency ?? "RUB";
   const newUser: AdminUserRecord = {
-    id: `USR-${nextNum}`,
+    id: cleanId || nextNum,
     username: cleanUsername,
-    email: input.email?.trim() || `${cleanUsername.toLowerCase()}@gameru.vip`,
+    email: input.email?.trim() || "",
     telegramId: input.telegramId,
     currency,
     balances: {
-      RUB: currency === "RUB" && typeof input.balanceInCurrency === "number" ? input.balanceInCurrency : 125000,
-      AZN: currency === "AZN" && typeof input.balanceInCurrency === "number" ? input.balanceInCurrency : 0,
-      USD: currency === "USD" && typeof input.balanceInCurrency === "number" ? input.balanceInCurrency : 0,
+      RUB:
+        currency === "RUB" && typeof input.balanceInCurrency === "number"
+          ? Number(input.balanceInCurrency.toFixed(2))
+          : 0,
+      AZN:
+        currency === "AZN" && typeof input.balanceInCurrency === "number"
+          ? Number(input.balanceInCurrency.toFixed(2))
+          : 0,
+      USD:
+        currency === "USD" && typeof input.balanceInCurrency === "number"
+          ? Number(input.balanceInCurrency.toFixed(2))
+          : 0,
     },
     isBlocked: false,
     createdAt: now,

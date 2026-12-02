@@ -4,11 +4,14 @@ import { readAdminStore, writeAdminStore } from "@/lib/adminStore";
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
+    const userId = (searchParams.get("userId") ?? "").trim();
     const username = (searchParams.get("username") ?? "Гость").trim();
 
     const store = readAdminStore();
     const user = store.users.find(
-      (u) => u.username.toLowerCase() === username.toLowerCase()
+      (u) =>
+        (userId && u.id.toLowerCase() === userId.toLowerCase()) ||
+        u.username.toLowerCase() === username.toLowerCase()
     );
 
     if (!user) {
