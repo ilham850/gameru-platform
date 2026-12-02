@@ -307,6 +307,9 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
   const [winningCells, setWinningCells] = useState<Set<string>>(new Set());
   const [litOrbs, setLitOrbs] = useState<Set<string>>(new Set());
   const [lightningActive, setLightningActive] = useState(false);
+  const [zeusChargePulse, setZeusChargePulse] = useState(false);
+  const [activeStrikeMultiplier, setActiveStrikeMultiplier] = useState<number | null>(null);
+  const [zeusAnimNonce, setZeusAnimNonce] = useState(0);
   const [statusMessage, setStatusMessage] = useState("");
   const [isSpinning, setIsSpinning] = useState(false);
   const [turboMode, setTurboMode] = useState(false);
@@ -518,12 +521,39 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
     setWinningCells(new Set());
     setLitOrbs(new Set());
     setLightningActive(false);
+    setZeusChargePulse(false);
+    setActiveStrikeMultiplier(null);
     setLastWin(0);
     setTumbleStepWin(0);
     setStatusMessage("");
 
     const initialBoard = generateOlympusGrid(inFreeSpins);
     setGrid(initialBoard);
+
+    const triggerOrbLandPulse = (board: OlympusCell[][], onlyNew = false) => {
+      const landedOrbKeys = new Set<string>();
+      for (let c = 0; c < COLS; c++) {
+        for (let r = 0; r < ROWS; r++) {
+          const cell = board[c][r];
+          if (cell.symbol.kind === "multiplier" && (!onlyNew || cell.isNew)) {
+            landedOrbKeys.add(`${c}-${r}`);
+          }
+        }
+      }
+      if (landedOrbKeys.size > 0) {
+        setZeusChargePulse(true);
+        setZeusAnimNonce((n) => n + 1);
+        setLitOrbs(landedOrbKeys);
+        if (soundEnabled) playTone(520, 0.16, "sawtooth", 0.06);
+        const pulseTimer = setTimeout(() => {
+          setZeusChargePulse(false);
+          setLitOrbs(new Set());
+        }, 550);
+        timeoutsRef.current.push(pulseTimer);
+      }
+    };
+
+    triggerOrbLandPulse(initialBoard, false);
 
     const stepDelay = turboMode ? 320 : 620;
     const dropDelay = turboMode ? 220 : 420;
@@ -636,10 +666,6 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
 
       // Zeus Lightning Strike when there is a win AND multiplier orbs on board!
       if (totalPreMultWin > 0 && spinOrbsSum > 0) {
-        setLitOrbs(orbKeys);
-        setLightningActive(true);
-        if (soundEnabled) playThunderStrike();
-
         let appliedMultiplier = spinOrbsSum;
         if (inFreeSpins) {
           const newTotalMult = fsRef.current.totalMultiplier + spinOrbsSum;
@@ -649,6 +675,14 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
         }
 
         const multipliedWin = round2(totalPreMultWin * appliedMultiplier);
+
+        setZeusChargePulse(false);
+        setLitOrbs(orbKeys);
+        setActiveStrikeMultiplier(appliedMultiplier);
+        setLightningActive(true);
+        setZeusAnimNonce((n) => n + 1);
+        if (soundEnabled) playThunderStrike();
+
         setStatusMessage(
           `МОЛНИЯ ЗЕВСА! ${totalPreMultWin.toLocaleString("ru-RU", {
             minimumFractionDigits: 2,
@@ -659,10 +693,12 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
           )} ${currencyInfo.symbol}`
         );
 
+        const strikeDurationMs = turboMode ? 650 : 880;
         const strikeTimer = setTimeout(() => {
           setLightningActive(false);
+          setActiveStrikeMultiplier(null);
           completeAccounting(multipliedWin);
-        }, turboMode ? 550 : 950);
+        }, strikeDurationMs);
         timeoutsRef.current.push(strikeTimer);
       } else {
         if (totalPreMultWin > 0) {
@@ -705,6 +741,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
         setWinningCells(new Set());
         currentBoard = applyTumble(currentBoard, winSet, inFreeSpins);
         setGrid(currentBoard);
+        triggerOrbLandPulse(currentBoard, true);
 
         const t2 = setTimeout(() => {
           runTumbleStep();
@@ -921,31 +958,70 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
         <div className="my-auto flex w-full flex-col items-center justify-center gap-2 py-1">
           {/* Top Zeus Banner (compact height so 6x5 grid stays large on mobile 100dvh and desktop) */}
           <div
-            className={`relative w-full max-w-[760px] h-[86px] sm:h-[118px] lg:h-[132px] overflow-hidden rounded-2xl border transition-all duration-300 ${
+            className={`relative w-full max-w-[760px] h-[88px] sm:h-[120px] lg:h-[136px] overflow-hidden rounded-2xl border bg-gradient-to-r from-[#060a17] via-[#10183a] to-[#1a103a] transition-all duration-300 ${
               lightningActive
-                ? "border-sky-300 shadow-[0_0_45px_rgba(56,189,248,0.65),0_0_25px_rgba(253,224,71,0.55)]"
+                ? "border-sky-300 shadow-[0_0_50px_rgba(56,189,248,0.75),0_0_28px_rgba(253,224,71,0.65)]"
+                : zeusChargePulse
+                ? "border-amber-300 shadow-[0_0_32px_rgba(251,191,36,0.55),0_0_20px_rgba(56,189,248,0.4)]"
                 : "border-amber-400/35 shadow-[0_10px_35px_rgba(0,0,0,0.6)]"
             }`}
           >
-            <img
-              src="/images/zeus_lightning_banner.png"
-              alt="Зевс Олимпа"
-              className={`h-full w-full object-cover object-[75%_22%] sm:object-[68%_22%] transition-all duration-300 select-none pointer-events-none ${
-                lightningActive ? "animate-zeus-strike brightness-125" : "brightness-100"
+            {/* Static Royal Storm Backdrop Layer */}
+            <div
+              className={`pointer-events-none absolute inset-0 transition-opacity duration-300 ${
+                lightningActive
+                  ? "opacity-100 bg-[radial-gradient(circle_at_74%_45%,rgba(56,189,248,0.45),rgba(250,204,21,0.2)_35%,transparent_70%)]"
+                  : zeusChargePulse
+                  ? "opacity-90 bg-[radial-gradient(circle_at_74%_45%,rgba(251,191,36,0.35),rgba(56,189,248,0.18)_40%,transparent_72%)]"
+                  : "opacity-60 bg-[radial-gradient(circle_at_74%_45%,rgba(99,102,241,0.28),transparent_65%)]"
               }`}
             />
 
-            {/* Smooth blend into dark royal background */}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060a17]/90 via-[#060a17]/35 to-transparent" />
+            {/* Independent Animated Zeus Character Layer (moves independently from backdrop) */}
+            <div
+              key={`zeus-layer-${lightningActive ? "strike" : zeusChargePulse ? "charge" : "idle"}-${zeusAnimNonce}`}
+              className={`pointer-events-none absolute inset-y-0 right-0 w-[64%] sm:w-[58%] origin-bottom-right will-change-transform ${
+                lightningActive
+                  ? "animate-zeus-strike"
+                  : zeusChargePulse
+                  ? "animate-zeus-charge"
+                  : "animate-zeus-idle"
+              }`}
+              style={{
+                WebkitMaskImage:
+                  "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.85) 20%, black 42%, black 100%)",
+                maskImage:
+                  "linear-gradient(to right, transparent 0%, rgba(0,0,0,0.85) 20%, black 42%, black 100%)",
+              }}
+            >
+              <img
+                src="/images/zeus_lightning_banner.png"
+                alt="Зевс Олимпа"
+                className="h-full w-full object-cover object-[78%_20%] sm:object-[72%_20%] select-none pointer-events-none"
+              />
+            </div>
+
+            {/* Smooth bottom blend into dark royal background */}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#060a17] to-transparent" />
 
+            {/* Active Multiplier Flash Badge next to Zeus on Strike */}
+            {lightningActive && activeStrikeMultiplier && (
+              <div className="animate-bonus-pop pointer-events-none absolute right-[36%] sm:right-[34%] top-1/2 z-20 -translate-y-1/2 rounded-xl border border-amber-200 bg-gradient-to-r from-sky-500 via-amber-400 to-yellow-300 px-2.5 py-1 shadow-[0_0_28px_rgba(56,189,248,0.95)]">
+                <span className="text-sm sm:text-xl font-black text-slate-950 drop-shadow-sm">
+                  ⚡ ×{activeStrikeMultiplier}x
+                </span>
+              </div>
+            )}
+
             {/* Left atmospheric overlay info */}
-            <div className="absolute inset-y-0 left-0 z-10 flex flex-col justify-center px-3.5 sm:px-5 max-w-[58%]">
+            <div className="absolute inset-y-0 left-0 z-10 flex flex-col justify-center px-3.5 sm:px-5 max-w-[56%]">
               <div className="flex items-center gap-1.5">
                 <Zap
                   className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
                     lightningActive
                       ? "text-sky-300 animate-pulse"
+                      : zeusChargePulse
+                      ? "text-yellow-300 animate-pulse"
                       : "text-amber-300"
                   }`}
                 />
@@ -957,6 +1033,8 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
               <p className="mt-0.5 text-[11px] sm:text-sm font-extrabold text-white drop-shadow">
                 {lightningActive
                   ? "МОЛНИЯ АКТИВИРУЕТ МНОЖИТЕЛИ!"
+                  : zeusChargePulse
+                  ? "МНОЖИТЕЛЬ ЗАРЯЖЕН!"
                   : tumbleStepWin > 0
                   ? `Каскад: +${tumbleStepWin.toLocaleString("ru-RU", {
                       minimumFractionDigits: 2,
@@ -970,9 +1048,32 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
               </p>
             </div>
 
-            {/* Electric flash overlay on top banner when Zeus strikes */}
+            {/* Electric flash + SVG arc on top Zeus layer when Zeus strikes */}
             {lightningActive && (
-              <div className="animate-lightning-flash pointer-events-none absolute inset-0 bg-gradient-to-b from-sky-300/25 via-amber-300/20 to-sky-400/35" />
+              <div className="animate-lightning-flash pointer-events-none absolute inset-0 z-20 bg-gradient-to-b from-sky-300/30 via-amber-300/20 to-sky-400/40">
+                <svg
+                  viewBox="0 0 600 140"
+                  className="h-full w-full"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M395 10 L350 58 L382 68 L315 138"
+                    stroke="#7dd3fc"
+                    strokeWidth="10"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    opacity="0.85"
+                  />
+                  <path
+                    d="M395 10 L350 58 L382 68 L315 138"
+                    stroke="#fef08a"
+                    strokeWidth="4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
             )}
           </div>
 
@@ -1037,7 +1138,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                         } ${
                           sym.kind === "multiplier"
                             ? isOrbLit
-                              ? `animate-special-charged border-amber-200 bg-gradient-to-br ${sym.gradient} z-20`
+                              ? `animate-orb-strike border-amber-200 bg-gradient-to-br ${sym.gradient} z-20`
                               : `border-amber-300/70 bg-gradient-to-br ${sym.gradient} shadow-[0_0_16px_rgba(251,191,36,0.4)]`
                             : sym.kind === "scatter"
                             ? "animate-scatter-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-sky-500/25 to-yellow-500/35 z-10"
