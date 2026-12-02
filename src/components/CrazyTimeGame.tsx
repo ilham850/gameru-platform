@@ -132,7 +132,7 @@ const WHEEL_54: SectorId[] = [
 ];
 
 const SECTOR_ANGLE = 360 / WHEEL_54.length; // 6.6667 deg
-const TOP_SLOT_MULTS = [2, 3, 4, 5, 7, 10, 15, 20, 25, 50];
+const TOP_SLOT_MULTS = [2, 3, 5, 7, 10, 15, 20, 25, 50];
 const BET_ORDER: SectorId[] = [
   "1",
   "2",
@@ -144,12 +144,36 @@ const BET_ORDER: SectorId[] = [
   "crazy_time",
 ];
 
-type RoundPhase = "betting" | "top_slot" | "spinning" | "bonus" | "result";
+// Repeated vertical strips for smooth Top Slot reel scrolling
+const LEFT_REEL_STRIP: SectorId[] = [
+  ...BET_ORDER,
+  ...BET_ORDER,
+  ...BET_ORDER,
+  ...BET_ORDER,
+];
+const RIGHT_REEL_STRIP: number[] = [
+  ...TOP_SLOT_MULTS,
+  ...TOP_SLOT_MULTS,
+  ...TOP_SLOT_MULTS,
+  ...TOP_SLOT_MULTS,
+];
+const REEL_ITEM_HEIGHT = 36; // px
+
+type RoundPhase = "betting" | "spinning" | "bonus" | "result";
 
 interface TopSlotState {
   target: SectorId;
   multiplier: number;
   aligned: boolean;
+  locked: boolean;
+}
+
+interface ResultOverlayState {
+  sectorLabel: string;
+  pillBg: string;
+  winAmount: number;
+  subtitle: string;
+  fading: boolean;
 }
 
 interface BonusState {
@@ -220,9 +244,13 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
   const [lastBets, setLastBets] = useState<Partial<Record<SectorId, number>>>({});
   const [wheelRotation, setWheelRotation] = useState<number>(0);
   const [topSlot, setTopSlot] = useState<TopSlotState | null>(null);
+  const [leftReelOffset, setLeftReelOffset] = useState<number>(0);
+  const [rightReelOffset, setRightReelOffset] = useState<number>(0);
+  const [topSlotSpinning, setTopSlotSpinning] = useState<boolean>(false);
   const [winningSector, setWinningSector] = useState<SectorId | null>(null);
   const [lastWin, setLastWin] = useState<number>(0);
-  const [statusBanner, setStatusBanner] = useState<string>("Сделайте ставки на сектора колеса");
+  const [resultOverlay, setResultOverlay] = useState<ResultOverlayState | null>(null);
+  const [statusBanner, setStatusBanner] = useState<string>("Приём ставок открыт — выберите сектор");
   const [history, setHistory] = useState<SectorId[]>([
     "1",
     "2",
@@ -323,11 +351,20 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
   };
 
   const finalizeRound = useCallback(
-    (winAmount: number, summaryText: string) => {
+    (winAmount: number, summaryText: string, landed: SectorId) => {
       setActiveBonus(null);
       setPhase("result");
       setLastWin(winAmount);
       setStatusBanner(summaryText);
+
+      const meta = SECTORS[landed];
+      setResultOverlay({
+        sectorLabel: meta.label,
+        pillBg: meta.pillBg,
+        winAmount,
+        subtitle: summaryText,
+        fading: false,
+      });
 
       if (winAmount > 0) {
         addBalance(winAmount);
@@ -336,19 +373,27 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
           setTimeout(() => playBeep(880, 0.18, "triangle", 0.09), 110);
         }
       }
-      // Always record spin stats: +1 point awarded automatically when winAmount > 0
+      // Record stats & award +1 point on winning round
       recordSpinStats(winAmount, game.title, game.slug);
+
+      // Show result overlay for ~2.3s, then smooth 500ms fade-out, then auto-start next round
+      const fadeTimer = setTimeout(() => {
+        setResultOverlay((prev) => (prev ? { ...prev, fading: true } : null));
+      }, 2300);
 
       const resetTimer = setTimeout(() => {
         roundLockRef.current = false;
+        setResultOverlay(null);
         setPhase("betting");
-        setCountdown(12);
+        setCountdown(11);
         setBets({});
         setTopSlot(null);
+        setTopSlotSpinning(false);
         setWinningSector(null);
-        setStatusBanner("Сделайте ставки на следующий раунд");
-      }, 3400);
-      timersRef.current.push(resetTimer);
+        setStatusBanner("Приём ставок открыт — сделайте ставку на новый раунд");
+      }, 2850);
+
+      timersRef.current.push(fadeTimer, resetTimer);
     },
     [addBalance, recordSpinStats, game.title, game.slug, soundEnabled]
   );
@@ -379,7 +424,8 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
               `COIN FLIP (${side === "red" ? "КРАСНЫЙ" : "СИНИЙ"}) • ${mult}x • +${win.toLocaleString(
                 "ru-RU",
                 { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-              )} ${currencyInfo.symbol}`
+              )} ${currencyInfo.symbol}`,
+              "coin_flip"
             );
           }, 1500);
           timersRef.current.push(t2);
@@ -420,7 +466,8 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
                   `PACHINKO • ${mult}x • +${win.toLocaleString("ru-RU", {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
-                  })} ${currencyInfo.symbol}`
+                  })} ${currencyInfo.symbol}`,
+                  "pachinko"
                 );
               }, 1500);
               timersRef.current.push(endT);
@@ -449,7 +496,8 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
         `CASH HUNT • ${mult}x • +${win.toLocaleString("ru-RU", {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
-        })} ${currencyInfo.symbol}`
+        })} ${currencyInfo.symbol}`,
+        "cash_hunt"
       );
     }, 1600);
     timersRef.current.push(t);
@@ -472,7 +520,8 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
           `CRAZY TIME МЕГА-БОНУС • ${picked}x • +${win.toLocaleString("ru-RU", {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
-          })} ${currencyInfo.symbol}`
+          })} ${currencyInfo.symbol}`,
+          "crazy_time"
         );
       }, 1700);
       timersRef.current.push(t2);
@@ -502,81 +551,108 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
       setLastBets(currentBets);
     }
 
-    // Phase 1: Top Slot spin
-    setPhase("top_slot");
+    // Start main 54-sector wheel AND Top Slot dual reels simultaneously!
+    setPhase("spinning");
     setLastWin(0);
     setWinningSector(null);
-    setStatusBanner("Top Slot выбирает бонусный множитель...");
+    setResultOverlay(null);
+    setStatusBanner("Ставки закрыты! Колесо и Top Slot запущены...");
 
-    const topTarget = BET_ORDER[Math.floor(Math.random() * BET_ORDER.length)];
-    const topMult = TOP_SLOT_MULTS[Math.floor(Math.random() * TOP_SLOT_MULTS.length)];
-    const topAligned = Math.random() < 0.62;
+    const topTargetIdx = Math.floor(Math.random() * BET_ORDER.length);
+    const topMultIdx = Math.floor(Math.random() * TOP_SLOT_MULTS.length);
+    const topTarget = BET_ORDER[topTargetIdx];
+    const topMult = TOP_SLOT_MULTS[topMultIdx];
+    const topAligned = Math.random() < 0.65;
 
-    const tTop = setTimeout(() => {
-      setTopSlot({ target: topTarget, multiplier: topMult, aligned: topAligned });
+    // Reset Top Slot reels to 0, then trigger smooth vertical slot scroll
+    setTopSlotSpinning(false);
+    setLeftReelOffset(0);
+    setRightReelOffset(0);
+    setTopSlot({ target: topTarget, multiplier: topMult, aligned: topAligned, locked: false });
+
+    const tReelKick = setTimeout(() => {
+      setTopSlotSpinning(true);
+      // Scroll through 2 full cycles + target index
+      const leftStopIdx = BET_ORDER.length * 2 + topTargetIdx;
+      const rightStopIdx = TOP_SLOT_MULTS.length * 2 + topMultIdx;
+      setLeftReelOffset(leftStopIdx * REEL_ITEM_HEIGHT);
+      setRightReelOffset(rightStopIdx * REEL_ITEM_HEIGHT);
+    }, 35);
+    timersRef.current.push(tReelKick);
+
+    // Main 54-sector wheel starts spinning immediately in parallel
+    const targetIndex = Math.floor(Math.random() * WHEEL_54.length);
+    const landedSector = WHEEL_54[targetIndex];
+    const sectorCenterAngle = targetIndex * SECTOR_ANGLE + SECTOR_ANGLE / 2;
+    setWheelRotation((prev) => {
+      const currentMod = ((prev % 360) + 360) % 360;
+      const desiredMod = (360 - sectorCenterAngle + 360) % 360;
+      const delta = (desiredMod - currentMod + 360) % 360;
+      return prev + 360 * 5 + delta;
+    });
+
+    // Top Slot locks in its selected sector + multiplier while main wheel is still spinning!
+    const tTopLock = setTimeout(() => {
+      setTopSlot({
+        target: topTarget,
+        multiplier: topMult,
+        aligned: topAligned,
+        locked: true,
+      });
       if (soundEnabled) playBeep(topAligned ? 780 : 420, 0.12, "triangle", 0.07);
-
-      // Phase 2: Spin 54-sector wheel
-      setPhase("spinning");
       setStatusBanner(
         topAligned
-          ? `TOP SLOT: ${SECTORS[topTarget].label} × ${topMult}x! Колесо запущено!`
-          : "Колесо Crazy Time вращается..."
+          ? `TOP SLOT: ${SECTORS[topTarget].label} × ${topMult}x! Колесо замедляется...`
+          : "Колесо Crazy Time замедляется..."
       );
+    }, 2050);
+    timersRef.current.push(tTopLock);
 
-      const targetIndex = Math.floor(Math.random() * WHEEL_54.length);
-      const landedSector = WHEEL_54[targetIndex];
-      const sectorCenterAngle = targetIndex * SECTOR_ANGLE + SECTOR_ANGLE / 2;
-      // Rotate clockwise so sectorCenterAngle aligns under top pointer (0 deg)
-      setWheelRotation((prev) => {
-        const currentMod = ((prev % 360) + 360) % 360;
-        const desiredMod = (360 - sectorCenterAngle + 360) % 360;
-        const delta = (desiredMod - currentMod + 360) % 360;
-        return prev + 360 * 5 + delta;
-      });
+    // Main wheel stops smoothly after 5.1s
+    const tStop = setTimeout(() => {
+      setWinningSector(landedSector);
+      setHistory((prev) => [landedSector, ...prev.slice(0, 15)]);
 
-      const tStop = setTimeout(() => {
-        setWinningSector(landedSector);
-        setHistory((prev) => [landedSector, ...prev.slice(0, 15)]);
+      const betOnLanded = currentBets[landedSector] ?? 0;
+      const appliedTopMult =
+        topAligned && topTarget === landedSector ? topMult : 1;
+      const meta = SECTORS[landedSector];
 
-        const betOnLanded = currentBets[landedSector] ?? 0;
-        const appliedTopMult =
-          topAligned && topTarget === landedSector ? topMult : 1;
-        const meta = SECTORS[landedSector];
-
-        if (meta.kind === "bonus") {
-          if (betOnLanded > 0) {
-            launchBonusRound(
-              landedSector as BonusState["type"],
-              appliedTopMult,
-              betOnLanded
-            );
-          } else {
-            finalizeRound(
-              0,
-              `Выпал бонус ${meta.label}! Сделайте ставку на бонус в следующем раунде.`
-            );
-          }
+      if (meta.kind === "bonus") {
+        if (betOnLanded > 0) {
+          launchBonusRound(
+            landedSector as BonusState["type"],
+            appliedTopMult,
+            betOnLanded
+          );
         } else {
-          const payoutMult = (meta.basePayout ?? 1) * appliedTopMult;
-          const win =
-            betOnLanded > 0 ? round2(betOnLanded * (payoutMult + 1)) : 0;
           finalizeRound(
-            win,
-            win > 0
-              ? `ВЫПАЛО ${meta.label}${
-                  appliedTopMult > 1 ? ` (×${appliedTopMult}x)` : ""
-                } • +${win.toLocaleString("ru-RU", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })} ${currencyInfo.symbol}`
-              : `Выпал сектор ${meta.label}`
+            0,
+            `Выпал бонус ${meta.label}! Сделайте ставку на бонус в следующем раунде.`,
+            landedSector
           );
         }
-      }, 4900);
-      timersRef.current.push(tStop);
-    }, 1100);
-    timersRef.current.push(tTop);
+      } else {
+        const payoutMult = (meta.basePayout ?? 1) * appliedTopMult;
+        const win =
+          betOnLanded > 0 ? round2(betOnLanded * (payoutMult + 1)) : 0;
+        finalizeRound(
+          win,
+          win > 0
+            ? `ВЫПАЛО ${meta.label}${
+                appliedTopMult > 1 ? ` (×${appliedTopMult}x)` : ""
+              } • +${win.toLocaleString("ru-RU", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })} ${currencyInfo.symbol}`
+            : `Выпал сектор ${meta.label}${
+                appliedTopMult > 1 ? ` (×${appliedTopMult}x)` : ""
+              }`,
+          landedSector
+        );
+      }
+    }, 5100);
+    timersRef.current.push(tStop);
   }, [
     phase,
     bets,
@@ -588,20 +664,16 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
     currencyInfo.symbol,
   ]);
 
-  // Live betting countdown timer (only auto-starts when player has placed a bet)
+  // Continuous live countdown timer — ALWAYS launches the round automatically even with 0 bet!
   useEffect(() => {
     if (phase !== "betting") return;
     if (countdown <= 0) {
-      if (totalBet > 0) {
-        startRound();
-      } else {
-        setCountdown(12);
-      }
+      startRound();
       return;
     }
     const t = setTimeout(() => setCountdown((c) => c - 1), 1000);
     return () => clearTimeout(t);
-  }, [phase, countdown, totalBet, startRound]);
+  }, [phase, countdown, startRound]);
 
   return (
     <div
@@ -645,25 +717,71 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
       {/* Main Stage: Top Slot + 54-Sector Wheel + History Corner */}
       <div className="mx-auto my-2 grid w-full max-w-[1220px] grid-cols-1 gap-3 lg:grid-cols-[1fr_240px] items-center">
         <div className="flex flex-col items-center justify-center gap-2.5">
-          {/* Top Slot Display */}
-          <div className="flex items-center gap-2.5 rounded-2xl border border-amber-400/40 bg-[#0b132b]/90 px-4 py-2 shadow-[0_0_24px_rgba(251,191,36,0.18)]">
+          {/* Animated Dual-Reel Top Slot Display */}
+          <div
+            className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2 transition-all duration-300 ${
+              topSlot?.locked && topSlot.aligned
+                ? "border-amber-300 bg-[#131d3d] shadow-[0_0_28px_rgba(251,191,36,0.45)]"
+                : "border-amber-400/35 bg-[#0b132b]/90 shadow-[0_0_20px_rgba(0,0,0,0.45)]"
+            }`}
+          >
             <span className="text-[10px] font-black uppercase tracking-widest text-amber-300">
               TOP SLOT
             </span>
-            <div className="flex items-center gap-2 rounded-xl border border-white/15 bg-[#060b19] px-3 py-1">
-              <span className="text-xs font-black text-white">
-                {topSlot ? SECTORS[topSlot.target].label : "—"}
-              </span>
-              <span className="text-slate-500">×</span>
-              <span
-                className={`text-xs font-black ${
-                  topSlot?.aligned ? "text-amber-300" : "text-slate-400"
-                }`}
+
+            {/* Left Reel: Sector / Bonus */}
+            <div className="relative h-[36px] w-[108px] sm:w-[122px] overflow-hidden rounded-xl border border-white/15 bg-[#060b19]">
+              <div
+                className="flex flex-col will-change-transform"
+                style={{
+                  transform: `translateY(-${leftReelOffset}px)`,
+                  transition: topSlotSpinning
+                    ? "transform 1.55s cubic-bezier(0.15, 0.88, 0.22, 1)"
+                    : "none",
+                }}
               >
-                {topSlot ? `${topSlot.multiplier}x` : "2x–50x"}
-              </span>
+                {LEFT_REEL_STRIP.map((secId, i) => (
+                  <div
+                    key={`${secId}-${i}`}
+                    className="flex h-[36px] shrink-0 items-center justify-center px-1.5"
+                  >
+                    <span
+                      className={`truncate rounded-md px-2 py-0.5 text-[10px] font-black ${SECTORS[secId].pillBg}`}
+                    >
+                      {SECTORS[secId].label}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
-            {topSlot && (
+
+            <span className="text-xs font-black text-amber-300">×</span>
+
+            {/* Right Reel: Multiplier */}
+            <div className="relative h-[36px] w-[62px] sm:w-[70px] overflow-hidden rounded-xl border border-white/15 bg-[#060b19]">
+              <div
+                className="flex flex-col will-change-transform"
+                style={{
+                  transform: `translateY(-${rightReelOffset}px)`,
+                  transition: topSlotSpinning
+                    ? "transform 1.95s cubic-bezier(0.14, 0.88, 0.2, 1)"
+                    : "none",
+                }}
+              >
+                {RIGHT_REEL_STRIP.map((mult, i) => (
+                  <div
+                    key={`${mult}-${i}`}
+                    className="flex h-[36px] shrink-0 items-center justify-center"
+                  >
+                    <span className="text-sm font-black tabular-nums text-amber-300">
+                      {mult}x
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {topSlot?.locked && (
               <span
                 className={`rounded-md px-1.5 py-0.5 text-[9px] font-black uppercase ${
                   topSlot.aligned
@@ -699,7 +817,7 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
                   transform: `rotate(${wheelRotation}deg)`,
                   transition:
                     phase === "spinning"
-                      ? "transform 4.8s cubic-bezier(0.12, 0.85, 0.18, 1)"
+                      ? "transform 5.0s cubic-bezier(0.12, 0.85, 0.18, 1)"
                       : "none",
                 }}
               >
@@ -823,7 +941,8 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
           {BET_ORDER.map((secId) => {
             const meta = SECTORS[secId];
             const betOnThis = bets[secId] ?? 0;
-            const isTopBoosted = topSlot?.aligned && topSlot.target === secId;
+            const isTopBoosted =
+              topSlot?.locked && topSlot.aligned && topSlot.target === secId;
             const isWinner = winningSector === secId;
             return (
               <button
@@ -1023,6 +1142,43 @@ export default function CrazyTimeGame({ game }: { game: GameItem }) {
           </div>
         </div>
       </div>
+
+      {/* Centered Auto-Fading Result / Win Overlay (2.3s visible + 500ms smooth fade-out) */}
+      {resultOverlay && (
+        <div
+          className={`pointer-events-none fixed inset-0 z-40 flex items-center justify-center px-4 transition-all duration-500 ${
+            resultOverlay.fading ? "opacity-0 scale-95" : "opacity-100 scale-100"
+          }`}
+        >
+          <div className="flex max-w-sm flex-col items-center rounded-3xl border-2 border-amber-300/75 bg-[#091124]/95 px-7 py-5 text-center shadow-[0_0_65px_rgba(251,191,36,0.45)] backdrop-blur-md">
+            <span
+              className={`rounded-xl px-4 py-1 text-sm font-black uppercase tracking-wider shadow ${resultOverlay.pillBg}`}
+            >
+              {resultOverlay.sectorLabel}
+            </span>
+
+            {resultOverlay.winAmount > 0 ? (
+              <>
+                <p className="mt-2.5 text-[11px] font-black uppercase tracking-widest text-amber-300">
+                  ВАШ ВЫИГРЫШ
+                </p>
+                <p className="mt-0.5 text-3xl font-black tabular-nums text-emerald-400">
+                  +
+                  {resultOverlay.winAmount.toLocaleString("ru-RU", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}{" "}
+                  {currencyInfo.symbol}
+                </p>
+              </>
+            ) : (
+              <p className="mt-2.5 text-xs font-bold text-slate-200">
+                {resultOverlay.subtitle}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Interactive Bonus Round Overlays (Coin Flip, Cash Hunt, Pachinko, Crazy Time) */}
       {activeBonus && (
