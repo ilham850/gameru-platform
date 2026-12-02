@@ -372,3 +372,19 @@
 .animate-winner-in {
   animation: winnerSlideIn 0.55s ease-out;
 }
+
+@keyframes onlineBlinkPulse {
+  0%,
+  100% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.25;
+    transform: scale(1.75);
+  }
+}
+
+.animate-online-ping {
+  animation: onlineBlinkPulse 2.2s ease-in-out infinite;
+}

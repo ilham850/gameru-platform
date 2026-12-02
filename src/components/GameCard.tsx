@@ -1,15 +1,69 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Play } from "lucide-react";
 import type { GameItem } from "@/data/games";
+
+const TOP_ONLINE_SLUGS = new Set([
+  "book-of-gameru",
+  "neon-treasures",
+  "fruit-blaze-deluxe",
+  "golden-olympus",
+]);
+
+function getOnlineBounds(slug: string): { min: number; max: number } {
+  if (TOP_ONLINE_SLUGS.has(slug)) {
+    return { min: 105, max: 148 }; // strictly <= 150 for top 4 games
+  }
+  return { min: 24, max: 99 }; // strictly 24..99 for all other games
+}
+
+function getInitialOnline(slug: string): number {
+  const { min, max } = getOnlineBounds(slug);
+  let hash = 0;
+  for (let i = 0; i < slug.length; i++) {
+    hash = (hash * 31 + slug.charCodeAt(i)) >>> 0;
+  }
+  return min + (hash % (max - min + 1));
+}
 
 interface GameCardProps {
   game: GameItem;
 }
 
 export default function GameCard({ game }: GameCardProps) {
+  const [onlineCount, setOnlineCount] = useState<number>(() =>
+    getInitialOnline(game.slug)
+  );
+
+  useEffect(() => {
+    const { min, max } = getOnlineBounds(game.slug);
+    setOnlineCount(getInitialOnline(game.slug));
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleNext = () => {
+      // Natural infrequent updates every 15-45 seconds
+      const delayMs = 15000 + Math.floor(Math.random() * 30001);
+      timer = setTimeout(() => {
+        setOnlineCount((prev) => {
+          const step = Math.floor(Math.random() * 4) + 1; // 1..4
+          const dir = Math.random() < 0.5 ? -1 : 1;
+          const next = prev + dir * step;
+          if (next < min) return min + Math.floor(Math.random() * 3);
+          if (next > max) return max - Math.floor(Math.random() * 3);
+          return next;
+        });
+        scheduleNext();
+      }, delayMs);
+    };
+
+    scheduleNext();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+  }, [game.slug]);
+
   return (
     <Link
       href={`/game/${game.slug}`}
@@ -57,9 +111,21 @@ export default function GameCard({ game }: GameCardProps) {
       {/* Bottom Info & PLAY NOW Button */}
       <div className="flex flex-1 flex-col justify-between gap-2 bg-[#0c1427] p-2.5 sm:p-3">
         <div className="min-w-0">
-          <h3 className="truncate text-xs font-extrabold text-white group-hover:text-amber-300 transition">
-            {game.title}
-          </h3>
+          <div className="flex items-center justify-between gap-1.5 min-w-0">
+            <h3 className="truncate text-xs font-extrabold text-white group-hover:text-amber-300 transition">
+              {game.title}
+            </h3>
+            <span
+              title={`Сейчас играют: ${onlineCount}`}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/25 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-extrabold tabular-nums leading-none text-emerald-300"
+            >
+              <span className="relative flex h-1.5 w-1.5">
+                <span className="animate-online-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.9)]" />
+              </span>
+              <span>{onlineCount}</span>
+            </span>
+          </div>
           <p className="truncate text-[10px] font-medium text-slate-400">
             {game.provider}
           </p>
