@@ -29,9 +29,15 @@ export default function BonusesPage() {
     activeDepositBonusStage,
     userBonuses,
     points,
+    exchangePoints,
     currency,
     currencyInfo,
   } = useCasino();
+
+  const [exchangeFeedback, setExchangeFeedback] = useState<{
+    ok: boolean;
+    text: string;
+  } | null>(null);
 
   const aznPerUsd = CURRENCIES.AZN.rateFromRub / CURRENCIES.USD.rateFromRub; // 1.70
   const targetAzn = Number((POINTS_REWARD_USD * aznPerUsd).toFixed(2));
@@ -380,6 +386,59 @@ export default function BonusesPage() {
               )}
             </p>
           </div>
+        </div>
+
+        {/* Self-Exchange 1200 point -> Balance (with mandatory 100% turnover) */}
+        <div className="pt-1 space-y-2.5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[11px] leading-relaxed text-slate-400">
+              Обмен доступен от <strong className="text-amber-300">{POINTS_TARGET} point</strong>.
+              Конвертированные средства требуют обязательного 100% оборота ставок перед выводом.
+            </p>
+            <button
+              type="button"
+              disabled={points < POINTS_TARGET}
+              onClick={() => {
+                const res = exchangePoints();
+                if (!res.ok) {
+                  setExchangeFeedback({
+                    ok: false,
+                    text: res.error ?? "Не удалось выполнить обмен.",
+                  });
+                } else {
+                  setExchangeFeedback({
+                    ok: true,
+                    text: `Обмен выполнен! На баланс зачислено +${res.credited?.toLocaleString(
+                      "ru-RU",
+                      { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+                    )} ${res.symbol} (${res.currency}). Для вывода необходимо выполнить 100% оборот.`,
+                  });
+                }
+              }}
+              className="glow-gold h-11 shrink-0 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-sky-400 px-5 text-xs font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110 disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {points >= POINTS_TARGET
+                ? `Обменять ${POINTS_TARGET} point`
+                : `Нужно ${POINTS_TARGET} point`}
+            </button>
+          </div>
+
+          {exchangeFeedback && (
+            <div
+              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
+                exchangeFeedback.ok
+                  ? "border-emerald-400/35 bg-emerald-500/15 text-emerald-200"
+                  : "border-rose-500/35 bg-rose-500/15 text-rose-200"
+              }`}
+            >
+              {exchangeFeedback.ok ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              ) : (
+                <AlertCircle className="h-4 w-4 shrink-0 text-rose-400" />
+              )}
+              <span>{exchangeFeedback.text}</span>
+            </div>
+          )}
         </div>
       </section>
     </div>

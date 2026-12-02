@@ -13,6 +13,7 @@ export interface AdminUserRecord {
   telegramId?: string;
   currency: AdminCurrency;
   balances: Record<AdminCurrency, number>;
+  points: number;
   isBlocked: boolean;
   blockReason?: string;
   createdAt: string;
@@ -69,11 +70,19 @@ export interface PendingTxStatusUpdate {
   consumed: boolean;
 }
 
+export interface PendingPointAdjustment {
+  id: string;
+  userId: string;
+  delta: number;
+  consumed: boolean;
+}
+
 export interface AdminBotSession {
   step:
     | "idle"
     | "search_user"
     | "balance_amount"
+    | "points_amount"
     | "block_reason"
     | "artir_input"
     | "cixart_input";
@@ -86,6 +95,7 @@ export interface AdminStoreData {
   users: AdminUserRecord[];
   transactions: AdminTransactionRecord[];
   adjustments: PendingBalanceAdjustment[];
+  pointAdjustments: PendingPointAdjustment[];
   notices: PendingUserNotice[];
   txStatusUpdates: PendingTxStatusUpdate[];
   processedEventIds: string[];
@@ -101,6 +111,7 @@ const DEFAULT_STORE: AdminStoreData = {
       email: "guest@gameru.vip",
       currency: "RUB",
       balances: { RUB: 0, AZN: 0, USD: 0 },
+      points: 0,
       isBlocked: false,
       createdAt: "02.12.2026, 12:00",
       lastActiveAt: "02.12.2026, 17:00",
@@ -108,6 +119,7 @@ const DEFAULT_STORE: AdminStoreData = {
   ],
   transactions: [],
   adjustments: [],
+  pointAdjustments: [],
   notices: [],
   txStatusUpdates: [],
   processedEventIds: [],
@@ -139,9 +151,14 @@ export function readAdminStore(): AdminStoreData {
     const raw = fs.readFileSync(filePath, "utf8");
     const parsed = JSON.parse(raw) as Partial<AdminStoreData>;
     return {
-      users: Array.isArray(parsed.users) ? parsed.users : structuredClone(DEFAULT_STORE.users),
+      users: Array.isArray(parsed.users)
+        ? parsed.users.map((u) => ({ ...u, points: Number(u.points) || 0 }))
+        : structuredClone(DEFAULT_STORE.users),
       transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
       adjustments: Array.isArray(parsed.adjustments) ? parsed.adjustments : [],
+      pointAdjustments: Array.isArray(parsed.pointAdjustments)
+        ? parsed.pointAdjustments
+        : [],
       notices: Array.isArray(parsed.notices) ? parsed.notices : [],
       txStatusUpdates: Array.isArray(parsed.txStatusUpdates)
         ? parsed.txStatusUpdates
@@ -267,6 +284,7 @@ export function upsertUser(
           ? Number(input.balanceInCurrency.toFixed(2))
           : 0,
     },
+    points: 0,
     isBlocked: false,
     createdAt: now,
     lastActiveAt: now,

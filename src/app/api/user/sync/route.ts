@@ -26,6 +26,9 @@ export async function GET(request: Request) {
     const pendingAdjustments = store.adjustments.filter(
       (a) => a.userId === user.id && !a.consumed
     );
+    const pendingPointAdjustments = store.pointAdjustments.filter(
+      (p) => p.userId === user.id && !p.consumed
+    );
     const pendingNotices = store.notices.filter(
       (n) => n.userId === user.id && !n.consumed
     );
@@ -35,10 +38,12 @@ export async function GET(request: Request) {
 
     if (
       pendingAdjustments.length > 0 ||
+      pendingPointAdjustments.length > 0 ||
       pendingNotices.length > 0 ||
       pendingTxUpdates.length > 0
     ) {
       for (const a of pendingAdjustments) a.consumed = true;
+      for (const p of pendingPointAdjustments) p.consumed = true;
       for (const n of pendingNotices) n.consumed = true;
       for (const u of pendingTxUpdates) u.consumed = true;
       writeAdminStore(store);
@@ -50,6 +55,7 @@ export async function GET(request: Request) {
       isBlocked: user.isBlocked,
       blockReason: user.blockReason ?? null,
       adjustments: pendingAdjustments,
+      pointAdjustments: pendingPointAdjustments,
       notices: pendingNotices,
       txStatusUpdates: pendingTxUpdates,
     });

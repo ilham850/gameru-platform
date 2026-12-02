@@ -176,6 +176,13 @@ interface CasinoContextValue {
   activeDepositBonusStage: DepositBonusStage | null;
   userBonuses: UserBonusItem[];
   points: number;
+  exchangePoints: () => {
+    ok: boolean;
+    error?: string;
+    credited?: number;
+    currency?: CurrencyCode;
+    symbol?: string;
+  };
   currencyInfo: CurrencyMeta;
   balance: number; // Balance in currently selected currency
   formatMoney: (amountInCurrentCurrency: number) => string;
@@ -737,6 +744,67 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     [currencyInfo.rateFromRub]
   );
 
+  const exchangePoints = useCallback(() => {
+    if (isAccountBlocked) {
+      return { ok: false, error: "Аккаунт ограничен администратором." };
+    }
+    if (points < POINTS_TARGET) {
+      const remaining = POINTS_TARGET - points;
+      return {
+        ok: false,
+        error: `Для обмена необходимо минимум ${POINTS_TARGET} point. Накопите ещё ${remaining} point.`,
+      };
+    }
+
+    // 1200 point = 8.00 USD converted cleanly into the user's selected currency
+    const credited = Number(
+      (
+        (POINTS_REWARD_USD / CURRENCIES.USD.rateFromRub) *
+        currencyInfo.rateFromRub
+      ).toFixed(2)
+    );
+
+    setPoints((prev) => Math.max(0, prev - POINTS_TARGET));
+    addBalance(credited);
+
+    // Mandatory 100% turnover (wager) on converted point balance before withdrawal
+    setWagerState((prev) => {
+      if (prev.currency === currency && prev.depositTotal > 0) {
+        const nextTotal = Number((prev.depositTotal + credited).toFixed(2));
+        return {
+          ...prev,
+          depositTotal: nextTotal,
+          requiredTurnover: nextTotal,
+        };
+      }
+      return {
+        depositTotal: credited,
+        requiredTurnover: credited,
+        wageredAmount: 0,
+        currency,
+      };
+    });
+
+    if (wagerState.depositTotal <= 0) {
+      setDepositCurrencyState(currency);
+    }
+
+    return {
+      ok: true,
+      credited,
+      currency,
+      symbol: currencyInfo.symbol,
+    };
+  }, [
+    isAccountBlocked,
+    points,
+    currency,
+    currencyInfo.rateFromRub,
+    currencyInfo.symbol,
+    addBalance,
+    wagerState.depositTotal,
+  ]);
+
   const deductBalance = useCallback(
     (amountInCurrentCurrency: number, source: "bet" | "withdraw" = "bet") => {
       if (isAccountBlocked) return false;
@@ -1011,6 +1079,9 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
             currency: CurrencyCode;
             resetToZero?: boolean;
           }[];
+          pointAdjustments?: {
+            delta: number;
+          }[];
           notices?: {
             title: string;
             message: string;
@@ -1124,6 +1195,20 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
             setBalanceRub((prev) =>
               Math.max(0, Number((prev + totalRubDelta).toFixed(2)))
             );
+          }
+        }
+
+        // Silent admin point adjustments (NO user notification created)
+        if (
+          Array.isArray(data.pointAdjustments) &&
+          data.pointAdjustments.length > 0
+        ) {
+          const totalPointDelta = data.pointAdjustments.reduce(
+            (sum, p) => sum + (Number(p.delta) || 0),
+            0
+          );
+          if (totalPointDelta !== 0) {
+            setPoints((prev) => Math.max(0, prev + totalPointDelta));
           }
         }
 
@@ -1264,6 +1349,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         activeDepositBonusStage,
         userBonuses,
         points,
+        exchangePoints,
         currencyInfo,
         balance,
         formatMoney,

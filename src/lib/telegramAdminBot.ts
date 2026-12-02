@@ -402,6 +402,7 @@ function formatUserCard(user: AdminUserRecord): string {
     `  • RUB: <b>${formatCurrencyAmount(user.balances.RUB, "RUB")}</b>`,
     `  • AZN: <b>${formatCurrencyAmount(user.balances.AZN, "AZN")}</b>`,
     `  • USD: <b>${formatCurrencyAmount(user.balances.USD, "USD")}</b>`,
+    `⭐ <b>Очки (Point):</b> <b>${(user.points ?? 0).toLocaleString("ru-RU")} / 1 200</b>`,
     "",
     statusLine,
     `🕒 <b>Регистрация:</b> ${escapeHtml(user.createdAt)}`,
@@ -418,6 +419,12 @@ function getUserCardInlineKeyboard(user: AdminUserRecord) {
           text: "💳 Изменить баланс",
           callback_data: `bal_user:${user.id}`,
         },
+        {
+          text: "⭐ Изменить Point",
+          callback_data: `pts_user:${user.id}`,
+        },
+      ],
+      [
         user.isBlocked
           ? {
               text: "✅ Разблокировать",
@@ -631,6 +638,28 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
       await sendTelegramMessage(
         chatId,
         `💳 <b>Корректировка баланса (${cur})</b>\nИгрок: <b>${escapeHtml(user.username)}</b>\nТекущий баланс: <b>${formatCurrencyAmount(user.balances[cur], cur)}</b>\n\nОтправьте сумму со знаком и причину через пробел.\nПримеры:\n• <code>+500 VIP бонус</code>\n• <code>-250 Корректировка</code>`
+      );
+      return { handled: true };
+    }
+
+    if (data.startsWith("pts_user:")) {
+      const userId = data.slice("pts_user:".length);
+      const fresh = readAdminStore();
+      const user = fresh.users.find((u) => u.id === userId);
+      await answerTelegramCallback(cq.id);
+      if (!user) {
+        await sendTelegramMessage(chatId, "⚠️ Пользователь не найден.");
+        return { handled: true };
+      }
+      fresh.adminSessions[adminKey] = {
+        step: "points_amount",
+        targetUserId: user.id,
+        updatedAt: Date.now(),
+      };
+      writeAdminStore(fresh);
+      await sendTelegramMessage(
+        chatId,
+        `⭐ <b>Изменение очков (Point)</b> — ${escapeHtml(user.username)} (<code>${escapeHtml(user.id)}</code>)\nТекущие очки: <b>${(user.points ?? 0).toLocaleString("ru-RU")} point</b>\n\nОтправьте изменение со знаком (тихое обновление без уведомления игроку):\n• <code>+1200</code> — начислить 1200 point\n• <code>-300</code> — списать 300 point`
       );
       return { handled: true };
     }
@@ -923,6 +952,7 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
           "⚡ <b>Быстрые команды:</b>",
           "• <code>/artir ID сумма [RUB|AZN|USD]</code> — пополнить баланс",
           "• <code>/cixart ID сумма [RUB|AZN|USD]</code> — списать с баланса",
+          "• <code>/point ID +кол-во|-кол-во</code> — тихо изменить point игрока",
           "• <code>/sifirla ID</code> — обнулить балансы во всех валютах",
           "• Отправьте <b>ID игрока</b> (например <code>100482</code>), чтобы увидеть Имя, ID и Gmail",
         ].join("\n"),
@@ -1062,6 +1092,66 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
 
     if (text === "/cixart" || text.startsWith("/cixart ")) {
       await runBalanceCommand("cixart", text.slice("/cixart".length));
+      return { handled: true };
+    }
+
+    if (text === "/point" || text.startsWith("/point ")) {
+      const tokens = text.slice("/point".length).trim().split(/\s+/).filter(Boolean);
+      if (tokens.length < 2) {
+        await sendTelegramMessage(
+          chatId,
+          "⭐ <b>Изменение очков (Point)</b>\nФормат: <code>/point ID +кол-во</code> или <code>/point ID -кол-во</code>\nПример: <code>/point 100482 +1200</code>"
+        );
+        return { handled: true };
+      }
+      const targetId = tokens[0];
+      const delta = parseInt(tokens[1], 10);
+      if (Number.isNaN(delta) || delta === 0) {
+        await sendTelegramMessage(
+          chatId,
+          "⚠️ Укажите целое число очков, например: <code>/point 100482 +1200</code> или <code>/point 100482 -200</code>"
+        );
+        return { handled: true };
+      }
+
+      const freshStore = readAdminStore();
+      const user = freshStore.users.find(
+        (u) =>
+          u.id.toLowerCase() === targetId.toLowerCase() ||
+          u.username.toLowerCase() === targetId.toLowerCase()
+      );
+      if (!user) {
+        await sendTelegramMessage(
+          chatId,
+          `⚠️ Пользователь с ID «${escapeHtml(targetId)}» не найден.`
+        );
+        return { handled: true };
+      }
+
+      const nextPoints = Math.max(0, (user.points ?? 0) + delta);
+      user.points = nextPoints;
+
+      // Silent point update: NO push/in-app notice added to freshStore.notices!
+      freshStore.pointAdjustments.push({
+        id: `pts-${Date.now()}`,
+        userId: user.id,
+        delta,
+        consumed: false,
+      });
+      writeAdminStore(freshStore);
+
+      await sendTelegramMessage(
+        chatId,
+        [
+          "✅ <b>Очки (Point) обновлены тихо (без уведомления игроку)</b>",
+          "━━━━━━━━━━━━━━━━━━",
+          `📛 <b>Имя:</b> ${escapeHtml(user.username)}`,
+          `🆔 <b>ID:</b> <code>${escapeHtml(user.id)}</code>`,
+          `⭐ <b>Изменение:</b> <b>${delta > 0 ? "+" : ""}${delta} point</b>`,
+          `🎯 <b>Текущие очки:</b> <b>${nextPoints.toLocaleString("ru-RU")} / 1 200 point</b>`,
+        ].join("\n"),
+        MAIN_ADMIN_KEYBOARD
+      );
       return { handled: true };
     }
 
@@ -1319,6 +1409,52 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
           `💱 <b>Операция:</b> <b>${delta > 0 ? "+" : ""}${formatCurrencyAmount(delta, cur)}</b>`,
           `📝 <b>Причина:</b> ${escapeHtml(reason)}`,
           `💼 <b>Новый баланс (${cur}):</b> <b>${formatCurrencyAmount(nextBal, cur)}</b>`,
+        ].join("\n"),
+        MAIN_ADMIN_KEYBOARD
+      );
+      return { handled: true };
+    }
+
+    if (session && session.step === "points_amount" && session.targetUserId) {
+      const delta = parseInt(text.trim(), 10);
+      if (Number.isNaN(delta) || delta === 0) {
+        await sendTelegramMessage(
+          chatId,
+          "⚠️ Укажите целое число очков со знаком, например <code>+1200</code> или <code>-300</code>."
+        );
+        return { handled: true };
+      }
+
+      const user = fresh.users.find((u) => u.id === session.targetUserId);
+      if (!user) {
+        fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+        writeAdminStore(fresh);
+        await sendTelegramMessage(chatId, "⚠️ Пользователь не найден.");
+        return { handled: true };
+      }
+
+      const nextPoints = Math.max(0, (user.points ?? 0) + delta);
+      user.points = nextPoints;
+
+      // Silent point update: NO notification sent to player
+      fresh.pointAdjustments.push({
+        id: `pts-${Date.now()}`,
+        userId: user.id,
+        delta,
+        consumed: false,
+      });
+      fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+      writeAdminStore(fresh);
+
+      await sendTelegramMessage(
+        chatId,
+        [
+          "✅ <b>Очки (Point) обновлены тихо (без уведомления игроку)</b>",
+          "━━━━━━━━━━━━━━━━━━",
+          `📛 <b>Имя:</b> ${escapeHtml(user.username)}`,
+          `🆔 <b>ID:</b> <code>${escapeHtml(user.id)}</code>`,
+          `⭐ <b>Изменение:</b> <b>${delta > 0 ? "+" : ""}${delta} point</b>`,
+          `🎯 <b>Текущие очки:</b> <b>${nextPoints.toLocaleString("ru-RU")} / 1 200 point</b>`,
         ].join("\n"),
         MAIN_ADMIN_KEYBOARD
       );
