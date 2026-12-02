@@ -46,6 +46,7 @@ export default function SidebarNav() {
     setProfileModalOpen,
     setAuthModalOpen,
     setNotificationsOpen,
+    activeDepositBonusStage,
   } = useCasino();
 
   const pathname = usePathname();
@@ -224,7 +225,9 @@ export default function SidebarNav() {
               VIP Бонус / Акции
             </div>
             <p className="text-xs font-extrabold text-white">
-              200% Бонус на первый депозит
+              {activeDepositBonusStage
+                ? `${activeDepositBonusStage.percent}% + ${activeDepositBonusStage.freeSpins} FS`
+                : "Персональные бонусы"}
             </p>
             <div className="grid grid-cols-1 gap-1.5">
               <button

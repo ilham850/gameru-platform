@@ -112,6 +112,57 @@ export interface WagerState {
   currency: CurrencyCode;
 }
 
+export interface DepositBonusStage {
+  stage: 1 | 2 | 3;
+  title: string;
+  percent: number;
+  freeSpins: number;
+  badge: string;
+  description: string;
+}
+
+export const DEPOSIT_BONUS_STAGES: DepositBonusStage[] = [
+  {
+    stage: 1,
+    title: "Бонус на 1-й депозит: 100% + 70 FS",
+    percent: 100,
+    freeSpins: 70,
+    badge: "1-Й ДЕПОЗИТ",
+    description:
+      "Пополните баланс впервые и после подтверждения депозита получите +100% бонусных средств и 70 бесплатных вращений.",
+  },
+  {
+    stage: 2,
+    title: "Бонус на 2-й депозит: 120% + 100 FS",
+    percent: 120,
+    freeSpins: 100,
+    badge: "2-Й ДЕПОЗИТ",
+    description:
+      "Сделайте второй депозит и после подтверждения получите +120% к сумме пополнения и 100 бесплатных вращений.",
+  },
+  {
+    stage: 3,
+    title: "Бонус на 3-й депозит: 130% + 120 FS",
+    percent: 130,
+    freeSpins: 120,
+    badge: "3-Й ДЕПОЗИТ",
+    description:
+      "Сделайте третий депозит и после подтверждения получите максимальный стартовый бонус +130% и 120 бесплатных вращений.",
+  },
+];
+
+export interface UserBonusItem {
+  id: string;
+  title: string;
+  description: string;
+  badge: string;
+  freeSpins?: number;
+  bonusAmount?: number;
+  currency?: CurrencyCode;
+  source: "admin" | "deposit_stage";
+  createdAt: string;
+}
+
 interface CasinoContextValue {
   currency: CurrencyCode;
   setCurrency: (code: CurrencyCode) => void;
@@ -121,6 +172,9 @@ interface CasinoContextValue {
   remainingTurnover: number;
   isTurnoverMet: boolean;
   minWithdrawByDeposit: number | null;
+  confirmedDepositsCount: number;
+  activeDepositBonusStage: DepositBonusStage | null;
+  userBonuses: UserBonusItem[];
   currencyInfo: CurrencyMeta;
   balance: number; // Balance in currently selected currency
   formatMoney: (amountInCurrentCurrency: number) => string;
@@ -190,6 +244,8 @@ const STORAGE_KEY_ACCOUNTS = "gameru_registered_accounts";
 const STORAGE_KEY_TRANSACTIONS = "gameru_transactions_v1";
 const STORAGE_KEY_NOTIFICATIONS = "gameru_notifications_v2";
 const STORAGE_KEY_WAGER = "gameru_wager_state_v1";
+const STORAGE_KEY_USER_BONUSES = "gameru_user_bonuses_v1";
+const STORAGE_KEY_CONFIRMED_DEPOSITS = "gameru_confirmed_deposits_v1";
 
 const DEFAULT_WAGER_STATE: WagerState = {
   depositTotal: 0,
@@ -269,6 +325,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrencyState] = useState<CurrencyCode>("RUB");
   const [depositCurrency, setDepositCurrencyState] = useState<CurrencyCode>("RUB");
   const [wagerState, setWagerState] = useState<WagerState>(DEFAULT_WAGER_STATE);
+  const [confirmedDepositsCount, setConfirmedDepositsCount] = useState<number>(0);
+  const [userBonuses, setUserBonuses] = useState<UserBonusItem[]>([]);
   const lastBetTsRef = React.useRef<number>(0);
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
   const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
@@ -321,6 +379,20 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
             wageredAmount: Number(parsedWager.wageredAmount) || 0,
             currency: parsedWager.currency,
           });
+        }
+      }
+      const savedConfirmedCount = localStorage.getItem(STORAGE_KEY_CONFIRMED_DEPOSITS);
+      if (savedConfirmedCount !== null) {
+        const parsedCount = parseInt(savedConfirmedCount, 10);
+        if (!Number.isNaN(parsedCount) && parsedCount >= 0) {
+          setConfirmedDepositsCount(parsedCount);
+        }
+      }
+      const savedBonuses = localStorage.getItem(STORAGE_KEY_USER_BONUSES);
+      if (savedBonuses) {
+        const parsedBonuses = JSON.parse(savedBonuses) as UserBonusItem[];
+        if (Array.isArray(parsedBonuses)) {
+          setUserBonuses(parsedBonuses);
         }
       }
       const savedUser = localStorage.getItem(STORAGE_KEY_USER);
@@ -398,6 +470,32 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
   }, [wagerState]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY_CONFIRMED_DEPOSITS,
+        String(confirmedDepositsCount)
+      );
+    } catch {
+      // ignore
+    }
+  }, [confirmedDepositsCount]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_USER_BONUSES, JSON.stringify(userBonuses));
+    } catch {
+      // ignore
+    }
+  }, [userBonuses]);
+
+  const activeDepositBonusStage = useMemo<DepositBonusStage | null>(() => {
+    if (confirmedDepositsCount === 0) return DEPOSIT_BONUS_STAGES[0]; // 1st: 100% + 70 FS
+    if (confirmedDepositsCount === 1) return DEPOSIT_BONUS_STAGES[1]; // 2nd: 120% + 100 FS
+    if (confirmedDepositsCount === 2) return DEPOSIT_BONUS_STAGES[2]; // 3rd: 130% + 120 FS
+    return null; // After 3 confirmed deposits, hide starter deposit stages
+  }, [confirmedDepositsCount]);
 
   const setDepositCurrency = useCallback((code: CurrencyCode) => {
     setDepositCurrencyState(code);
@@ -754,6 +852,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       setTransactions([]);
       setNotifications(DEFAULT_NOTIFICATIONS.map((item) => ({ ...item })));
       setWagerState({ ...DEFAULT_WAGER_STATE, currency });
+      setConfirmedDepositsCount(0);
+      setUserBonuses([]);
       setUser({
         id: newUserId,
         isLoggedIn: true,
@@ -937,6 +1037,43 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
                     currency: depCur,
                   };
                 });
+
+                // Advance confirmed deposit stage (1st -> 2nd -> 3rd) and grant stage bonus + FS
+                setConfirmedDepositsCount((prevCount) => {
+                  const stageDef = DEPOSIT_BONUS_STAGES[prevCount];
+                  if (stageDef) {
+                    const bonusAmt = Number(
+                      ((depAmt * stageDef.percent) / 100).toFixed(2)
+                    );
+                    const nowStr = new Date().toLocaleString("ru-RU", {
+                      day: "2-digit",
+                      month: "2-digit",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    });
+                    setUserBonuses((prevBonuses) => [
+                      {
+                        id: `bonus-stage-${stageDef.stage}-${Date.now()}`,
+                        title: `Получен бонус (${stageDef.badge}): +${stageDef.percent}% + ${stageDef.freeSpins} FS`,
+                        description: `Начислено к депозиту ${depAmt.toLocaleString("ru-RU", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })} ${depCur}: бонус +${bonusAmt.toLocaleString("ru-RU", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })} ${depCur} и ${stageDef.freeSpins} бесплатных вращений.`,
+                        badge: `${stageDef.freeSpins} FS`,
+                        freeSpins: stageDef.freeSpins,
+                        bonusAmount: bonusAmt,
+                        currency: depCur,
+                        source: "deposit_stage",
+                        createdAt: nowStr,
+                      },
+                      ...prevBonuses,
+                    ]);
+                  }
+                  return prevCount + 1;
+                });
               }
             }
           }
@@ -988,6 +1125,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     setNotifications(DEFAULT_NOTIFICATIONS.map((item) => ({ ...item })));
     setDepositCurrencyState("RUB");
     setWagerState({ ...DEFAULT_WAGER_STATE });
+    setConfirmedDepositsCount(0);
+    setUserBonuses([]);
     setIsAccountBlocked(false);
     setAccountBlockReason(null);
     setProfileModalOpen(false);
@@ -1001,6 +1140,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem(STORAGE_KEY_NOTIFICATIONS);
       localStorage.removeItem(STORAGE_KEY_DEPOSIT_CURRENCY);
       localStorage.removeItem(STORAGE_KEY_WAGER);
+      localStorage.removeItem(STORAGE_KEY_CONFIRMED_DEPOSITS);
+      localStorage.removeItem(STORAGE_KEY_USER_BONUSES);
       sessionStorage.clear();
     } catch {
       // ignore storage errors
@@ -1077,6 +1218,9 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         remainingTurnover,
         isTurnoverMet,
         minWithdrawByDeposit,
+        confirmedDepositsCount,
+        activeDepositBonusStage,
+        userBonuses,
         currencyInfo,
         balance,
         formatMoney,
