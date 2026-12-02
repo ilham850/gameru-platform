@@ -601,10 +601,38 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
   const [betMenuOpen, setBetMenuOpen] = useState<boolean>(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState<boolean>(false);
 
+  const [spinningReels, setSpinningReels] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const [bouncingReels, setBouncingReels] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const [anticipationReel, setAnticipationReel] = useState<number | null>(null);
+  const [landedScatterCells, setLandedScatterCells] = useState<Set<string>>(
+    new Set()
+  );
+
   const spinLockRef = useRef<boolean>(false);
   const currencyRef = useRef<HTMLDivElement | null>(null);
   const betMenuRef = useRef<HTMLDivElement | null>(null);
   const musicIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const spinTimeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const spinIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      spinTimeoutsRef.current.forEach(clearTimeout);
+      if (spinIntervalRef.current) clearInterval(spinIntervalRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const onOutside = (e: MouseEvent) => {
@@ -682,30 +710,90 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
     setIsSpinning(true);
     setWinningCells(new Set());
     setWinningLines([]);
+    setLandedScatterCells(new Set());
+    setAnticipationReel(null);
+    setBouncingReels([false, false, false, false, false]);
+    setSpinningReels([true, true, true, true, true]);
     setFsBanner(null);
 
     if (soundEnabled) {
       playTone(activeFS ? 540 : 420, 0.08, "triangle", 0.05);
     }
 
-    const spinDuration = turboMode ? 240 : 560;
     const activeSticky = activeFS ? { ...stickyWilds } : {};
+    const nextGrid = generateGrid(activeFS, activeSticky);
 
-    setTimeout(() => {
-      const nextGrid = generateGrid(activeFS, activeSticky);
-
-      // Update sticky wilds if in Free Spins
-      const nextSticky = { ...activeSticky };
-      if (activeFS) {
-        for (let r = 0; r < 3; r++) {
-          for (let c = 1; c <= 3; c++) {
-            const cell = nextGrid[r][c];
-            if (cell.id === "wild" && !nextSticky[`${r}-${c}`]) {
-              nextSticky[`${r}-${c}`] = cell.wildMult ?? 2;
-              nextGrid[r][c] = { ...cell, sticky: true };
-            }
+    // Pre-compute sticky wilds for final grid in Free Spins
+    const nextSticky = { ...activeSticky };
+    if (activeFS) {
+      for (let r = 0; r < 3; r++) {
+        for (let c = 1; c <= 3; c++) {
+          const cell = nextGrid[r][c];
+          if (cell.id === "wild" && !nextSticky[`${r}-${c}`]) {
+            nextSticky[`${r}-${c}`] = cell.wildMult ?? 2;
+            nextGrid[r][c] = { ...cell, sticky: true };
           }
         }
+      }
+    }
+
+    // Check if base game has 2 SCATTERs on reels 1 & 3 (cols 0 & 2) -> trigger anticipation on reel 5 (col 4)
+    const hasScatterCol0 = !activeFS && [0, 1, 2].some((r) => nextGrid[r][0].id === "scatter");
+    const hasScatterCol2 = !activeFS && [0, 1, 2].some((r) => nextGrid[r][2].id === "scatter");
+    const triggerAnticipation = hasScatterCol0 && hasScatterCol2;
+
+    // Clear any previous timers
+    spinTimeoutsRef.current.forEach(clearTimeout);
+    spinTimeoutsRef.current = [];
+    if (spinIntervalRef.current) {
+      clearInterval(spinIntervalRef.current);
+      spinIntervalRef.current = null;
+    }
+
+    const stopped = [false, false, false, false, false];
+    let tickCounter = 0;
+
+    // Smooth visual symbol cycling for spinning reels (slows down on anticipation reel)
+    spinIntervalRef.current = setInterval(() => {
+      tickCounter += 1;
+      setGrid((prev) =>
+        prev.map((rowArr, r) =>
+          rowArr.map((cell, c) => {
+            if (stopped[c]) return cell;
+            if (activeFS && activeSticky[`${r}-${c}`]) {
+              return { id: "wild", wildMult: activeSticky[`${r}-${c}`], sticky: true };
+            }
+            // Slow down visual cycling on the anticipation column (every 2nd tick)
+            if (triggerAnticipation && c === 4 && stopped[3] && tickCounter % 2 !== 0) {
+              return cell;
+            }
+            const symId =
+              REGULAR_SYMBOL_ORDER[Math.floor(Math.random() * REGULAR_SYMBOL_ORDER.length)];
+            return { id: symId };
+          })
+        )
+      );
+    }, turboMode ? 55 : 70);
+
+    const baseDelay = turboMode ? 160 : 340;
+    const stagger = turboMode ? 80 : 190;
+    const anticipationExtra = turboMode ? 560 : 1280;
+
+    const colStopTimes = [0, 1, 2, 3, 4].map((col) => {
+      const normal = baseDelay + col * stagger;
+      if (triggerAnticipation && col === 4) {
+        return normal + anticipationExtra;
+      }
+      return normal;
+    });
+
+    const finalizeSpin = () => {
+      if (spinIntervalRef.current) {
+        clearInterval(spinIntervalRef.current);
+        spinIntervalRef.current = null;
+      }
+      setAnticipationReel(null);
+      if (activeFS) {
         setStickyWilds(nextSticky);
       }
 
@@ -742,7 +830,6 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
       recordSpinStats(spinPayout, game.title, game.slug);
 
       if (!activeFS) {
-        // Count base game scatters on reels 1, 3, 5 (cols 0, 2, 4)
         let scatterCount = 0;
         for (const col of [0, 2, 4]) {
           for (let r = 0; r < 3; r++) {
@@ -789,7 +876,6 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
           setStatusMsg("Крутите барабаны • 40 линий выплат");
         }
       } else {
-        // Inside Free Spins
         let overlayScatters = 0;
         for (let r = 0; r < 3; r++) {
           for (let c = 0; c < 5; c++) {
@@ -827,7 +913,6 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
             highlight: `+${formatAmount(maxWinCap)}`,
           });
         } else if (remaining <= 0) {
-          // End of Free Spins — check 10x Guarantee!
           const guaranteeMin = round2(currentBet * FS_GUARANTEE_MULTIPLIER);
           let finalFsTotal = newTotalFsWin;
           let guaranteeTopUp = 0;
@@ -889,7 +974,76 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
 
       setIsSpinning(false);
       spinLockRef.current = false;
-    }, spinDuration);
+    };
+
+    // Sequential 1-by-1 reel stopping (cols 0 -> 1 -> 2 -> 3 -> 4)
+    for (let col = 0; col < 5; col++) {
+      const stopTimer = setTimeout(() => {
+        stopped[col] = true;
+
+        // Lock this column to its final symbols
+        setGrid((prev) =>
+          prev.map((rowArr, r) =>
+            rowArr.map((cell, c) => (c === col ? nextGrid[r][col] : cell))
+          )
+        );
+        setSpinningReels((prev) => {
+          const next = [...prev];
+          next[col] = false;
+          return next;
+        });
+        setBouncingReels((prev) => {
+          const next = [...prev];
+          next[col] = true;
+          return next;
+        });
+
+        const clearBounce = setTimeout(() => {
+          setBouncingReels((prev) => {
+            const next = [...prev];
+            next[col] = false;
+            return next;
+          });
+        }, 280);
+        spinTimeoutsRef.current.push(clearBounce);
+
+        // Highlight landed scatters as they land
+        const colScatters: string[] = [];
+        for (let r = 0; r < 3; r++) {
+          if (nextGrid[r][col].id === "scatter") {
+            colScatters.push(`${r}-${col}`);
+          }
+        }
+        if (colScatters.length > 0) {
+          setLandedScatterCells((prev) => {
+            const next = new Set(prev);
+            colScatters.forEach((k) => next.add(k));
+            return next;
+          });
+          if (soundEnabled) playTone(640 + col * 65, 0.14, "triangle", 0.075);
+        } else if (soundEnabled) {
+          playTone(230 + col * 24, 0.055, "sine", 0.04);
+        }
+
+        // Trigger 3rd SCATTER Anticipation (slow spin + golden ZOOM on col 4) right after col 3 stops
+        if (triggerAnticipation && col === 3) {
+          setAnticipationReel(4);
+          setStatusMsg("Ожидание 3-го SCATTER на 5-м барабане...");
+          if (soundEnabled) {
+            playTone(440, 0.22, "sawtooth", 0.035);
+            const tRise = setTimeout(() => playTone(587, 0.26, "sawtooth", 0.04), 320);
+            const tPeak = setTimeout(() => playTone(740, 0.3, "triangle", 0.05), 680);
+            spinTimeoutsRef.current.push(tRise, tPeak);
+          }
+        }
+
+        if (col === 4) {
+          finalizeSpin();
+        }
+      }, colStopTimes[col]);
+
+      spinTimeoutsRef.current.push(stopTimer);
+    }
   }, [
     isSpinning,
     isFreeSpinMode,
@@ -945,30 +1099,45 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
   const renderCell = (cell: CellData, r: number, c: number) => {
     const key = `${r}-${c}`;
     const def = WW_SYMBOLS[cell.id];
-    const isWin = winningCells.has(key);
+    const isWin = !isSpinning && winningCells.has(key);
+    const isReelSpinning = spinningReels[c];
+    const isAnticipatingThisCol = anticipationReel === c && isReelSpinning;
+    const isLandedScatter = !isReelSpinning && landedScatterCells.has(key);
 
     return (
       <div
         key={key}
         className={`relative flex aspect-[1.08/1] sm:aspect-[1.16/1] items-center justify-center transition-all duration-200 ${
-          isWin ? "scale-[1.06] z-10" : ""
-        } ${isSpinning && !cell.sticky ? "opacity-75 blur-[1px] scale-95" : ""}`}
+          isWin ? "animate-win-cell z-10" : isLandedScatter ? "animate-scatter-cell z-10" : ""
+        }`}
       >
-        <img
-          src={def.imageSrc}
-          alt={def.label}
-          draggable={false}
-          className={`relative z-10 h-[92%] w-[92%] select-none object-contain transition-all duration-200 ${
-            isWin
-              ? "drop-shadow-[0_0_18px_rgba(251,191,36,0.95)] brightness-110"
-              : cell.sticky
-              ? "drop-shadow-[0_0_14px_rgba(250,204,21,0.85)]"
-              : "drop-shadow-[0_5px_10px_rgba(0,0,0,0.75)]"
+        <div
+          className={`flex h-full w-full items-center justify-center ${
+            isReelSpinning && !cell.sticky
+              ? isAnticipatingThisCol
+                ? "animate-reel-spin-slow"
+                : "animate-reel-spin"
+              : ""
           }`}
-        />
+        >
+          <img
+            src={def.imageSrc}
+            alt={def.label}
+            draggable={false}
+            className={`relative z-10 h-[92%] w-[92%] select-none object-contain transition-all duration-200 ${
+              isWin
+                ? "drop-shadow-[0_0_18px_rgba(251,191,36,0.95)] brightness-110"
+                : isLandedScatter
+                ? "drop-shadow-[0_0_20px_rgba(253,224,71,0.95)] brightness-110"
+                : cell.sticky
+                ? "drop-shadow-[0_0_14px_rgba(250,204,21,0.85)]"
+                : "drop-shadow-[0_5px_10px_rgba(0,0,0,0.75)]"
+            }`}
+          />
+        </div>
 
         {/* WILD multiplier pill (2x / 3x / 5x) & sticky indicator */}
-        {cell.id === "wild" && (
+        {cell.id === "wild" && (!isReelSpinning || cell.sticky) && (
           <div className="absolute bottom-0.5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full bg-slate-950/90 px-2 py-0.5 shadow-lg">
             <span className="text-[10px] sm:text-xs font-black tracking-wide text-amber-300 leading-none">
               {cell.wildMult ?? 2}x
@@ -982,7 +1151,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
         )}
 
         {/* Overlay Golden Sheriff Star Scatter during Free Spins */}
-        {cell.overlayScatter && (
+        {cell.overlayScatter && !isReelSpinning && (
           <div
             title="Оверлейный SCATTER (доп. фриспины)"
             className="absolute top-0 right-0 z-20 flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center animate-pulse"
@@ -1108,11 +1277,26 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
           <div className="pointer-events-none absolute bottom-1.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[#f5c869] shadow" />
           <div className="pointer-events-none absolute bottom-1.5 right-1/4 h-1.5 w-1.5 rounded-full bg-[#f5c869] shadow" />
 
-          {/* 5x3 Reels Grid */}
+          {/* 5x3 Reels Grid (Column-by-Column 1-1 Stop + Anticipation Zoom) */}
           <div className="relative z-10 grid grid-cols-5 gap-1.5 sm:gap-2.5 p-0.5 sm:p-1">
-            {Array.from({ length: 3 }).map((_, r) =>
-              Array.from({ length: 5 }).map((__, c) => renderCell(grid[r][c], r, c))
-            )}
+            {[0, 1, 2, 3, 4].map((col) => {
+              const isAnticipating = anticipationReel === col && spinningReels[col];
+              const isBouncing = bouncingReels[col];
+              return (
+                <div
+                  key={col}
+                  className={`flex flex-col gap-1.5 sm:gap-2.5 rounded-2xl transition-all duration-300 ${
+                    isAnticipating
+                      ? "animate-anticipation-col z-20 scale-[1.07] bg-gradient-to-b from-amber-400/20 via-yellow-300/10 to-amber-500/20"
+                      : anticipationReel !== null && anticipationReel !== col
+                      ? "opacity-85"
+                      : ""
+                  } ${isBouncing ? "animate-reel-stop-bounce" : ""}`}
+                >
+                  {[0, 1, 2].map((r) => renderCell(grid[r][col], r, col))}
+                </div>
+              );
+            })}
           </div>
 
           {/* Status & Winning Lines Summary Pill */}

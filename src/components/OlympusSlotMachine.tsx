@@ -312,6 +312,23 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
   const [zeusAnimNonce, setZeusAnimNonce] = useState(0);
   const [statusMessage, setStatusMessage] = useState("");
   const [isSpinning, setIsSpinning] = useState(false);
+  const [spinningCols, setSpinningCols] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const [bouncingCols, setBouncingCols] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const [anticipationCol, setAnticipationCol] = useState<number | null>(null);
   const [turboMode, setTurboMode] = useState(false);
   const [autoSpin, setAutoSpin] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -528,7 +545,9 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
     setStatusMessage("");
 
     const initialBoard = generateOlympusGrid(inFreeSpins);
-    setGrid(initialBoard);
+    setSpinningCols([true, true, true, true, true, true]);
+    setBouncingCols([false, false, false, false, false, false]);
+    setAnticipationCol(null);
 
     const triggerOrbLandPulse = (board: OlympusCell[][], onlyNew = false) => {
       const landedOrbKeys = new Set<string>();
@@ -552,8 +571,6 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
         timeoutsRef.current.push(pulseTimer);
       }
     };
-
-    triggerOrbLandPulse(initialBoard, false);
 
     const stepDelay = turboMode ? 320 : 620;
     const dropDelay = turboMode ? 220 : 420;
@@ -752,10 +769,84 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
       timeoutsRef.current.push(t1);
     };
 
-    const startEvalTimer = setTimeout(() => {
-      runTumbleStep();
-    }, dropDelay);
-    timeoutsRef.current.push(startEvalTimer);
+    // Sequential 1-by-1 column reveal (cols 0 -> 5) with 2+/3+ SCATTER anticipation zoom
+    const colBaseDelay = turboMode ? 120 : 240;
+    const colStagger = turboMode ? 55 : 135;
+    const colAnticipationExtra = turboMode ? 280 : 720;
+
+    const colStopTimes: number[] = [];
+    let runningColDelay = colBaseDelay;
+    let scattersSeen = 0;
+    let isColAnticipating = false;
+
+    for (let c = 0; c < COLS; c++) {
+      if (c > 0) {
+        runningColDelay += isColAnticipating
+          ? colStagger + colAnticipationExtra
+          : colStagger;
+      }
+      colStopTimes.push(runningColDelay);
+      const colScat = initialBoard[c].filter((cell) => cell.symbol.kind === "scatter").length;
+      scattersSeen += colScat;
+      // Anticipate next column once 2+ scatters have landed (or 3 in base game)
+      if (scattersSeen >= 2 && scattersSeen < 4 && c < COLS - 1) {
+        isColAnticipating = true;
+      } else if (scattersSeen >= 4) {
+        isColAnticipating = false;
+      }
+    }
+
+    let revealedScatters = 0;
+    for (let c = 0; c < COLS; c++) {
+      const tCol = setTimeout(() => {
+        setGrid((prev) => {
+          const next = [...prev];
+          next[c] = initialBoard[c];
+          return next;
+        });
+        setSpinningCols((prev) => {
+          const next = [...prev];
+          next[c] = false;
+          return next;
+        });
+        setBouncingCols((prev) => {
+          const next = [...prev];
+          next[c] = true;
+          return next;
+        });
+        const tClr = setTimeout(() => {
+          setBouncingCols((prev) => {
+            const next = [...prev];
+            next[c] = false;
+            return next;
+          });
+        }, 260);
+        timeoutsRef.current.push(tClr);
+
+        const colScat = initialBoard[c].filter((cell) => cell.symbol.kind === "scatter").length;
+        revealedScatters += colScat;
+        if (soundEnabled) {
+          playTone(colScat > 0 ? 640 + c * 50 : 220 + c * 22, colScat > 0 ? 0.13 : 0.05, colScat > 0 ? "triangle" : "sine", colScat > 0 ? 0.065 : 0.035);
+        }
+
+        if (c < COLS - 1 && revealedScatters >= 2 && revealedScatters < 4) {
+          setAnticipationCol(c + 1);
+          if (soundEnabled) playTone(480, 0.2, "sawtooth", 0.03);
+        } else {
+          setAnticipationCol(null);
+        }
+
+        if (c === COLS - 1) {
+          setAnticipationCol(null);
+          triggerOrbLandPulse(initialBoard, false);
+          const startEvalTimer = setTimeout(() => {
+            runTumbleStep();
+          }, dropDelay);
+          timeoutsRef.current.push(startEvalTimer);
+        }
+      }, colStopTimes[c]);
+      timeoutsRef.current.push(tCol);
+    }
   }, [
     isSpinning,
     splashDone,
@@ -1119,10 +1210,22 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
 
             {/* 6 Columns x 5 Rows */}
             <div className="grid grid-cols-6 gap-1 sm:gap-2">
-              {grid.map((column, colIdx) => (
+              {grid.map((column, colIdx) => {
+                const isColSpinning = spinningCols[colIdx];
+                const isColAnticipating = anticipationCol === colIdx && isColSpinning;
+                const isColBouncing = bouncingCols[colIdx];
+                return (
                 <div
                   key={`col-${colIdx}`}
-                  className="flex flex-col gap-1 sm:gap-2 rounded-xl border border-white/10 bg-gradient-to-b from-[#0d1630] via-[#111e3d] to-[#0a1024] p-1 sm:p-1.5"
+                  className={`flex flex-col gap-1 sm:gap-2 rounded-xl border p-1 sm:p-1.5 transition-all duration-300 ${
+                    isColAnticipating
+                      ? "animate-anticipation-col z-20 scale-[1.07] border-amber-300 bg-gradient-to-b from-amber-500/25 via-yellow-400/15 to-amber-600/25"
+                      : "border-white/10 bg-gradient-to-b from-[#0d1630] via-[#111e3d] to-[#0a1024]"
+                  } ${
+                    anticipationCol !== null && anticipationCol !== colIdx
+                      ? "opacity-85"
+                      : ""
+                  } ${isColBouncing ? "animate-reel-stop-bounce" : ""}`}
                 >
                   {column.map((cell, rowIdx) => {
                     const key = `${colIdx}-${rowIdx}`;
@@ -1134,7 +1237,13 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                       <div
                         key={cell.uid}
                         className={`relative flex aspect-square flex-col items-center justify-center transition-all duration-200 select-none ${
-                          cell.isNew ? "animate-tumble-drop" : ""
+                          isColSpinning
+                            ? isColAnticipating
+                              ? "animate-reel-spin-slow"
+                              : "animate-reel-spin"
+                            : cell.isNew
+                            ? "animate-tumble-drop"
+                            : ""
                         } ${
                           sym.kind === "multiplier"
                             ? isOrbLit
@@ -1175,7 +1284,8 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                     );
                   })}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </div>

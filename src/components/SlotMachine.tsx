@@ -398,6 +398,14 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     false,
   ]);
   const [isSpinning, setIsSpinning] = useState<boolean>(false);
+  const [bouncingReels, setBouncingReels] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const [anticipationReel, setAnticipationReel] = useState<number | null>(null);
   const [turboMode, setTurboMode] = useState<boolean>(false);
   const [autoSpin, setAutoSpin] = useState<boolean>(false);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
@@ -789,8 +797,34 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       );
     }, 65);
 
-    const baseDelay = turboMode ? 170 : 460;
-    const stagger = turboMode ? 70 : 200;
+    const baseDelay = turboMode ? 170 : 420;
+    const stagger = turboMode ? 75 : 190;
+    const anticipationExtra = turboMode ? 360 : 920;
+
+    setAnticipationReel(null);
+    setBouncingReels([false, false, false, false, false]);
+
+    // Pre-calculate per-column stop times with 2-SCATTER anticipation slowdown
+    const colStopTimes: number[] = [];
+    const colStartsAnticipation: boolean[] = [false, false, false, false, false];
+    let runningDelay = baseDelay;
+    let preScatterCount = 0;
+    let anticipating = false;
+
+    for (let c = 0; c < 5; c++) {
+      if (c > 0) {
+        runningDelay += anticipating ? stagger + anticipationExtra : stagger;
+      }
+      colStopTimes.push(runningDelay);
+      const colHasScatter = finalGrid[c].some((s) => s.isScatter);
+      if (colHasScatter) preScatterCount += 1;
+      if (preScatterCount === 2 && c < 4) {
+        anticipating = true;
+        colStartsAnticipation[c] = true;
+      } else if (preScatterCount >= 3) {
+        anticipating = false;
+      }
+    }
 
     timeoutsRef.current.forEach(clearTimeout);
     timeoutsRef.current = [];
@@ -860,6 +894,19 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           next[col] = false;
           return next;
         });
+        setBouncingReels((prev) => {
+          const next = [...prev];
+          next[col] = true;
+          return next;
+        });
+        const clearBounce = setTimeout(() => {
+          setBouncingReels((prev) => {
+            const next = [...prev];
+            next[col] = false;
+            return next;
+          });
+        }, 280);
+        timeoutsRef.current.push(clearBounce);
 
         const colScatters: string[] = [];
         const colSpecials: string[] = [];
@@ -882,7 +929,24 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             playScatterChime(revealedScattersCount);
           }
           revealedScattersCount += colScatters.length;
+        } else if (soundEnabled) {
+          playTone(230 + col * 24, 0.05, "sine", 0.035);
         }
+
+        // Trigger or advance 3rd-SCATTER Anticipation (slow spin + golden ZOOM on next reel)
+        if (col < 4 && colStartsAnticipation[col]) {
+          setAnticipationReel(col + 1);
+          if (soundEnabled) {
+            playTone(460, 0.2, "sawtooth", 0.03);
+            const tRise = setTimeout(() => playTone(620, 0.24, "triangle", 0.04), 280);
+            timeoutsRef.current.push(tRise);
+          }
+        } else if (col < 4 && revealedScattersCount === 2) {
+          setAnticipationReel(col + 1);
+        } else {
+          setAnticipationReel(null);
+        }
+
         if (colSpecials.length > 0) {
           setSpecialHitCells((prev) => {
             const next = new Set(prev);
@@ -895,6 +959,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         }
 
         if (col === 4) {
+          setAnticipationReel(null);
           if (spinIntervalRef.current) {
             clearInterval(spinIntervalRef.current);
             spinIntervalRef.current = null;
@@ -1044,7 +1109,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             }
           }
         }
-      }, baseDelay + col * stagger);
+      }, colStopTimes[col]);
 
       timeoutsRef.current.push(t);
     }
@@ -1331,16 +1396,25 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
               {grid.map((column, colIdx) => {
                 const isExpandedColumn = expandedCols.has(colIdx);
+                const isAnticipatingCol =
+                  anticipationReel === colIdx && spinningReels[colIdx];
+                const isBouncingCol = bouncingReels[colIdx];
                 return (
                   <div
                     key={`reel-${colIdx}`}
-                    className={`flex flex-col gap-1.5 sm:gap-2.5 rounded-xl border p-1 sm:p-2 overflow-hidden transition-colors duration-300 ${
-                      isExpandedColumn
+                    className={`flex flex-col gap-1.5 sm:gap-2.5 rounded-xl border p-1 sm:p-2 overflow-hidden transition-all duration-300 ${
+                      isAnticipatingCol
+                        ? "animate-anticipation-col z-20 scale-[1.07] border-amber-300 bg-gradient-to-b from-amber-500/25 via-yellow-400/15 to-amber-600/25"
+                        : isExpandedColumn
                         ? "border-amber-300 bg-gradient-to-b from-amber-500/35 via-yellow-500/20 to-amber-600/35 shadow-[inset_0_0_24px_rgba(251,191,36,0.45)]"
                         : freeSpinsActive
                         ? "border-fuchsia-400/25 bg-gradient-to-b from-[#170e2e] via-[#131736] to-[#0b0d20]"
                         : "border-white/10 bg-gradient-to-b from-[#0d152a] via-[#111c36] to-[#0a1021]"
-                    }`}
+                    } ${
+                      anticipationReel !== null && anticipationReel !== colIdx
+                        ? "opacity-85"
+                        : ""
+                    } ${isBouncingCol ? "animate-reel-stop-bounce" : ""}`}
                   >
                     {column.map((sym, rowIdx) => {
                       const cellKey = `${colIdx}-${rowIdx}`;
@@ -1379,7 +1453,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                           <div
                             className={`flex h-full w-full items-center justify-center ${
                               reelSpinning && !isStickyCube
-                                ? "animate-reel-spin"
+                                ? isAnticipatingCol
+                                  ? "animate-reel-spin-slow"
+                                  : "animate-reel-spin"
                                 : isExpandedColumn
                                 ? "animate-expand-cell"
                                 : isBookOpening
