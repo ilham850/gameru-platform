@@ -11,6 +11,8 @@ export async function GET() {
     ok: true,
     botConfigured: Boolean(getTelegramBotToken()),
     adminsConfigured: getAllowedAdminIds().length,
+    webhookSecretConfigured: Boolean((process.env.TELEGRAM_WEBHOOK_SECRET ?? "").trim()),
+    vercelEnv: process.env.VERCEL_ENV ?? "local",
   });
 }
 

@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       });
       writeAdminStore(store);
 
-      await sendRegistrationNotification({
+      const telegram = await sendRegistrationNotification({
         userId: user.id,
         username: user.username,
         email: user.email,
@@ -78,7 +78,7 @@ export async function POST(request: Request) {
         createdAt: now,
       });
 
-      return NextResponse.json({ ok: true, userId: user.id });
+      return NextResponse.json({ ok: true, userId: user.id, telegram });
     }
 
     if (type === "deposit") {
@@ -119,7 +119,7 @@ export async function POST(request: Request) {
       });
       writeAdminStore(store);
 
-      await sendDepositNotification({
+      const telegram = await sendDepositNotification({
         txId,
         userId: user.id,
         username: user.username,
@@ -133,7 +133,7 @@ export async function POST(request: Request) {
         receiptFileName: currency !== "USD" ? body.receiptFileName : undefined,
       });
 
-      return NextResponse.json({ ok: true, txId });
+      return NextResponse.json({ ok: true, txId, telegram });
     }
 
     if (type === "withdraw") {
@@ -172,7 +172,7 @@ export async function POST(request: Request) {
       });
       writeAdminStore(store);
 
-      await sendWithdrawNotification({
+      const telegram = await sendWithdrawNotification({
         txId,
         userId: user.id,
         username: user.username,
@@ -184,7 +184,7 @@ export async function POST(request: Request) {
         createdAt: now,
       });
 
-      return NextResponse.json({ ok: true, txId });
+      return NextResponse.json({ ok: true, txId, telegram });
     }
 
     return NextResponse.json(

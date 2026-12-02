@@ -16,16 +16,32 @@ const MENU_BTN_BALANCE = "💳 Управление балансом (Balans ida
 const MENU_BTN_BLOCK = "🚫 Блокировка (Blocklamaq)";
 
 export function getTelegramBotToken(): string {
-  return (process.env.TELEGRAM_BOT_TOKEN ?? "").trim();
+  return (
+    process.env.TELEGRAM_BOT_TOKEN ??
+    process.env.TG_BOT_TOKEN ??
+    process.env.BOT_TOKEN ??
+    ""
+  ).trim();
 }
 
 export function getAllowedAdminIds(): string[] {
-  const raw = (process.env.TELEGRAM_ADMIN_IDS ?? "").trim();
-  if (!raw) return [];
-  return raw
-    .split(/[,\s]+/)
-    .map((id) => id.trim())
-    .filter(Boolean);
+  const combined = [
+    process.env.TELEGRAM_ADMIN_IDS ?? "",
+    process.env.TELEGRAM_CHAT_ID ?? "",
+    process.env.TELEGRAM_ADMIN_CHAT_ID ?? "",
+    process.env.ADMIN_CHAT_ID ?? "",
+  ]
+    .join(",")
+    .trim();
+  if (!combined) return [];
+  return Array.from(
+    new Set(
+      combined
+        .split(/[,\s]+/)
+        .map((id) => id.trim())
+        .filter(Boolean)
+    )
+  );
 }
 
 export function isAuthorizedAdmin(userId: number | string | undefined): boolean {
@@ -94,7 +110,9 @@ async function callTelegramApi<T = unknown>(
 ): Promise<{ ok: boolean; result?: T; description?: string }> {
   const token = getTelegramBotToken();
   if (!token) {
-    return { ok: false, description: "TELEGRAM_BOT_TOKEN is not configured" };
+    const msg = "TELEGRAM_BOT_TOKEN is not configured";
+    console.warn(`[GAMERU Telegram] ${method}: ${msg}`);
+    return { ok: false, description: msg };
   }
 
   try {
@@ -102,19 +120,61 @@ async function callTelegramApi<T = unknown>(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      cache: "no-store",
     });
     const data = (await res.json()) as {
       ok: boolean;
       result?: T;
       description?: string;
     };
+    if (!data.ok) {
+      console.error(
+        `[GAMERU Telegram] ${method} failed (HTTP ${res.status}):`,
+        data.description || "Unknown Telegram API error"
+      );
+    }
     return data;
   } catch (err) {
+    const msg = err instanceof Error ? err.message : "Network error";
+    console.error(`[GAMERU Telegram] ${method} network error:`, msg);
     return {
       ok: false,
-      description: err instanceof Error ? err.message : "Network error",
+      description: msg,
     };
   }
+}
+
+export async function getTelegramBotDiagnostics() {
+  const me = await callTelegramApi<{ id: number; username?: string; first_name?: string }>(
+    "getMe",
+    {}
+  );
+  const webhook = await callTelegramApi<{
+    url?: string;
+    has_custom_certificate?: boolean;
+    pending_update_count?: number;
+    last_error_message?: string;
+    last_error_date?: number;
+  }>("getWebhookInfo", {});
+  return { me, webhook };
+}
+
+export async function configureTelegramWebhook(webhookUrl: string, secretToken?: string) {
+  const setRes = await callTelegramApi("setWebhook", {
+    url: webhookUrl,
+    allowed_updates: ["message", "callback_query"],
+    ...(secretToken ? { secret_token: secretToken } : {}),
+  });
+  const cmdRes = await callTelegramApi("setMyCommands", {
+    commands: [
+      { command: "start", description: "Открыть панель администратора" },
+      { command: "artir", description: "Пополнить баланс: /artir <ID> <сумма> <валюта>" },
+      { command: "cixart", description: "Списать баланс: /cixart <ID> <сумма> <валюта>" },
+      { command: "sifirla", description: "Обнулить все балансы: /sifirla <ID>" },
+      { command: "point", description: "Изменить point: /point <ID> +N|-N" },
+    ],
+  });
+  return { setRes, cmdRes };
 }
 
 export async function sendTelegramMessage(
@@ -220,14 +280,40 @@ export async function answerTelegramCallback(
   });
 }
 
-async function broadcastToAdmins(
+export interface TelegramDeliveryResult {
+  sent: number;
+  failed: number;
+  errors: string[];
+}
+
+export async function broadcastToAdmins(
   text: string,
   replyMarkup?: Record<string, unknown>
-) {
+): Promise<TelegramDeliveryResult> {
   const admins = getAllowedAdminIds();
+  if (admins.length === 0) {
+    const msg = "TELEGRAM_ADMIN_IDS / TELEGRAM_CHAT_ID is not configured";
+    console.warn(`[GAMERU Telegram] broadcastToAdmins: ${msg}`);
+    return { sent: 0, failed: 1, errors: [msg] };
+  }
+
+  let sent = 0;
+  let failed = 0;
+  const errors: string[] = [];
+
   await Promise.all(
-    admins.map((adminId) => sendTelegramMessage(adminId, text, replyMarkup))
+    admins.map(async (adminId) => {
+      const res = await sendTelegramMessage(adminId, text, replyMarkup);
+      if (res.ok) {
+        sent += 1;
+      } else {
+        failed += 1;
+        errors.push(`chat ${adminId}: ${res.description || "unknown error"}`);
+      }
+    })
   );
+
+  return { sent, failed, errors };
 }
 
 // ---------- LIVE ADMIN NOTIFICATIONS ----------
@@ -253,7 +339,7 @@ export async function sendRegistrationNotification(payload: {
     `🕒 <b>Дата и время:</b> ${escapeHtml(payload.createdAt)}`,
   ].filter(Boolean);
 
-  await broadcastToAdmins(lines.join("\n"), {
+  return broadcastToAdmins(lines.join("\n"), {
     inline_keyboard: [
       [
         {
@@ -315,6 +401,14 @@ export async function sendDepositNotification(payload: {
   // Send real receipt photo via Telegram sendPhoto for card deposits (RUB / AZN)
   if (payload.receiptDataUrl && payload.currency !== "USD") {
     const admins = getAllowedAdminIds();
+    if (admins.length === 0) {
+      const msg = "TELEGRAM_ADMIN_IDS / TELEGRAM_CHAT_ID is not configured";
+      console.warn(`[GAMERU Telegram] sendDepositNotification: ${msg}`);
+      return { sent: 0, failed: 1, errors: [msg] };
+    }
+    let sent = 0;
+    let failed = 0;
+    const errors: string[] = [];
     await Promise.all(
       admins.map(async (adminId) => {
         const photoRes = await sendTelegramPhoto(
@@ -324,15 +418,27 @@ export async function sendDepositNotification(payload: {
           caption,
           markup
         );
-        if (!photoRes.ok) {
-          await sendTelegramMessage(adminId, caption, markup);
+        if (photoRes.ok) {
+          sent += 1;
+        } else {
+          console.warn(
+            `[GAMERU Telegram] sendPhoto failed for ${adminId}, falling back to sendMessage:`,
+            photoRes.description
+          );
+          const fallbackRes = await sendTelegramMessage(adminId, caption, markup);
+          if (fallbackRes.ok) {
+            sent += 1;
+          } else {
+            failed += 1;
+            errors.push(`chat ${adminId}: ${fallbackRes.description || "unknown error"}`);
+          }
         }
       })
     );
-    return;
+    return { sent, failed, errors };
   }
 
-  await broadcastToAdmins(caption, markup);
+  return broadcastToAdmins(caption, markup);
 }
 
 export async function sendWithdrawNotification(payload: {
@@ -358,7 +464,7 @@ export async function sendWithdrawNotification(payload: {
     `🕒 <b>Время:</b> ${escapeHtml(payload.createdAt)}`,
   ];
 
-  await broadcastToAdmins(lines.join("\n"), {
+  return broadcastToAdmins(lines.join("\n"), {
     inline_keyboard: [
       [
         {

@@ -204,7 +204,11 @@ export function writeAdminStore(data: AdminStoreData): void {
   if (data.transactions.length > 500) {
     data.transactions = data.transactions.slice(0, 500);
   }
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf8");
+  try {
+    fs.writeFileSync(filePath, JSON.stringify(data, null, 2), "utf8");
+  } catch (err) {
+    console.warn("[GAMERU adminStore] writeAdminStore skipped:", err instanceof Error ? err.message : err);
+  }
 }
 
 export function formatRuDateTime(date = new Date()): string {
