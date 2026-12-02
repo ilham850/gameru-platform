@@ -1306,29 +1306,27 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 : "border-amber-400/40 shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_0_40px_rgba(0,0,0,0.85)]"
             }`}
           >
-            {/* Retrigger or Win / Expansion Pill */}
-            {(retriggerBanner || (statusMessage && !isSpinning)) && (
-              <div className="pointer-events-none mb-2.5 flex flex-wrap items-center justify-center gap-2">
-                {retriggerBanner && (
-                  <div className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-300 bg-gradient-to-r from-fuchsia-500 to-amber-400 px-4 py-1 text-xs sm:text-sm font-black tracking-wide text-slate-950 shadow-lg">
-                    <Sparkles className="h-4 w-4" />
-                    {retriggerBanner}
-                  </div>
-                )}
-                {statusMessage && !isSpinning && (
-                  <div
-                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-1 text-xs sm:text-sm font-black tracking-wide shadow-lg ${
-                      expandedCols.size > 0 || isBigWin
-                        ? "border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 text-slate-950"
-                        : "border-emerald-400/50 bg-emerald-500/20 text-emerald-300"
-                    }`}
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    {statusMessage}
-                  </div>
-                )}
-              </div>
-            )}
+            {/* Fixed-height Status / Retrigger / Win Slot (prevents any vertical layout shift during spin) */}
+            <div className="pointer-events-none mb-2 flex h-8 sm:h-9 items-center justify-center gap-2 overflow-hidden">
+              {retriggerBanner && (
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-300 bg-gradient-to-r from-fuchsia-500 to-amber-400 px-3.5 py-1 text-[11px] sm:text-xs font-black tracking-wide text-slate-950 shadow-lg whitespace-nowrap">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {retriggerBanner}
+                </div>
+              )}
+              {statusMessage && !isSpinning && (
+                <div
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1 text-[11px] sm:text-xs font-black tracking-wide shadow-lg whitespace-nowrap truncate max-w-full ${
+                    expandedCols.size > 0 || isBigWin
+                      ? "border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-300 to-orange-400 text-slate-950"
+                      : "border-emerald-400/50 bg-emerald-500/20 text-emerald-300"
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{statusMessage}</span>
+                </div>
+              )}
+            </div>
 
             <div className="grid grid-cols-5 gap-1.5 sm:gap-2.5">
               {grid.map((column, colIdx) => {
@@ -1336,9 +1334,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 return (
                   <div
                     key={`reel-${colIdx}`}
-                    className={`flex flex-col gap-1.5 sm:gap-2.5 rounded-xl border p-1 sm:p-2 overflow-hidden transition-all duration-300 ${
+                    className={`flex flex-col gap-1.5 sm:gap-2.5 rounded-xl border p-1 sm:p-2 overflow-hidden transition-colors duration-300 ${
                       isExpandedColumn
-                        ? "border-amber-300 bg-gradient-to-b from-amber-500/35 via-yellow-500/20 to-amber-600/35 shadow-[0_0_30px_rgba(251,191,36,0.5)]"
+                        ? "border-amber-300 bg-gradient-to-b from-amber-500/35 via-yellow-500/20 to-amber-600/35 shadow-[inset_0_0_24px_rgba(251,191,36,0.45)]"
                         : freeSpinsActive
                         ? "border-fuchsia-400/25 bg-gradient-to-b from-[#170e2e] via-[#131736] to-[#0b0d20]"
                         : "border-white/10 bg-gradient-to-b from-[#0d152a] via-[#111c36] to-[#0a1021]"
@@ -1359,35 +1357,48 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                       return (
                         <div
                           key={cellKey}
-                          className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border p-1 sm:p-1.5 transition-all duration-200 select-none ${
+                          className={`relative flex aspect-square w-full flex-col items-center justify-center overflow-hidden rounded-xl border p-1 sm:p-1.5 transition-colors duration-200 select-none ${
                             isExpandedColumn
-                              ? "animate-expand-cell border-amber-300 bg-gradient-to-br from-amber-400/40 via-yellow-300/25 to-amber-500/35 z-20"
+                              ? "border-amber-300 bg-gradient-to-br from-amber-400/40 via-yellow-300/25 to-amber-500/35"
                               : isStickyCube
-                              ? "border-cyan-300 bg-gradient-to-br from-cyan-500/35 via-sky-500/25 to-indigo-600/35 shadow-[0_0_24px_rgba(34,211,238,0.65),inset_0_0_16px_rgba(34,211,238,0.4)] z-20"
+                              ? "border-cyan-300 bg-gradient-to-br from-cyan-500/30 via-sky-500/20 to-indigo-600/30 shadow-[inset_0_0_22px_rgba(34,211,238,0.65)]"
                               : isSpecialHit && specialCharged
-                              ? "animate-special-charged border-amber-200 bg-gradient-to-br from-amber-400/50 via-yellow-300/35 to-amber-500/45 z-20"
+                              ? "animate-special-charged border-amber-200 bg-gradient-to-br from-amber-400/50 via-yellow-300/35 to-amber-500/45"
                               : isSpecialHit
-                              ? "animate-special-land border-amber-300/90 bg-gradient-to-br from-amber-500/35 via-yellow-400/20 to-amber-600/30 z-10"
+                              ? "animate-special-land border-amber-300/90 bg-gradient-to-br from-amber-500/35 via-yellow-400/20 to-amber-600/30"
                               : isBookOpening
-                              ? "animate-book-open border-amber-200 bg-gradient-to-br from-amber-400/45 via-yellow-300/30 to-fuchsia-500/40 z-20"
+                              ? "border-amber-200 bg-gradient-to-br from-amber-400/45 via-yellow-300/30 to-fuchsia-500/40 shadow-[inset_0_0_24px_rgba(253,224,71,0.75)]"
                               : isScatterHit
-                              ? "animate-scatter-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-fuchsia-500/25 to-yellow-500/30 z-20"
+                              ? "animate-scatter-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-fuchsia-500/25 to-yellow-500/30"
                               : isWinning
-                              ? "animate-win-cell border-amber-400 bg-gradient-to-br from-amber-500/30 via-yellow-500/15 to-sky-500/25 z-10"
+                              ? "animate-win-cell border-amber-400 bg-gradient-to-br from-amber-500/30 via-yellow-500/15 to-sky-500/25"
                               : "border-white/5 bg-[#090f20]/85"
-                          } ${reelSpinning && !isStickyCube ? "animate-reel-spin" : ""}`}
+                          }`}
                         >
-                          {sym.imageSrc ? (
-                            <img
-                              src={sym.imageSrc}
-                              alt={sym.label}
-                              className="h-[84%] w-[84%] object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)] pointer-events-none select-none"
-                            />
-                          ) : (
-                            <span className="text-3xl sm:text-5xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)]">
-                              {sym.icon}
-                            </span>
-                          )}
+                          {/* Inner Symbol Container: spin/book/expand animations stay strictly INSIDE the fixed cell */}
+                          <div
+                            className={`flex h-full w-full items-center justify-center ${
+                              reelSpinning && !isStickyCube
+                                ? "animate-reel-spin"
+                                : isExpandedColumn
+                                ? "animate-expand-cell"
+                                : isBookOpening
+                                ? "animate-book-open"
+                                : ""
+                            }`}
+                          >
+                            {sym.imageSrc ? (
+                              <img
+                                src={sym.imageSrc}
+                                alt={sym.label}
+                                className="h-[84%] w-[84%] object-contain drop-shadow-[0_6px_12px_rgba(0,0,0,0.65)] pointer-events-none select-none"
+                              />
+                            ) : (
+                              <span className="text-3xl sm:text-5xl drop-shadow-[0_6px_12px_rgba(0,0,0,0.6)]">
+                                {sym.icon}
+                              </span>
+                            )}
+                          </div>
 
                           {isStickyCube && !isExpandedColumn ? (
                             <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-cyan-400 to-sky-400 px-1 sm:px-1.5 py-0.5 text-[6px] sm:text-[8px] font-black uppercase tracking-wider text-slate-950 shadow whitespace-nowrap">

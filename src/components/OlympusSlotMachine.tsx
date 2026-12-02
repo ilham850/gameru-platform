@@ -948,15 +948,15 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
               </div>
             )}
 
-            {/* Status / Tumble / Multiplier Banner */}
-            {statusMessage && (
-              <div className="pointer-events-none mb-2 flex items-center justify-center">
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 px-3.5 py-1 text-[11px] sm:text-xs font-black text-slate-950 shadow-lg">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  {statusMessage}
+            {/* Fixed-height Status / Tumble / Multiplier Banner */}
+            <div className="pointer-events-none mb-2 flex h-7 sm:h-8 items-center justify-center overflow-hidden">
+              {statusMessage && (
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 px-3.5 py-1 text-[11px] sm:text-xs font-black text-slate-950 shadow-lg whitespace-nowrap truncate max-w-full">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{statusMessage}</span>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
 
             {/* 6 Columns x 5 Rows */}
             <div className="grid grid-cols-6 gap-1 sm:gap-2">
