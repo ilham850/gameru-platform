@@ -165,52 +165,10 @@ const STORAGE_KEY_DEPOSIT_CURRENCY = "gameru_deposit_currency_v1";
 const STORAGE_KEY_USER = "gameru_user_profile_v3";
 const STORAGE_KEY_ACCOUNTS = "gameru_registered_accounts";
 const STORAGE_KEY_TRANSACTIONS = "gameru_transactions_v1";
-const STORAGE_KEY_NOTIFICATIONS = "gameru_notifications_v1";
+const STORAGE_KEY_NOTIFICATIONS = "gameru_notifications_v2";
 
 const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
-  // Left column: Персональные акции / Sənə özəl aksiyalar
-  {
-    id: "notif-pers-1",
-    category: "personal",
-    title: "Персональный бонус +150% и 50 FS",
-    message:
-      "Активируйте индивидуальное предложение к следующему депозиту и получите 50 фриспинов в GOLDEN OLYMPUS.",
-    createdAt: "Сегодня, 14:40",
-    read: false,
-    status: "info",
-    badgeText: "VIP ОФФЕР",
-    actionLabel: "Пополнить с бонусом",
-    actionType: "deposit",
-  },
-  {
-    id: "notif-pers-2",
-    category: "personal",
-    title: "Еженедельный VIP-кэшбэк 15%",
-    message:
-      "Для вашего профиля GOLD VIP доступен повышенный возврат до 15% без скрытых условий.",
-    createdAt: "Сегодня, 11:20",
-    read: false,
-    status: "info",
-    badgeText: "GOLD VIP",
-    actionLabel: "К акциям",
-    actionType: "promotions",
-  },
-  {
-    id: "notif-pers-3",
-    category: "personal",
-    title: "Подарок в Book of Gameru",
-    message:
-      "Специальный режим 10 Free Spins с расширяющимся символом ждёт вас на барабанах.",
-    createdAt: "Вчера, 21:15",
-    read: true,
-    status: "info",
-    badgeText: "БОНУС",
-    actionLabel: "Открыть слот",
-    actionType: "game",
-    actionHref: "/game/book-of-gameru",
-  },
-
-  // Middle column: Общие
+  // Only game news / novelties (новинки и обновления игр) in Middle column: Общие
   {
     id: "notif-gen-1",
     category: "general",
@@ -226,72 +184,18 @@ const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
     actionHref: "/game/golden-olympus",
   },
   {
-    id: "notif-gen-2",
-    category: "general",
-    title: "Турнир недели • Призовой фонд 500 000 ₽",
-    message:
-      "Делайте спины в любимых слотах GAMERU и поднимайтесь в таблице лидеров за денежными призами.",
-    createdAt: "Сегодня, 10:00",
-    read: false,
-    status: "info",
-    badgeText: "АКЦИЯ",
-    actionLabel: "Смотреть акции",
-    actionType: "promotions",
-  },
-  {
     id: "notif-gen-3",
     category: "general",
     title: "Новый режим COSMIC CUBES",
     message:
       "Ловите 3+ Космических куба для запуска 7 Free Spins с расширяющимся символом и липкими Wild-кубами.",
     createdAt: "Вчера, 18:30",
-    read: true,
+    read: false,
     status: "info",
-    badgeText: "ОБНОВЛЕНИЕ",
+    badgeText: "НОВИНКА",
     actionLabel: "Открыть слот",
     actionType: "game",
     actionHref: "/game/cosmic-cubes",
-  },
-
-  // Right column: Депозиты и выводы
-  {
-    id: "notif-fin-1",
-    category: "finance",
-    title: "Депозит зачислен • +5 000,00 ₽",
-    message:
-      "Пополнение через Альфа-Банк (Карта) успешно подтверждено и зачислено на ваш баланс.",
-    createdAt: "Сегодня, 14:12",
-    read: false,
-    status: "success",
-    badgeText: "Успешно",
-    actionLabel: "Открыть кассу",
-    actionType: "deposit",
-  },
-  {
-    id: "notif-fin-2",
-    category: "finance",
-    title: "Вывод одобрен • 12 500,00 ₽",
-    message:
-      "Заявка на вывод средств подтверждена финансовым отделом и отправлена на указанные реквизиты.",
-    createdAt: "Сегодня, 12:45",
-    read: false,
-    status: "success",
-    badgeText: "Одобрен",
-    actionLabel: "История операций",
-    actionType: "deposit",
-  },
-  {
-    id: "notif-fin-3",
-    category: "finance",
-    title: "Заявка на вывод принята • 250,00 $",
-    message:
-      "Заявка на вывод через USDT (TON) принята в обработку. Среднее время зачисления — до 15 минут.",
-    createdAt: "Вчера, 22:08",
-    read: true,
-    status: "processing",
-    badgeText: "В обработке",
-    actionLabel: "Проверить статус",
-    actionType: "deposit",
   },
 ];
 
@@ -732,6 +636,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       };
       setAccounts((prev) => [...prev, newAcc]);
       setBalanceRub(0);
+      setTransactions([]);
+      setNotifications(DEFAULT_NOTIFICATIONS.map((item) => ({ ...item })));
       setUser({
         id: newUserId,
         isLoggedIn: true,
