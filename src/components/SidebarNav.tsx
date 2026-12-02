@@ -9,7 +9,6 @@ const SIDEBAR_ITEMS: {
   key: NavSection;
   label: string;
   buttonSrc: string;
-  isBlankOverlay?: boolean;
 }[] = [
   {
     key: "SLOTS",
@@ -24,8 +23,7 @@ const SIDEBAR_ITEMS: {
   {
     key: "PROMOTIONS",
     label: "АКЦИИ",
-    buttonSrc: "/buttons/nav_blank.png",
-    isBlankOverlay: true,
+    buttonSrc: "/buttons/nav_promo.png",
   },
 ];
 
@@ -195,19 +193,6 @@ export default function SidebarNav() {
                   draggable={false}
                   className="w-full h-auto object-contain pointer-events-none select-none"
                 />
-                {item.isBlankOverlay && (
-                  <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2.5 px-4">
-                    <img
-                      src="/buttons/icon_promo.png"
-                      alt=""
-                      draggable={false}
-                      className="h-9 w-9 shrink-0 object-contain drop-shadow-[0_2px_8px_rgba(251,191,36,0.5)]"
-                    />
-                    <span className="bg-gradient-to-b from-[#fff7cc] via-[#fde047] to-[#ca8a04] bg-clip-text text-lg font-black uppercase tracking-wider text-transparent drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">
-                      АКЦИИ
-                    </span>
-                  </span>
-                )}
               </button>
             );
           })}
