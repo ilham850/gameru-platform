@@ -139,7 +139,12 @@ interface CasinoContextValue {
   toggleSidebar: () => void;
   winners: TopWinner[];
   transactions: TransactionRecord[];
-  addTransaction: (tx: Omit<TransactionRecord, "id" | "createdAt">) => void;
+  addTransaction: (
+    tx: Omit<TransactionRecord, "id" | "createdAt"> & {
+      receiptDataUrl?: string;
+      receiptFileName?: string;
+    }
+  ) => void;
   depositModalOpen: boolean;
   setDepositModalOpen: (open: boolean) => void;
   cashierTab: CashierTab;
@@ -421,7 +426,12 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addTransaction = useCallback(
-    (tx: Omit<TransactionRecord, "id" | "createdAt">) => {
+    (
+      tx: Omit<TransactionRecord, "id" | "createdAt"> & {
+        receiptDataUrl?: string;
+        receiptFileName?: string;
+      }
+    ) => {
       const now = new Date();
       const createdAt = now.toLocaleString("ru-RU", {
         day: "2-digit",
@@ -430,8 +440,9 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         minute: "2-digit",
       });
       const txId = `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      const { receiptDataUrl, receiptFileName, ...txFields } = tx;
       const record: TransactionRecord = {
-        ...tx,
+        ...txFields,
         id: txId,
         createdAt,
       };
@@ -445,7 +456,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       const rate = CURRENCIES[tx.currency].rateFromRub;
       const estimatedBalanceAfter = Number((balanceRub * rate).toFixed(2));
 
-      // Send live Telegram Admin notification (idempotent via eventId)
+      // Send live Telegram Admin notification (idempotent via eventId, with receipt photo for card deposits)
       fetch("/api/events/notify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -462,6 +473,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
           destination: tx.destination,
           balanceAfter: estimatedBalanceAfter,
           status: tx.status,
+          receiptDataUrl: tx.currency !== "USD" ? receiptDataUrl : undefined,
+          receiptFileName: tx.currency !== "USD" ? receiptFileName : undefined,
         }),
       }).catch(() => {
         // non-blocking

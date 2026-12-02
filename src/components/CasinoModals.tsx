@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   X,
   CheckCircle2,
@@ -17,6 +17,9 @@ import {
   ArrowUpRight,
   History,
   Lock,
+  Upload,
+  ImageIcon,
+  Trash2,
 } from "lucide-react";
 import {
   type CurrencyCode,
@@ -141,6 +144,9 @@ export default function CasinoModals() {
   const [copied, setCopied] = useState<boolean>(false);
   const [lastCardCurrency, setLastCardCurrency] = useState<"RUB" | "AZN">("RUB");
   const [isSubmittingWithdraw, setIsSubmittingWithdraw] = useState<boolean>(false);
+  const [receiptDataUrl, setReceiptDataUrl] = useState<string | null>(null);
+  const [receiptFileName, setReceiptFileName] = useState<string>("");
+  const receiptInputRef = useRef<HTMLInputElement | null>(null);
 
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
   const [loginIdentifier, setLoginIdentifier] = useState("");
@@ -169,12 +175,49 @@ export default function CasinoModals() {
     }
   }, [depositModalOpen, cashierTab, currency, depositCurrency, setCurrency]);
 
-  // Keep amount field clean/empty when switching currency or tab
+  // Keep amount field & receipt clean when switching currency or tab
   useEffect(() => {
     setCashierError(null);
     setCopied(false);
     setAmountInput("");
+    setReceiptDataUrl(null);
+    setReceiptFileName("");
+    if (receiptInputRef.current) {
+      receiptInputRef.current.value = "";
+    }
   }, [currency, cashierTab, depositModalOpen]);
+
+  const isCardDeposit = cashierTab === "deposit" && !isQrSelected;
+
+  const handleReceiptFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setCashierError("Пожалуйста, выберите изображение чека (JPG, PNG, WEBP).");
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      setCashierError("Размер файла чека не должен превышать 8 МБ.");
+      return;
+    }
+    setCashierError(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setReceiptDataUrl(reader.result);
+        setReceiptFileName(file.name);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const clearReceiptFile = () => {
+    setReceiptDataUrl(null);
+    setReceiptFileName("");
+    if (receiptInputRef.current) {
+      receiptInputRef.current.value = "";
+    }
+  };
 
   const handleSelectCardMethod = () => {
     if (cashierTab === "withdraw" && depositCurrency === "USD") {
@@ -256,6 +299,12 @@ export default function CasinoModals() {
       return;
     }
 
+    // Mandatory receipt photo ONLY for card deposits (RUB / AZN), never for USD
+    if (isCardDeposit && !receiptDataUrl) {
+      setCashierError("Пожалуйста, прикрепите фото чека/квитанции об оплате картой.");
+      return;
+    }
+
     addBalance(numeric);
     addTransaction({
       type: "deposit",
@@ -265,9 +314,12 @@ export default function CasinoModals() {
       methodLabel: channel.providerName,
       destination: channel.requisitDisplay,
       status: "Зачислено",
+      receiptDataUrl: isCardDeposit ? receiptDataUrl ?? undefined : undefined,
+      receiptFileName: isCardDeposit ? receiptFileName || undefined : undefined,
     });
 
     setAmountInput("");
+    clearReceiptFile();
     setCashierSuccess(
       `Депозит ${formatLimit(numeric, channel)} успешно зачислен на баланс!`
     );
@@ -779,6 +831,66 @@ export default function CasinoModals() {
                       <p className="text-[11px] leading-relaxed text-sky-300/90">
                         {channel.note}
                       </p>
+                    )}
+
+                    {/* Card-only Receipt / Check Upload Block (strictly RUB / AZN, hidden for USD) */}
+                    {isCardDeposit && (
+                      <div className="pt-1 border-t border-white/10 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-bold text-slate-200">
+                            Квитанция / чек об оплате картой{" "}
+                            <span className="text-amber-300">*</span>
+                          </span>
+                          <span className="text-[10px] text-slate-400">
+                            JPG / PNG до 8 МБ
+                          </span>
+                        </div>
+
+                        <input
+                          ref={receiptInputRef}
+                          type="file"
+                          accept="image/*"
+                          onChange={handleReceiptFileChange}
+                          className="hidden"
+                        />
+
+                        {receiptDataUrl ? (
+                          <div className="flex items-center gap-3 rounded-xl border border-emerald-400/35 bg-emerald-500/10 p-2.5">
+                            <img
+                              src={receiptDataUrl}
+                              alt="Предпросмотр чека"
+                              className="h-12 w-12 shrink-0 rounded-lg border border-white/15 object-cover"
+                            />
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs font-extrabold text-emerald-200">
+                                {receiptFileName || "Чек прикреплён"}
+                              </p>
+                              <p className="text-[10px] text-emerald-300/80">
+                                Фото чека будет отправлено на проверку
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={clearReceiptFile}
+                              aria-label="Удалить чек"
+                              title="Удалить чек"
+                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-400/30 bg-rose-500/15 text-rose-300 transition hover:bg-rose-500/25 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => receiptInputRef.current?.click()}
+                            className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-amber-400/45 bg-amber-400/5 px-3 py-3 text-xs font-extrabold text-amber-200 transition hover:border-amber-300 hover:bg-amber-400/12 cursor-pointer"
+                          >
+                            <Upload className="h-4 w-4 text-amber-300 shrink-0" />
+                            <span>Прикрепить фото чека / квитанции</span>
+                            <ImageIcon className="h-3.5 w-3.5 text-amber-300/75 shrink-0" />
+                          </button>
+                        )}
+                      </div>
                     )}
                   </div>
                 )}

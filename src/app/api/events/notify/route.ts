@@ -33,6 +33,8 @@ export async function POST(request: Request) {
       destination?: string;
       balanceAfter?: number;
       status?: string;
+      receiptDataUrl?: string;
+      receiptFileName?: string;
     };
 
     const { type, eventId } = body;
@@ -129,6 +131,8 @@ export async function POST(request: Request) {
         balanceAfter,
         status,
         createdAt: now,
+        receiptDataUrl: currency !== "USD" ? body.receiptDataUrl : undefined,
+        receiptFileName: currency !== "USD" ? body.receiptFileName : undefined,
       });
 
       return NextResponse.json({ ok: true, txId });

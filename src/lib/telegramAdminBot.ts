@@ -131,6 +131,52 @@ export async function sendTelegramMessage(
   });
 }
 
+export async function sendTelegramPhoto(
+  chatId: string | number,
+  photoDataUrl: string,
+  filename: string,
+  caption: string,
+  replyMarkup?: Record<string, unknown>
+): Promise<{ ok: boolean; description?: string }> {
+  const token = getTelegramBotToken();
+  if (!token) {
+    return { ok: false, description: "TELEGRAM_BOT_TOKEN is not configured" };
+  }
+
+  const match = photoDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (!match) {
+    return { ok: false, description: "Invalid image data URL" };
+  }
+
+  try {
+    const mimeType = match[1];
+    const base64Data = match[2];
+    const bytes = Buffer.from(base64Data, "base64");
+    const blob = new Blob([bytes], { type: mimeType });
+
+    const form = new FormData();
+    form.append("chat_id", String(chatId));
+    form.append("photo", blob, filename || "receipt.jpg");
+    form.append("caption", caption.slice(0, 1024));
+    form.append("parse_mode", "HTML");
+    if (replyMarkup) {
+      form.append("reply_markup", JSON.stringify(replyMarkup));
+    }
+
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+      method: "POST",
+      body: form,
+    });
+    const data = (await res.json()) as { ok: boolean; description?: string };
+    return data;
+  } catch (err) {
+    return {
+      ok: false,
+      description: err instanceof Error ? err.message : "sendPhoto network error",
+    };
+  }
+}
+
 export async function editTelegramMessage(
   chatId: string | number,
   messageId: number,
@@ -214,6 +260,8 @@ export async function sendDepositNotification(payload: {
   balanceAfter: number;
   status: string;
   createdAt: string;
+  receiptDataUrl?: string;
+  receiptFileName?: string;
 }) {
   const lines = [
     "💰 <b>Депозит (Depozit)</b>",
@@ -227,7 +275,8 @@ export async function sendDepositNotification(payload: {
     `🕒 <b>Время:</b> ${escapeHtml(payload.createdAt)}`,
   ];
 
-  await broadcastToAdmins(lines.join("\n"), {
+  const caption = lines.join("\n");
+  const markup = {
     inline_keyboard: [
       [
         {
@@ -240,7 +289,29 @@ export async function sendDepositNotification(payload: {
         },
       ],
     ],
-  });
+  };
+
+  // Send real receipt photo via Telegram sendPhoto for card deposits (RUB / AZN)
+  if (payload.receiptDataUrl && payload.currency !== "USD") {
+    const admins = getAllowedAdminIds();
+    await Promise.all(
+      admins.map(async (adminId) => {
+        const photoRes = await sendTelegramPhoto(
+          adminId,
+          payload.receiptDataUrl!,
+          payload.receiptFileName || `receipt_${payload.txId}.jpg`,
+          caption,
+          markup
+        );
+        if (!photoRes.ok) {
+          await sendTelegramMessage(adminId, caption, markup);
+        }
+      })
+    );
+    return;
+  }
+
+  await broadcastToAdmins(caption, markup);
 }
 
 export async function sendWithdrawNotification(payload: {
