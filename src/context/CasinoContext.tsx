@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import {
   GAMES,
   INITIAL_TOP_WINNERS,
@@ -397,6 +397,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [userBonuses, setUserBonuses] = useState<UserBonusItem[]>([]);
   const [points, setPoints] = useState<number>(0);
   const [promoFs, setPromoFs] = useState<PromoFreeSpinsState | null>(null);
+  const promoFsHydratedRef = useRef<boolean>(false);
   const lastBetTsRef = React.useRef<number>(0);
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
   const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
@@ -472,22 +473,27 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
           setPoints(parsedPoints);
         }
       }
-      const savedPromoFs = localStorage.getItem(STORAGE_KEY_PROMO_FS);
+      const savedUser = localStorage.getItem(STORAGE_KEY_USER);
+      let hydratedUserId = DEFAULT_USER.id;
+      if (savedUser) {
+        const parsedUser = JSON.parse(savedUser) as Partial<UserProfile>;
+        hydratedUserId = parsedUser.id || DEFAULT_USER.id;
+        setUser({
+          ...DEFAULT_USER,
+          ...parsedUser,
+          id: hydratedUserId,
+        });
+      }
+      const savedPromoFs =
+        localStorage.getItem(`gameru_promo_fs_user_${hydratedUserId}`) ||
+        localStorage.getItem(STORAGE_KEY_PROMO_FS);
       if (savedPromoFs) {
         const parsedFs = JSON.parse(savedPromoFs) as PromoFreeSpinsState | null;
         if (parsedFs && typeof parsedFs.packageSpins === "number") {
           setPromoFs(parsedFs);
         }
       }
-      const savedUser = localStorage.getItem(STORAGE_KEY_USER);
-      if (savedUser) {
-        const parsedUser = JSON.parse(savedUser) as Partial<UserProfile>;
-        setUser({
-          ...DEFAULT_USER,
-          ...parsedUser,
-          id: parsedUser.id || DEFAULT_USER.id,
-        });
-      }
+      promoFsHydratedRef.current = true;
       const savedAccounts = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
       if (savedAccounts) {
         setAccounts(JSON.parse(savedAccounts));
@@ -583,16 +589,35 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [points]);
 
   useEffect(() => {
+    if (!promoFsHydratedRef.current) return;
     try {
+      const userFsKey = `gameru_promo_fs_user_${user.id}`;
       if (promoFs) {
-        localStorage.setItem(STORAGE_KEY_PROMO_FS, JSON.stringify(promoFs));
+        const raw = JSON.stringify(promoFs);
+        localStorage.setItem(STORAGE_KEY_PROMO_FS, raw);
+        localStorage.setItem(userFsKey, raw);
       } else {
         localStorage.removeItem(STORAGE_KEY_PROMO_FS);
+        localStorage.removeItem(userFsKey);
       }
     } catch {
       // ignore
     }
-  }, [promoFs]);
+
+    // Persist active FS state on server so F5 reload / re-login always restores remaining FS & wager progress
+    if (user.isLoggedIn && user.id) {
+      fetch("/api/user/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          userId: user.id,
+          username: user.username,
+          email: user.email,
+          promoFs,
+        }),
+      }).catch(() => {});
+    }
+  }, [promoFs, user.isLoggedIn, user.id, user.username, user.email]);
 
   const activeDepositBonusStage = useMemo<DepositBonusStage | null>(() => {
     if (confirmedDepositsCount === 0) return DEPOSIT_BONUS_STAGES[0]; // 1st: 100% + 70 FS
@@ -1400,6 +1425,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
           ok?: boolean;
           isBlocked?: boolean;
           blockReason?: string | null;
+          promoFs?: PromoFreeSpinsState | null;
           adjustments?: {
             delta: number;
             currency: CurrencyCode;
@@ -1426,6 +1452,11 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
 
         setIsAccountBlocked(Boolean(data.isBlocked));
         setAccountBlockReason(data.blockReason ?? null);
+
+        // Restore server-persisted FS package if local state is empty (e.g. after re-login or reload)
+        if (data.promoFs && data.promoFs.status !== "completed") {
+          setPromoFs((prev) => prev ?? data.promoFs ?? null);
+        }
 
         if (Array.isArray(data.txStatusUpdates) && data.txStatusUpdates.length > 0) {
           setTransactions((prev) =>

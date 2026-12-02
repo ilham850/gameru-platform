@@ -559,6 +559,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
     addBalance,
     recordSpinStats,
     setDepositModalOpen,
+    user,
     promoFs,
     canUseBonusBuy,
   } = useCasino();
@@ -630,6 +631,66 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
   const musicIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const spinTimeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const spinIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const wwFsHydratedRef = useRef<boolean>(false);
+
+  const wwFsStorageKey = useMemo(
+    () => `gameru_ww_fs_${user.isLoggedIn ? user.id : "guest"}`,
+    [user.isLoggedIn, user.id]
+  );
+
+  // Restore active in-game Wild West Wonders FREESPIN round on F5 reload
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(wwFsStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as {
+          isFreeSpinMode?: boolean;
+          freeSpinsLeft?: number;
+          freeSpinTotalWin?: number;
+          stickyWilds?: Record<string, number>;
+          betIndex?: number;
+        };
+        if (parsed.isFreeSpinMode && (parsed.freeSpinsLeft ?? 0) > 0) {
+          setIsFreeSpinMode(true);
+          setFreeSpinsLeft(parsed.freeSpinsLeft ?? 0);
+          setFreeSpinTotalWin(parsed.freeSpinTotalWin ?? 0);
+          setStickyWilds(parsed.stickyWilds ?? {});
+          if (typeof parsed.betIndex === "number") {
+            setBetIndex(parsed.betIndex);
+          }
+          setStatusMsg(
+            `Восстановлен раунд FREESPIN • Осталось: ${parsed.freeSpinsLeft}`
+          );
+        }
+      }
+    } catch {
+      // ignore
+    }
+    wwFsHydratedRef.current = true;
+  }, [wwFsStorageKey]);
+
+  // Persist active in-game FREESPIN round on every change
+  useEffect(() => {
+    if (!wwFsHydratedRef.current) return;
+    try {
+      if (isFreeSpinMode && freeSpinsLeft > 0) {
+        localStorage.setItem(
+          wwFsStorageKey,
+          JSON.stringify({
+            isFreeSpinMode,
+            freeSpinsLeft,
+            freeSpinTotalWin,
+            stickyWilds,
+            betIndex,
+          })
+        );
+      } else {
+        localStorage.removeItem(wwFsStorageKey);
+      }
+    } catch {
+      // ignore
+    }
+  }, [wwFsStorageKey, isFreeSpinMode, freeSpinsLeft, freeSpinTotalWin, stickyWilds, betIndex]);
 
   useEffect(() => {
     return () => {

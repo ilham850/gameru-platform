@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { readAdminStore, writeAdminStore } from "@/lib/adminStore";
+import {
+  readAdminStore,
+  upsertUser,
+  writeAdminStore,
+  type StoredPromoFsState,
+} from "@/lib/adminStore";
 
 export async function GET(request: Request) {
   try {
@@ -54,6 +59,7 @@ export async function GET(request: Request) {
       userId: user.id,
       isBlocked: user.isBlocked,
       blockReason: user.blockReason ?? null,
+      promoFs: user.promoFs ?? null,
       adjustments: pendingAdjustments,
       pointAdjustments: pendingPointAdjustments,
       notices: pendingNotices,
@@ -63,8 +69,42 @@ export async function GET(request: Request) {
     return NextResponse.json({
       ok: false,
       isBlocked: false,
+      promoFs: null,
       adjustments: [],
       notices: [],
     });
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = (await request.json()) as {
+      userId?: string;
+      username?: string;
+      email?: string;
+      promoFs?: StoredPromoFsState | null;
+    };
+    const userId = (body.userId ?? "").trim();
+    const username = (body.username ?? "Гость").trim();
+    const email = (body.email ?? "").trim();
+
+    if (!userId) {
+      return NextResponse.json({ ok: false, error: "Missing userId" }, { status: 400 });
+    }
+
+    const store = readAdminStore();
+    const { user } = upsertUser(store, {
+      userId,
+      username,
+      email,
+    });
+    user.promoFs = body.promoFs
+      ? { ...body.promoFs, updatedAt: new Date().toISOString() }
+      : null;
+    writeAdminStore(store);
+
+    return NextResponse.json({ ok: true, promoFs: user.promoFs });
+  } catch {
+    return NextResponse.json({ ok: false }, { status: 500 });
   }
 }

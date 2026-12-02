@@ -6,6 +6,22 @@ export type AdminCurrency = "RUB" | "AZN" | "USD";
 
 export const ADMIN_CURRENCIES: AdminCurrency[] = ["RUB", "AZN", "USD"];
 
+export interface StoredPromoFsState {
+  id: string;
+  packageSpins: number;
+  remainingSpins: number;
+  status: "spinning" | "wagering" | "completed";
+  wagerMultiplier: number;
+  maxPostWagerUsd: number;
+  maxTotalWinUsd: number;
+  fsRawWinUsd: number;
+  wagerRequiredUsd: number;
+  wagerCompletedUsd: number;
+  fsFundsLockedUsd: number;
+  sourceLabel: string;
+  updatedAt?: string;
+}
+
 export interface AdminUserRecord {
   id: string;
   username: string;
@@ -14,6 +30,7 @@ export interface AdminUserRecord {
   currency: AdminCurrency;
   balances: Record<AdminCurrency, number>;
   points: number;
+  promoFs?: StoredPromoFsState | null;
   isBlocked: boolean;
   blockReason?: string;
   createdAt: string;
