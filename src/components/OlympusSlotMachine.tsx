@@ -1,0 +1,1370 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  Home,
+  Info,
+  Minus,
+  Plus,
+  Sparkles,
+  Trophy,
+  X,
+  ChevronDown,
+  Check,
+  Volume2,
+  VolumeX,
+  Zap,
+} from "lucide-react";
+import type { GameItem } from "@/data/games";
+import { CURRENCY_LIST, type CurrencyCode, useCasino } from "@/context/CasinoContext";
+
+const COLS = 6;
+const ROWS = 5;
+
+const OLYMPUS_FS_CONFIG = {
+  triggerScatters: 4,
+  awardedSpins: 15,
+  retriggerScatters: 3,
+  retriggerSpins: 5,
+  autoStartDelaySec: 4,
+};
+
+interface OlympusSymbol {
+  id: string;
+  icon: string;
+  label: string;
+  kind: "regular" | "scatter" | "multiplier";
+  pay8?: number; // 8-9 symbols
+  pay10?: number; // 10-11 symbols
+  pay12?: number; // 12+ symbols
+  multiplierValue?: number;
+  gradient: string;
+}
+
+interface OlympusCell {
+  uid: string;
+  symbol: OlympusSymbol;
+  isNew?: boolean;
+}
+
+interface PersistedOlympusFS {
+  remainingSpins: number;
+  totalSpins: number;
+  freeSpinsWin: number;
+  totalMultiplier: number;
+  betIndex: number;
+  currency: CurrencyCode;
+}
+
+const REGULAR_SYMBOLS: OlympusSymbol[] = [
+  { id: "crown", icon: "👑", label: "Корона Зевса", kind: "regular", pay8: 10, pay10: 25, pay12: 50, gradient: "from-amber-400/25 to-yellow-600/20" },
+  { id: "hourglass", icon: "⏳", label: "Песочные часы", kind: "regular", pay8: 2.5, pay10: 10, pay12: 25, gradient: "from-sky-400/25 to-indigo-600/20" },
+  { id: "ring", icon: "💍", label: "Кольцо Олимпа", kind: "regular", pay8: 2, pay10: 5, pay12: 15, gradient: "from-amber-300/25 to-rose-600/20" },
+  { id: "chalice", icon: "🏆", label: "Золотой кубок", kind: "regular", pay8: 1.5, pay10: 2, pay12: 12, gradient: "from-yellow-400/25 to-orange-600/20" },
+  { id: "ruby", icon: "♦️", label: "Рубин", kind: "regular", pay8: 1, pay10: 1.5, pay12: 10, gradient: "from-rose-500/25 to-red-700/20" },
+  { id: "amethyst", icon: "🟣", label: "Аметист", kind: "regular", pay8: 0.8, pay10: 1.2, pay12: 8, gradient: "from-purple-500/25 to-fuchsia-700/20" },
+  { id: "topaz", icon: "🟡", label: "Топаз", kind: "regular", pay8: 0.5, pay10: 1, pay12: 5, gradient: "from-yellow-300/25 to-amber-500/20" },
+  { id: "emerald", icon: "🟢", label: "Изумруд", kind: "regular", pay8: 0.4, pay10: 0.9, pay12: 4, gradient: "from-emerald-400/25 to-green-700/20" },
+  { id: "sapphire", icon: "🔵", label: "Сапфир", kind: "regular", pay8: 0.25, pay10: 0.75, pay12: 2, gradient: "from-sky-400/25 to-blue-700/20" },
+];
+
+const OLYMPUS_SCATTER: OlympusSymbol = {
+  id: "olympus_scatter",
+  icon: "🏛️",
+  label: "Олимп (SCATTER)",
+  kind: "scatter",
+  gradient: "from-amber-400/35 via-sky-500/25 to-yellow-500/35",
+};
+
+const MULTIPLIER_ORBS: { value: number; weight: number; gradient: string }[] = [
+  { value: 2, weight: 32, gradient: "from-emerald-400 to-teal-600" },
+  { value: 3, weight: 24, gradient: "from-sky-400 to-blue-600" },
+  { value: 5, weight: 18, gradient: "from-indigo-400 to-violet-600" },
+  { value: 10, weight: 12, gradient: "from-fuchsia-400 to-purple-600" },
+  { value: 25, weight: 7, gradient: "from-amber-400 to-orange-600" },
+  { value: 50, weight: 4.5, gradient: "from-rose-400 to-red-600" },
+  { value: 100, weight: 2.5, gradient: "from-yellow-300 via-amber-400 to-sky-400" },
+];
+
+let uidCounter = 1;
+function nextUid() {
+  uidCounter += 1;
+  return `oc-${uidCounter}`;
+}
+
+function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function playTone(
+  freq: number,
+  duration = 0.16,
+  type: OscillatorType = "triangle",
+  gainPeak = 0.08
+) {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, ctx.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + duration + 0.02);
+    setTimeout(() => ctx.close().catch(() => {}), (duration + 0.1) * 1000);
+  } catch {
+    // ignore
+  }
+}
+
+function playThunderStrike() {
+  playTone(130, 0.45, "sawtooth", 0.08);
+  setTimeout(() => playTone(880, 0.25, "sine", 0.09), 60);
+  setTimeout(() => playTone(1174.66, 0.3, "triangle", 0.08), 140);
+}
+
+function playTumbleChime(step: number) {
+  const base = 440 * Math.pow(1.12, Math.min(step, 8));
+  playTone(base, 0.18, "sine", 0.08);
+}
+
+function pickMultiplierOrb(): OlympusSymbol {
+  const total = MULTIPLIER_ORBS.reduce((acc, m) => acc + m.weight, 0);
+  let r = Math.random() * total;
+  let chosen = MULTIPLIER_ORBS[0];
+  for (const orb of MULTIPLIER_ORBS) {
+    r -= orb.weight;
+    if (r <= 0) {
+      chosen = orb;
+      break;
+    }
+  }
+  return {
+    id: `mult_${chosen.value}`,
+    icon: `${chosen.value}x`,
+    label: `Множитель ${chosen.value}x`,
+    kind: "multiplier",
+    multiplierValue: chosen.value,
+    gradient: chosen.gradient,
+  };
+}
+
+function pickOlympusSymbol(
+  allowScatter: boolean,
+  inFreeSpins: boolean
+): OlympusSymbol {
+  const r = Math.random();
+  // Multiplier orbs appear more frequently during Free Spins
+  const multChance = inFreeSpins ? 0.075 : 0.032;
+  if (r < multChance) {
+    return pickMultiplierOrb();
+  }
+  // Scatter chance tuned so 4+ scatters occur naturally (~1 in 55-70 spins)
+  const scatterChance = inFreeSpins ? 0.018 : 0.028;
+  if (allowScatter && r < multChance + scatterChance) {
+    return OLYMPUS_SCATTER;
+  }
+
+  // Weighted regular symbols (lower gems appear more frequently to create fun 8+ clusters)
+  const weights = [6, 8, 9, 10, 12, 13, 14, 14, 15];
+  const total = weights.reduce((a, b) => a + b, 0);
+  let pick = Math.random() * total;
+  for (let i = 0; i < REGULAR_SYMBOLS.length; i++) {
+    pick -= weights[i];
+    if (pick <= 0) return REGULAR_SYMBOLS[i];
+  }
+  return REGULAR_SYMBOLS[REGULAR_SYMBOLS.length - 1];
+}
+
+function generateOlympusGrid(inFreeSpins: boolean): OlympusCell[][] {
+  return Array.from({ length: COLS }, () => {
+    let colHasScatter = false;
+    return Array.from({ length: ROWS }, () => {
+      const sym = pickOlympusSymbol(!colHasScatter, inFreeSpins);
+      if (sym.kind === "scatter") colHasScatter = true;
+      return { uid: nextUid(), symbol: sym, isNew: true };
+    });
+  });
+}
+
+function evaluatePayAnywhere(grid: OlympusCell[][], bet: number) {
+  const counts = new Map<string, { sym: OlympusSymbol; cells: string[] }>();
+
+  for (let c = 0; c < COLS; c++) {
+    for (let r = 0; r < ROWS; r++) {
+      const sym = grid[c][r].symbol;
+      if (sym.kind !== "regular") continue;
+      const entry = counts.get(sym.id) ?? { sym, cells: [] };
+      entry.cells.push(`${c}-${r}`);
+      counts.set(sym.id, entry);
+    }
+  }
+
+  const winningCells = new Set<string>();
+  let tumbleWin = 0;
+
+  for (const { sym, cells } of counts.values()) {
+    if (cells.length >= 8) {
+      const mult =
+        cells.length >= 12
+          ? sym.pay12 ?? 2
+          : cells.length >= 10
+          ? sym.pay10 ?? 1
+          : sym.pay8 ?? 0.5;
+      tumbleWin = round2(tumbleWin + bet * mult);
+      cells.forEach((k) => winningCells.add(k));
+    }
+  }
+
+  return { winningCells, tumbleWin: round2(tumbleWin) };
+}
+
+function applyTumble(
+  grid: OlympusCell[][],
+  winningCells: Set<string>,
+  inFreeSpins: boolean
+): OlympusCell[][] {
+  return grid.map((colCells, c) => {
+    const remaining = colCells
+      .filter((_, r) => !winningCells.has(`${c}-${r}`))
+      .map((cell) => ({ ...cell, isNew: false }));
+
+    const colHasScatter = remaining.some((cell) => cell.symbol.kind === "scatter");
+    const missing = ROWS - remaining.length;
+    let scatterAdded = colHasScatter;
+
+    const fresh: OlympusCell[] = Array.from({ length: missing }, () => {
+      const sym = pickOlympusSymbol(!scatterAdded, inFreeSpins);
+      if (sym.kind === "scatter") scatterAdded = true;
+      return { uid: nextUid(), symbol: sym, isNew: true };
+    });
+
+    return [...fresh, ...remaining];
+  });
+}
+
+export default function OlympusSlotMachine({ game }: { game: GameItem }) {
+  const {
+    balance,
+    currency,
+    setCurrency,
+    currencyInfo,
+    user,
+    deductBalance,
+    addBalance,
+    recordSpinStats,
+    setDepositModalOpen,
+  } = useCasino();
+
+  const fsStorageKey = useMemo(() => {
+    const userKey = user.isLoggedIn
+      ? user.username.toLowerCase().replace(/[^a-z0-9_]/g, "_")
+      : "guest";
+    return `gameru_fs_state_golden_olympus_${userKey}`;
+  }, [user.isLoggedIn, user.username]);
+
+  const saveFsState = useCallback(
+    (payload: PersistedOlympusFS) => {
+      try {
+        localStorage.setItem(fsStorageKey, JSON.stringify(payload));
+      } catch {
+        // ignore
+      }
+    },
+    [fsStorageKey]
+  );
+
+  const clearFsState = useCallback(() => {
+    try {
+      localStorage.removeItem(fsStorageKey);
+    } catch {
+      // ignore
+    }
+  }, [fsStorageKey]);
+
+  // Splash screen
+  const [loadProgress, setLoadProgress] = useState(0);
+  const [splashFading, setSplashFading] = useState(false);
+  const [splashDone, setSplashDone] = useState(false);
+
+  const [grid, setGrid] = useState<OlympusCell[][]>(() =>
+    generateOlympusGrid(false)
+  );
+  const [betIndex, setBetIndex] = useState(2);
+  const [lastWin, setLastWin] = useState(0);
+  const [tumbleStepWin, setTumbleStepWin] = useState(0);
+  const [winningCells, setWinningCells] = useState<Set<string>>(new Set());
+  const [litOrbs, setLitOrbs] = useState<Set<string>>(new Set());
+  const [lightningActive, setLightningActive] = useState(false);
+  const [statusMessage, setStatusMessage] = useState("");
+  const [isSpinning, setIsSpinning] = useState(false);
+  const [turboMode, setTurboMode] = useState(false);
+  const [autoSpin, setAutoSpin] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [showPaytable, setShowPaytable] = useState(false);
+  const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
+
+  // Free Spins state (15 FS + accumulating Total Multiplier)
+  const [freeSpinsActive, setFreeSpinsActive] = useState(false);
+  const [freeSpinsRemaining, setFreeSpinsRemaining] = useState(0);
+  const [freeSpinsTotal, setFreeSpinsTotal] = useState(0);
+  const [freeSpinsWin, setFreeSpinsWin] = useState(0);
+  const [totalFsMultiplier, setTotalFsMultiplier] = useState(0);
+
+  const [fsIntro, setFsIntro] = useState<{
+    scatters: number;
+    spins: number;
+    countdown: number;
+  } | null>(null);
+  const [fsSummaryWin, setFsSummaryWin] = useState<number | null>(null);
+
+  const betSteps = currencyInfo.betSteps;
+  const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
+  const bet = betSteps[safeBetIndex];
+
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const currencyRef = useRef<HTMLDivElement | null>(null);
+
+  const fsRef = useRef({
+    active: false,
+    remaining: 0,
+    totalSpins: 0,
+    totalWin: 0,
+    totalMultiplier: 0,
+  });
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (currencyRef.current && !currencyRef.current.contains(e.target as Node)) {
+        setCurrencyMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
+
+  // 0% -> 100% splash
+  useEffect(() => {
+    setLoadProgress(0);
+    setSplashFading(false);
+    setSplashDone(false);
+    let current = 0;
+    let fadeTimer: ReturnType<typeof setTimeout> | null = null;
+    let doneTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const timer = setInterval(() => {
+      current = Math.min(100, current + Math.floor(Math.random() * 12) + 8);
+      setLoadProgress(current);
+      if (current >= 100) {
+        clearInterval(timer);
+        fadeTimer = setTimeout(() => {
+          setSplashFading(true);
+          doneTimer = setTimeout(() => setSplashDone(true), 500);
+        }, 200);
+      }
+    }, 80);
+
+    return () => {
+      clearInterval(timer);
+      if (fadeTimer) clearTimeout(fadeTimer);
+      if (doneTimer) clearTimeout(doneTimer);
+    };
+  }, []);
+
+  // Restore saved Free Spins state from localStorage
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(fsStorageKey);
+      if (raw) {
+        const saved = JSON.parse(raw) as PersistedOlympusFS;
+        if (saved && saved.remainingSpins > 0 && saved.totalSpins > 0) {
+          if (saved.currency === "RUB" || saved.currency === "USD" || saved.currency === "AZN") {
+            setCurrency(saved.currency);
+          }
+          if (typeof saved.betIndex === "number" && saved.betIndex >= 0) {
+            setBetIndex(saved.betIndex);
+          }
+          const restoredWin = round2(Number(saved.freeSpinsWin) || 0);
+          const restoredMult = Number(saved.totalMultiplier) || 0;
+          fsRef.current = {
+            active: true,
+            remaining: saved.remainingSpins,
+            totalSpins: saved.totalSpins,
+            totalWin: restoredWin,
+            totalMultiplier: restoredMult,
+          };
+          setFreeSpinsActive(true);
+          setFreeSpinsRemaining(saved.remainingSpins);
+          setFreeSpinsTotal(saved.totalSpins);
+          setFreeSpinsWin(restoredWin);
+          setTotalFsMultiplier(restoredMult);
+          setStatusMessage(
+            `Бонус Олимпа продолжен (${saved.remainingSpins} / ${saved.totalSpins})`
+          );
+          return;
+        }
+        localStorage.removeItem(fsStorageKey);
+      }
+    } catch {
+      // ignore
+    }
+  }, [fsStorageKey, setCurrency]);
+
+  useEffect(() => {
+    return () => {
+      if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
+      timeoutsRef.current.forEach(clearTimeout);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!freeSpinsActive) setLastWin(0);
+  }, [currency, freeSpinsActive]);
+
+  const startOlympusFreeSpins = useCallback(
+    (spinsCount: number) => {
+      setFsIntro(null);
+      fsRef.current = {
+        active: true,
+        remaining: spinsCount,
+        totalSpins: spinsCount,
+        totalWin: 0,
+        totalMultiplier: 0,
+      };
+      setFreeSpinsActive(true);
+      setFreeSpinsTotal(spinsCount);
+      setFreeSpinsRemaining(spinsCount);
+      setFreeSpinsWin(0);
+      setTotalFsMultiplier(0);
+      saveFsState({
+        remainingSpins: spinsCount,
+        totalSpins: spinsCount,
+        freeSpinsWin: 0,
+        totalMultiplier: 0,
+        betIndex: safeBetIndex,
+        currency,
+      });
+      setStatusMessage(`${spinsCount} БЕСПЛАТНЫХ ВРАЩЕНИЙ ОЛИМПА!`);
+    },
+    [saveFsState, safeBetIndex, currency]
+  );
+
+  // Auto-start countdown on Free Spins intro
+  useEffect(() => {
+    if (!fsIntro) return;
+    if (fsIntro.countdown <= 0) {
+      startOlympusFreeSpins(fsIntro.spins);
+      return;
+    }
+    const t = setTimeout(() => {
+      setFsIntro((prev) => (prev ? { ...prev, countdown: prev.countdown - 1 } : null));
+    }, 1000);
+    return () => clearTimeout(t);
+  }, [fsIntro, startOlympusFreeSpins]);
+
+  const handleSpin = useCallback(() => {
+    if (isSpinning || !splashDone || fsIntro || fsSummaryWin !== null) return;
+
+    // Hard guard against 0 remaining
+    if (fsRef.current.active && fsRef.current.remaining <= 0) {
+      fsRef.current = {
+        active: false,
+        remaining: 0,
+        totalSpins: 0,
+        totalWin: 0,
+        totalMultiplier: 0,
+      };
+      setFreeSpinsActive(false);
+      setFreeSpinsRemaining(0);
+      setFreeSpinsTotal(0);
+      setFreeSpinsWin(0);
+      setTotalFsMultiplier(0);
+      clearFsState();
+    }
+
+    const inFreeSpins = fsRef.current.active && fsRef.current.remaining > 0;
+    let remainingForSpin = 0;
+
+    if (!inFreeSpins) {
+      if (balance < bet) {
+        setAutoSpin(false);
+        setStatusMessage("Недостаточно средств на балансе!");
+        setDepositModalOpen(true);
+        return;
+      }
+      if (!deductBalance(bet)) return;
+    } else {
+      remainingForSpin = Math.max(0, fsRef.current.remaining - 1);
+      fsRef.current.remaining = remainingForSpin;
+      setFreeSpinsRemaining(remainingForSpin);
+    }
+
+    timeoutsRef.current.forEach(clearTimeout);
+    timeoutsRef.current = [];
+
+    setIsSpinning(true);
+    setWinningCells(new Set());
+    setLitOrbs(new Set());
+    setLightningActive(false);
+    setLastWin(0);
+    setTumbleStepWin(0);
+    setStatusMessage("");
+
+    const initialBoard = generateOlympusGrid(inFreeSpins);
+    setGrid(initialBoard);
+
+    const stepDelay = turboMode ? 320 : 620;
+    const dropDelay = turboMode ? 220 : 420;
+
+    let currentBoard = initialBoard;
+    let accumulatedSpinBaseWin = 0;
+    let tumbleIndex = 0;
+
+    const finishSpin = (settledBoard: OlympusCell[][], baseWin: number) => {
+      // Gather all Multiplier Orbs and Scatters on the settled board
+      const orbKeys = new Set<string>();
+      let spinOrbsSum = 0;
+      let scatterCount = 0;
+
+      for (let c = 0; c < COLS; c++) {
+        for (let r = 0; r < ROWS; r++) {
+          const sym = settledBoard[c][r].symbol;
+          if (sym.kind === "multiplier" && sym.multiplierValue) {
+            orbKeys.add(`${c}-${r}`);
+            spinOrbsSum += sym.multiplierValue;
+          } else if (sym.kind === "scatter") {
+            scatterCount += 1;
+          }
+        }
+      }
+
+      // Scatter direct payout for 4+ anywhere
+      const scatterWin =
+        scatterCount >= 6
+          ? round2(bet * 100)
+          : scatterCount === 5
+          ? round2(bet * 5)
+          : scatterCount === 4
+          ? round2(bet * 3)
+          : 0;
+
+      const totalPreMultWin = round2(baseWin + scatterWin);
+
+      const completeAccounting = (finalSpinWin: number) => {
+        setLastWin(finalSpinWin);
+        setIsSpinning(false);
+
+        if (inFreeSpins) {
+          const updatedTotalFsWin = round2(fsRef.current.totalWin + finalSpinWin);
+          fsRef.current.totalWin = updatedTotalFsWin;
+          setFreeSpinsWin(updatedTotalFsWin);
+
+          let retriggered = false;
+          if (scatterCount >= OLYMPUS_FS_CONFIG.retriggerScatters) {
+            retriggered = true;
+            remainingForSpin += OLYMPUS_FS_CONFIG.retriggerSpins;
+            fsRef.current.remaining = remainingForSpin;
+            fsRef.current.totalSpins += OLYMPUS_FS_CONFIG.retriggerSpins;
+            setFreeSpinsRemaining(remainingForSpin);
+            setFreeSpinsTotal(fsRef.current.totalSpins);
+            setStatusMessage(`+${OLYMPUS_FS_CONFIG.retriggerSpins} БЕСПЛАТНЫХ ВРАЩЕНИЙ!`);
+            if (soundEnabled) playThunderStrike();
+          }
+
+          if (!retriggered && remainingForSpin <= 0) {
+            // Hard-close Free Spins synchronously
+            const finalCredit = round2(updatedTotalFsWin);
+            fsRef.current = {
+              active: false,
+              remaining: 0,
+              totalSpins: 0,
+              totalWin: 0,
+              totalMultiplier: 0,
+            };
+            setFreeSpinsActive(false);
+            setFreeSpinsRemaining(0);
+            setFreeSpinsTotal(0);
+            setFreeSpinsWin(0);
+            setTotalFsMultiplier(0);
+            clearFsState();
+
+            if (finalCredit > 0) {
+              addBalance(finalCredit);
+              recordSpinStats(finalCredit, game.title, game.slug);
+            }
+            setFsSummaryWin(finalCredit);
+            if (soundEnabled) playThunderStrike();
+          } else {
+            saveFsState({
+              remainingSpins: remainingForSpin,
+              totalSpins: fsRef.current.totalSpins,
+              freeSpinsWin: updatedTotalFsWin,
+              totalMultiplier: fsRef.current.totalMultiplier,
+              betIndex: safeBetIndex,
+              currency,
+            });
+          }
+        } else {
+          if (finalSpinWin > 0) {
+            addBalance(finalSpinWin);
+          }
+          recordSpinStats(finalSpinWin, game.title, game.slug);
+
+          if (scatterCount >= OLYMPUS_FS_CONFIG.triggerScatters) {
+            setAutoSpin(false);
+            if (soundEnabled) playThunderStrike();
+            setFsIntro({
+              scatters: scatterCount,
+              spins: OLYMPUS_FS_CONFIG.awardedSpins,
+              countdown: OLYMPUS_FS_CONFIG.autoStartDelaySec,
+            });
+          }
+        }
+      };
+
+      // Zeus Lightning Strike when there is a win AND multiplier orbs on board!
+      if (totalPreMultWin > 0 && spinOrbsSum > 0) {
+        setLitOrbs(orbKeys);
+        setLightningActive(true);
+        if (soundEnabled) playThunderStrike();
+
+        let appliedMultiplier = spinOrbsSum;
+        if (inFreeSpins) {
+          const newTotalMult = fsRef.current.totalMultiplier + spinOrbsSum;
+          fsRef.current.totalMultiplier = newTotalMult;
+          setTotalFsMultiplier(newTotalMult);
+          appliedMultiplier = newTotalMult;
+        }
+
+        const multipliedWin = round2(totalPreMultWin * appliedMultiplier);
+        setStatusMessage(
+          `МОЛНИЯ ЗЕВСА! ${totalPreMultWin.toLocaleString("ru-RU", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })} ${currencyInfo.symbol} × ${appliedMultiplier}x = ${multipliedWin.toLocaleString(
+            "ru-RU",
+            { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+          )} ${currencyInfo.symbol}`
+        );
+
+        const strikeTimer = setTimeout(() => {
+          setLightningActive(false);
+          completeAccounting(multipliedWin);
+        }, turboMode ? 550 : 950);
+        timeoutsRef.current.push(strikeTimer);
+      } else {
+        if (totalPreMultWin > 0) {
+          setStatusMessage(
+            `ВЫИГРЫШ • +${totalPreMultWin.toLocaleString("ru-RU", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })} ${currencyInfo.symbol}`
+          );
+        }
+        completeAccounting(totalPreMultWin);
+      }
+    };
+
+    const runTumbleStep = () => {
+      const { winningCells: winSet, tumbleWin } = evaluatePayAnywhere(
+        currentBoard,
+        bet
+      );
+
+      if (winSet.size === 0 || tumbleWin <= 0) {
+        finishSpin(currentBoard, accumulatedSpinBaseWin);
+        return;
+      }
+
+      tumbleIndex += 1;
+      accumulatedSpinBaseWin = round2(accumulatedSpinBaseWin + tumbleWin);
+      setWinningCells(winSet);
+      setTumbleStepWin(accumulatedSpinBaseWin);
+      setLastWin(accumulatedSpinBaseWin);
+      setStatusMessage(
+        `КАСКАД #${tumbleIndex} • +${accumulatedSpinBaseWin.toLocaleString("ru-RU", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })} ${currencyInfo.symbol}`
+      );
+      if (soundEnabled) playTumbleChime(tumbleIndex);
+
+      const t1 = setTimeout(() => {
+        setWinningCells(new Set());
+        currentBoard = applyTumble(currentBoard, winSet, inFreeSpins);
+        setGrid(currentBoard);
+
+        const t2 = setTimeout(() => {
+          runTumbleStep();
+        }, dropDelay);
+        timeoutsRef.current.push(t2);
+      }, stepDelay);
+
+      timeoutsRef.current.push(t1);
+    };
+
+    const startEvalTimer = setTimeout(() => {
+      runTumbleStep();
+    }, dropDelay);
+    timeoutsRef.current.push(startEvalTimer);
+  }, [
+    isSpinning,
+    splashDone,
+    fsIntro,
+    fsSummaryWin,
+    balance,
+    bet,
+    deductBalance,
+    setDepositModalOpen,
+    turboMode,
+    soundEnabled,
+    currencyInfo.symbol,
+    currency,
+    safeBetIndex,
+    addBalance,
+    recordSpinStats,
+    game.title,
+    game.slug,
+    saveFsState,
+    clearFsState,
+  ]);
+
+  // Auto-spin (normal AUTO + automatic Free Spins)
+  useEffect(() => {
+    const shouldAuto =
+      (autoSpin || (freeSpinsActive && freeSpinsRemaining > 0)) &&
+      !isSpinning &&
+      splashDone &&
+      !fsIntro &&
+      fsSummaryWin === null;
+
+    if (!shouldAuto) return;
+
+    autoTimerRef.current = setTimeout(() => {
+      handleSpin();
+    }, turboMode ? 650 : 1200);
+
+    return () => {
+      if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
+    };
+  }, [
+    autoSpin,
+    freeSpinsActive,
+    freeSpinsRemaining,
+    isSpinning,
+    splashDone,
+    fsIntro,
+    fsSummaryWin,
+    handleSpin,
+    turboMode,
+  ]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.code === "Space" &&
+        splashDone &&
+        !fsIntro &&
+        fsSummaryWin === null &&
+        document.activeElement?.tagName !== "INPUT"
+      ) {
+        e.preventDefault();
+        handleSpin();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleSpin, splashDone, fsIntro, fsSummaryWin]);
+
+  return (
+    <div
+      className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden px-2.5 py-2.5 sm:px-5 sm:py-3 transition-all duration-700"
+      style={{
+        background: freeSpinsActive
+          ? "radial-gradient(circle at 50% 10%, rgba(56,189,248,0.35) 0%, rgba(168,85,247,0.32) 40%, #070b1a 78%, #03050c 100%)"
+          : "radial-gradient(circle at 50% 12%, rgba(251,191,36,0.28) 0%, rgba(30,58,138,0.45) 45%, #060a18 85%)",
+      }}
+    >
+      {/* Loading Splash */}
+      {!splashDone && (
+        <div
+          className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#03050a] px-6 transition-opacity duration-500 ${
+            splashFading ? "opacity-0 pointer-events-none" : "opacity-100"
+          }`}
+        >
+          <div className="flex w-full max-w-xs flex-col items-center space-y-6">
+            <div className="relative h-[280px] w-[210px] sm:h-[320px] sm:w-[240px] overflow-hidden rounded-3xl border-2 border-amber-400/50 bg-[#070b14] shadow-[0_0_60px_rgba(251,191,36,0.28)]">
+              <img
+                src="/games/golden-olympus.png"
+                alt={game.title}
+                className="h-full w-full object-cover object-center"
+              />
+            </div>
+            <div className="w-full space-y-2.5 text-center">
+              <p className="text-sm font-black uppercase tracking-[0.2em] text-amber-300">
+                {game.title}
+              </p>
+              <div className="h-2.5 w-full overflow-hidden rounded-full border border-amber-400/30 bg-white/10 p-[1px]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 transition-all duration-100"
+                  style={{ width: `${loadProgress}%` }}
+                />
+              </div>
+              <p className="text-xs font-extrabold tabular-nums tracking-widest text-slate-300">
+                Загрузка... {loadProgress}%
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Cabinet */}
+      <div
+        className={`mx-auto flex w-full max-w-[1180px] flex-1 flex-col justify-between transition-all duration-700 ${
+          splashFading || splashDone ? "opacity-100 scale-100" : "opacity-0 scale-[0.97]"
+        }`}
+      >
+        {/* Top Bar */}
+        <div className="flex items-center justify-between gap-2 py-0.5">
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/"
+              aria-label="На главную"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-slate-200 transition hover:border-amber-400/60 hover:text-amber-300"
+            >
+              <Home className="h-4 w-4 sm:h-5 sm:w-5" />
+            </Link>
+            <h1 className="text-sm sm:text-xl font-black tracking-wide text-white">
+              {game.title}
+            </h1>
+            <span className="hidden sm:inline-block rounded-full border border-sky-400/35 bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-sky-300">
+              6×5 PAY ANYWHERE • TUMBLE
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((v) => !v)}
+              aria-label="Звук"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-slate-200 transition hover:border-amber-400/60 cursor-pointer"
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-amber-300" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-slate-400" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPaytable(true)}
+              aria-label="Таблица выплат"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-slate-200 transition hover:border-amber-400/60 cursor-pointer"
+            >
+              <Info className="h-4 w-4 sm:h-5 sm:w-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Free Spins HUD Bar */}
+        {freeSpinsActive && freeSpinsRemaining > 0 && (
+          <div className="mx-auto mt-1 flex w-full max-w-[960px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-400/50 bg-gradient-to-r from-sky-600/25 via-indigo-900/60 to-amber-500/25 px-3.5 py-2 shadow-[0_0_28px_rgba(56,189,248,0.28)] backdrop-blur-md">
+            <div>
+              <p className="text-[9px] font-bold uppercase tracking-wider text-sky-200">
+                БЕСПЛАТНЫЕ ВРАЩЕНИЯ
+              </p>
+              <p className="text-xs sm:text-sm font-black tabular-nums text-amber-300">
+                {freeSpinsRemaining} / {freeSpinsTotal}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 rounded-xl border border-amber-400/50 bg-black/45 px-3 py-1">
+              <Zap className="h-4 w-4 text-amber-300" />
+              <div className="leading-tight">
+                <p className="text-[8px] font-extrabold uppercase tracking-wider text-amber-300">
+                  ОБЩИЙ МНОЖИТЕЛЬ
+                </p>
+                <p className="text-xs sm:text-sm font-black text-white">
+                  {totalFsMultiplier > 0 ? `${totalFsMultiplier}x` : "1x"}
+                </p>
+              </div>
+            </div>
+
+            <div className="text-right">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-sky-200">
+                ОБЩИЙ ВЫИГРЫШ
+              </p>
+              <p className="text-xs sm:text-base font-black tabular-nums text-emerald-300">
+                +{freeSpinsWin.toLocaleString("ru-RU", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                {currencyInfo.symbol}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Center Area: 6x5 Board + Zeus Character Panel */}
+        <div className="my-auto flex flex-col items-center justify-center gap-3 py-1.5 lg:flex-row lg:items-center lg:gap-5">
+          {/* 6x5 Pay Anywhere Grid */}
+          <div className="relative w-full max-w-[760px] rounded-3xl border-2 border-amber-400/45 bg-[#060a17]/90 p-2 sm:p-3.5 shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_0_40px_rgba(0,0,0,0.85)]">
+            {/* Lightning Bolt Electric Overlay */}
+            {lightningActive && (
+              <div className="animate-lightning-flash pointer-events-none absolute inset-0 z-30 flex items-center justify-center overflow-hidden rounded-3xl bg-sky-400/15">
+                <svg
+                  viewBox="0 0 600 400"
+                  className="h-full w-full"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                >
+                  <path
+                    d="M560 40 L390 155 L435 170 L250 285 L305 295 L110 385"
+                    stroke="#7dd3fc"
+                    strokeWidth="12"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    opacity="0.7"
+                  />
+                  <path
+                    d="M560 40 L390 155 L435 170 L250 285 L305 295 L110 385"
+                    stroke="#fef08a"
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+            )}
+
+            {/* Status / Tumble / Multiplier Banner */}
+            {statusMessage && (
+              <div className="pointer-events-none mb-2 flex items-center justify-center">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 px-3.5 py-1 text-[11px] sm:text-xs font-black text-slate-950 shadow-lg">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  {statusMessage}
+                </div>
+              </div>
+            )}
+
+            {/* 6 Columns x 5 Rows */}
+            <div className="grid grid-cols-6 gap-1 sm:gap-2">
+              {grid.map((column, colIdx) => (
+                <div
+                  key={`col-${colIdx}`}
+                  className="flex flex-col gap-1 sm:gap-2 rounded-xl border border-white/10 bg-gradient-to-b from-[#0d1630] via-[#111e3d] to-[#0a1024] p-1 sm:p-1.5"
+                >
+                  {column.map((cell, rowIdx) => {
+                    const key = `${colIdx}-${rowIdx}`;
+                    const isWin = winningCells.has(key);
+                    const isOrbLit = litOrbs.has(key);
+                    const sym = cell.symbol;
+
+                    return (
+                      <div
+                        key={cell.uid}
+                        className={`relative flex aspect-square flex-col items-center justify-center rounded-lg sm:rounded-xl border transition-all duration-200 select-none ${
+                          cell.isNew ? "animate-tumble-drop" : ""
+                        } ${
+                          sym.kind === "multiplier"
+                            ? isOrbLit
+                              ? `animate-special-charged border-amber-200 bg-gradient-to-br ${sym.gradient} z-20`
+                              : `border-amber-300/70 bg-gradient-to-br ${sym.gradient} shadow-[0_0_16px_rgba(251,191,36,0.4)]`
+                            : sym.kind === "scatter"
+                            ? "animate-scatter-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-sky-500/25 to-yellow-500/35 z-10"
+                            : isWin
+                            ? "animate-win-cell border-amber-300 bg-gradient-to-br from-amber-400/40 via-yellow-300/25 to-sky-400/30 z-10"
+                            : `border-white/5 bg-gradient-to-br ${sym.gradient}`
+                        }`}
+                      >
+                        {sym.kind === "multiplier" ? (
+                          <div className="flex flex-col items-center justify-center leading-none">
+                            <Zap className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-yellow-200 drop-shadow" />
+                            <span className="text-xs sm:text-base font-black text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]">
+                              {sym.icon}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-xl sm:text-3xl lg:text-[34px] drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">
+                            {sym.icon}
+                          </span>
+                        )}
+
+                        {sym.kind === "scatter" && (
+                          <span className="absolute bottom-0.5 rounded bg-gradient-to-r from-amber-400 to-sky-400 px-1 text-[6px] sm:text-[7px] font-black uppercase text-slate-950">
+                            SCATTER
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Zeus Character Panel (Raises Arm & Strikes Lightning for Multipliers) */}
+          <div className="flex lg:flex-col items-center justify-center gap-3 rounded-2xl border border-amber-400/30 bg-gradient-to-b from-[#16224a]/80 via-[#0d1530]/85 to-[#070b1a]/90 px-4 py-2.5 lg:w-44 lg:py-5 shadow-[0_0_40px_rgba(56,189,248,0.18)]">
+            <div
+              className={`relative flex h-16 w-16 lg:h-32 lg:w-32 items-center justify-center rounded-full border-2 transition-all duration-300 ${
+                lightningActive
+                  ? "animate-zeus-strike border-sky-300 bg-gradient-to-b from-sky-400/35 via-amber-400/30 to-indigo-900/60"
+                  : "border-amber-400/45 bg-gradient-to-b from-amber-500/20 via-indigo-900/50 to-black/60"
+              }`}
+            >
+              {/* Stylized Zeus / Olympus Deity Emblem with Raised Lightning Staff */}
+              <div className="flex flex-col items-center justify-center select-none">
+                <span className="text-3xl lg:text-6xl drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]">
+                  ⚡
+                </span>
+                <span className="-mt-1 text-lg lg:text-2xl">👑</span>
+              </div>
+              {lightningActive && (
+                <span className="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-amber-300 text-slate-950 shadow-[0_0_20px_rgba(253,224,71,1)]">
+                  <Zap className="h-4 w-4 fill-slate-950" />
+                </span>
+              )}
+            </div>
+
+            <div className="text-left lg:text-center space-y-0.5">
+              <p className="text-xs font-black uppercase tracking-widest text-amber-300">
+                ЗЕВС ОЛИМПА
+              </p>
+              <p className="text-[10px] text-sky-200/85">
+                {lightningActive
+                  ? "АКТИВАЦИЯ МНОЖИТЕЛЕЙ!"
+                  : tumbleStepWin > 0
+                  ? `Каскад: +${tumbleStepWin.toLocaleString("ru-RU")} ${currencyInfo.symbol}`
+                  : "Множители до 100x"}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Control Deck (PNG AUTO / SPIN / TURBO + BALANS / BET / WIN) */}
+        <div className="mx-auto w-full max-w-[820px] space-y-2 pb-0.5 pt-1">
+          <div className="flex items-center justify-center gap-6 sm:gap-9">
+            <button
+              type="button"
+              disabled={freeSpinsActive}
+              onClick={() => setAutoSpin((v) => !v)}
+              aria-label="Автоигра"
+              className={`relative flex h-13 w-13 sm:h-15 sm:w-15 shrink-0 items-center justify-center rounded-full transition cursor-pointer disabled:opacity-40 ${
+                autoSpin
+                  ? "scale-105 drop-shadow-[0_0_20px_rgba(244,63,94,0.85)]"
+                  : "opacity-90 hover:scale-105 hover:opacity-100"
+              }`}
+            >
+              <img
+                src="/buttons/btn_auto.png"
+                alt="AUTO"
+                className="h-full w-full object-contain pointer-events-none select-none"
+              />
+              {autoSpin && (
+                <span className="absolute -bottom-1.5 rounded-full bg-rose-600 px-1.5 py-0.5 text-[8px] font-black text-white">
+                  STOP
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              disabled={isSpinning || !!fsIntro || fsSummaryWin !== null}
+              onClick={handleSpin}
+              aria-label="SPIN"
+              className={`relative flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center rounded-full transition active:scale-[0.95] disabled:opacity-65 cursor-pointer ${
+                freeSpinsActive
+                  ? "drop-shadow-[0_0_28px_rgba(56,189,248,0.8)] hover:scale-[1.04]"
+                  : "drop-shadow-[0_0_24px_rgba(251,191,36,0.55)] hover:scale-[1.04]"
+              }`}
+            >
+              <img
+                src="/buttons/btn_spin.png"
+                alt="SPIN"
+                className="h-full w-full object-contain pointer-events-none select-none"
+              />
+              {freeSpinsActive && freeSpinsRemaining > 0 && (
+                <span className="absolute -bottom-1.5 rounded-full border border-sky-200/80 bg-gradient-to-r from-sky-500 to-amber-500 px-2.5 py-0.5 text-[9px] font-black text-slate-950 shadow-lg">
+                  FS {freeSpinsRemaining}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTurboMode((v) => !v)}
+              aria-label="Турбо-режим"
+              className={`relative flex h-13 w-13 sm:h-15 sm:w-15 shrink-0 items-center justify-center rounded-full transition cursor-pointer ${
+                turboMode
+                  ? "scale-105 drop-shadow-[0_0_20px_rgba(56,189,248,0.85)]"
+                  : "opacity-90 hover:scale-105 hover:opacity-100"
+              }`}
+            >
+              <img
+                src="/buttons/btn_turbo.png"
+                alt="TURBO"
+                className="h-full w-full object-contain pointer-events-none select-none"
+              />
+              {turboMode && (
+                <span className="absolute -bottom-1.5 rounded-full bg-sky-500 px-1.5 py-0.5 text-[8px] font-black text-slate-950">
+                  ON
+                </span>
+              )}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-3 items-end gap-2 px-1 sm:px-2">
+            {/* БАЛАНС */}
+            <div ref={currencyRef} className="relative flex flex-col items-start">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                БАЛАНС
+              </p>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setDepositModalOpen(true)}
+                  className="text-left text-sm sm:text-lg font-black tabular-nums text-amber-300 cursor-pointer"
+                >
+                  {balance.toLocaleString("ru-RU", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}{" "}
+                  <span className="text-[11px] font-bold text-amber-400/90">
+                    {currencyInfo.symbol}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={freeSpinsActive}
+                  onClick={() => setCurrencyMenuOpen((v) => !v)}
+                  className="flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-black text-amber-200 hover:bg-white/10 disabled:opacity-40 cursor-pointer"
+                >
+                  <span>{currency}</span>
+                  <ChevronDown className="h-3 w-3" />
+                </button>
+              </div>
+              {currencyMenuOpen && (
+                <div className="absolute bottom-[calc(100%+8px)] left-0 z-40 w-44 overflow-hidden rounded-xl border border-amber-400/30 bg-[#0b1326]/95 p-1 shadow-2xl backdrop-blur-xl">
+                  {CURRENCY_LIST.map((item) => (
+                    <button
+                      key={item.code}
+                      type="button"
+                      onClick={() => {
+                        setCurrency(item.code);
+                        setCurrencyMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-bold cursor-pointer ${
+                        item.code === currency
+                          ? "bg-amber-400/15 text-amber-300"
+                          : "text-slate-200 hover:bg-white/5"
+                      }`}
+                    >
+                      <span>
+                        {item.code} ({item.symbol})
+                      </span>
+                      {item.code === currency && <Check className="h-3.5 w-3.5 text-amber-400" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* СТАВКА */}
+            <div className="flex flex-col items-center">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
+                {freeSpinsActive && freeSpinsRemaining > 0 ? "FREE SPIN" : "СТАВКА"}
+              </p>
+              <div className="flex items-center gap-2 sm:gap-3">
+                <button
+                  type="button"
+                  disabled={isSpinning || freeSpinsActive || safeBetIndex === 0}
+                  onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
+                  className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white disabled:opacity-30 cursor-pointer"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
+                <span className="min-w-[74px] text-center text-sm sm:text-base font-black tabular-nums text-white">
+                  {bet.toLocaleString("ru-RU", {
+                    minimumFractionDigits: bet < 10 ? 2 : 0,
+                    maximumFractionDigits: 2,
+                  })}{" "}
+                  <span className="text-[11px] font-bold text-sky-400">
+                    {currencyInfo.symbol}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  disabled={
+                    isSpinning || freeSpinsActive || safeBetIndex === betSteps.length - 1
+                  }
+                  onClick={() =>
+                    setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))
+                  }
+                  className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white disabled:opacity-30 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+
+            {/* ВЫИГРЫШ */}
+            <div className="text-right">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                ВЫИГРЫШ
+              </p>
+              <p
+                className={`text-sm sm:text-lg font-black tabular-nums ${
+                  lastWin > 0 ? "text-emerald-400" : "text-slate-200"
+                }`}
+              >
+                {lastWin.toLocaleString("ru-RU", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                <span className="text-[11px] font-bold text-emerald-400/80">
+                  {currencyInfo.symbol}
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 15 Free Spins Intro Overlay */}
+      {fsIntro && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
+          <div className="animate-bonus-pop flex w-full max-w-md flex-col items-center rounded-3xl border-2 border-amber-400/70 bg-gradient-to-b from-[#172554] via-[#1e1b4b] to-[#070b1a] p-6 sm:p-8 text-center shadow-[0_0_75px_rgba(56,189,248,0.45)]">
+            <span className="text-6xl mb-2">🏛️</span>
+            <span className="rounded-full border border-sky-400/45 bg-sky-500/20 px-3.5 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-sky-200">
+              ПОЙМАНО {fsIntro.scatters} SCATTER ОЛИМПА
+            </span>
+            <h2 className="mt-3 bg-gradient-to-r from-amber-300 via-yellow-200 to-sky-300 bg-clip-text text-3xl font-black uppercase tracking-wider text-transparent">
+              {fsIntro.spins} БЕСПЛАТНЫХ ВРАЩЕНИЙ
+            </h2>
+            <p className="mt-2 text-xs leading-relaxed text-slate-200">
+              Все множители молний Зевса во время бонуса суммируются в{" "}
+              <strong className="text-amber-300">Общий множитель</strong> и умножают
+              каждый выигрышный спин!
+            </p>
+            <button
+              type="button"
+              onClick={() => startOlympusFreeSpins(fsIntro.spins)}
+              className="glow-gold mt-6 h-12 w-full rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-sky-400 text-sm font-black uppercase tracking-[0.18em] text-slate-950 cursor-pointer"
+            >
+              НАЧАТЬ ({fsIntro.countdown})
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Final Summary Overlay */}
+      {fsSummaryWin !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
+          <div className="animate-bonus-pop flex w-full max-w-md flex-col items-center rounded-3xl border-2 border-amber-400/70 bg-gradient-to-b from-[#172554] via-[#13112b] to-[#080d1e] p-6 sm:p-8 text-center shadow-[0_0_75px_rgba(251,191,36,0.4)]">
+            <Trophy className="h-14 w-14 text-amber-300 mb-2" />
+            <span className="text-xs font-black uppercase tracking-[0.22em] text-sky-300">
+              БОНУС ОЛИМПА ЗАВЕРШЁН
+            </span>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-black uppercase text-white">
+              ПОЗДРАВЛЯЕМ!
+            </h2>
+            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-300">
+              ИТОГОВЫЙ ВЫИГРЫШ
+            </p>
+            <div className="mt-4 w-full rounded-2xl border border-amber-400/40 bg-black/40 px-6 py-4">
+              <p className="text-3xl sm:text-4xl font-black tabular-nums text-emerald-400">
+                +{fsSummaryWin.toLocaleString("ru-RU", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                <span className="text-xl text-amber-300">{currencyInfo.symbol}</span>
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFsSummaryWin(null)}
+              className="glow-gold mt-5 h-12 w-full rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-sm font-black uppercase tracking-[0.16em] text-slate-950 cursor-pointer"
+            >
+              ЗАБРАТЬ ВЫИГРЫШ
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Paytable Modal */}
+      {showPaytable && (
+        <div
+          onClick={() => setShowPaytable(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-3xl max-h-[85dvh] overflow-y-auto rounded-2xl border border-amber-400/30 bg-[#0b1326] p-5 space-y-4 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h2 className="text-sm font-black uppercase tracking-wider text-white">
+                ТАБЛИЦА ВЫПЛАТ — {game.title} (6×5 PAY ANYWHERE)
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowPaytable(false)}
+                className="rounded-lg p-1 text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="rounded-xl border border-sky-400/30 bg-gradient-to-r from-sky-500/15 via-indigo-900/25 to-amber-500/15 p-3 text-xs text-slate-200 space-y-1">
+              <p className="font-extrabold text-amber-300">
+                Pay Anywhere + Tumble + Молнии Зевса (2x – 100x)
+              </p>
+              <p className="text-[11px] text-slate-300">
+                Выигрыш начисляется за <strong>8+ одинаковых символов</strong> в любом месте
+                сетки 6×5 с каскадным падением (Tumble). <strong>4+ Scatter Олимпа</strong>{" "}
+                запускают <strong>15 бесплатных вращений</strong> с накопительным общим
+                множителем.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {REGULAR_SYMBOLS.map((sym) => (
+                <div
+                  key={sym.id}
+                  className="flex flex-col items-center rounded-xl border border-white/10 bg-[#070d1d] p-3 text-center"
+                >
+                  <span className="text-3xl mb-1">{sym.icon}</span>
+                  <span className="text-xs font-bold text-white">{sym.label}</span>
+                  <div className="mt-2 w-full space-y-0.5 text-[10px] text-slate-300">
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">8–9</span>
+                      <span className="font-bold text-amber-300">{sym.pay8}x</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">10–11</span>
+                      <span className="font-bold text-amber-300">{sym.pay10}x</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-slate-500">12+</span>
+                      <span className="font-bold text-sky-300">{sym.pay12}x</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

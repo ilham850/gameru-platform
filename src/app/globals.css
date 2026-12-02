@@ -227,6 +227,66 @@
   animation: specialChargedGlow 0.55s ease-in-out infinite;
 }
 
+@keyframes tumbleDrop {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(3px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-tumble-drop {
+  animation: tumbleDrop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes lightningFlash {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  45% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.35;
+  }
+  75% {
+    opacity: 0.85;
+  }
+}
+
+.animate-lightning-flash {
+  animation: lightningFlash 0.65s ease-out forwards;
+}
+
+@keyframes zeusArmRaise {
+  0% {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.45));
+  }
+  40% {
+    transform: translateY(-8px) scale(1.07);
+    filter: drop-shadow(0 0 32px rgba(56, 189, 248, 0.95))
+      drop-shadow(0 0 18px rgba(253, 224, 71, 0.95));
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 0 12px rgba(251, 191, 36, 0.45));
+  }
+}
+
+.animate-zeus-strike {
+  animation: zeusArmRaise 0.7s ease-in-out;
+}
+
 @keyframes winnerSlideIn {
   0% {
     opacity: 0;

@@ -2,6 +2,7 @@ import React from "react";
 import { notFound } from "next/navigation";
 import { GAMES, getGameBySlug } from "@/data/games";
 import SlotMachine from "@/components/SlotMachine";
+import OlympusSlotMachine from "@/components/OlympusSlotMachine";
 
 export function generateStaticParams() {
   return GAMES.map((game) => ({ slug: game.slug }));
@@ -17,6 +18,10 @@ export default async function GamePage({
 
   if (!game) {
     notFound();
+  }
+
+  if (game.slug === "golden-olympus") {
+    return <OlympusSlotMachine game={game} />;
   }
 
   return <SlotMachine game={game} />;
