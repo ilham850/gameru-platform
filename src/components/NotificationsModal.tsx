@@ -28,6 +28,7 @@ export default function NotificationsModal() {
     markAllNotificationsRead,
     setDepositModalOpen,
     setActiveNav,
+    setSidebarOpen,
   } = useCasino();
 
   const router = useRouter();
@@ -91,8 +92,9 @@ export default function NotificationsModal() {
     if (item.actionType === "deposit") {
       setDepositModalOpen(true);
     } else if (item.actionType === "promotions") {
+      setSidebarOpen(false);
       setActiveNav("PROMOTIONS");
-      router.push("/");
+      router.push("/bonuses");
     } else if (item.actionType === "game" && item.actionHref) {
       router.push(item.actionHref);
     }

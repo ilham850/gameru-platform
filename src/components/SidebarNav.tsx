@@ -45,6 +45,7 @@ export default function SidebarNav() {
     setDepositModalOpen,
     setProfileModalOpen,
     setAuthModalOpen,
+    setNotificationsOpen,
   } = useCasino();
 
   const pathname = usePathname();
@@ -52,6 +53,16 @@ export default function SidebarNav() {
 
   const handleNavClick = (section: NavSection) => {
     setActiveNav(section);
+    setProfileModalOpen(false);
+    setNotificationsOpen(false);
+
+    if (section === "PROMOTIONS") {
+      // Close left sidebar and open dedicated /bonuses screen instead of scrolling to bottom
+      setSidebarOpen(false);
+      router.push("/bonuses");
+      return;
+    }
+
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       setSidebarOpen(false);
     }
@@ -61,13 +72,8 @@ export default function SidebarNav() {
       return;
     }
 
-    if (section === "PROMOTIONS") {
-      const el = document.getElementById("promotions-section");
-      el?.scrollIntoView({ behavior: "smooth" });
-    } else {
-      const el = document.getElementById("game-catalog");
-      el?.scrollIntoView({ behavior: "smooth" });
-    }
+    const el = document.getElementById("game-catalog");
+    el?.scrollIntoView({ behavior: "smooth" });
   };
 
   return (
@@ -158,7 +164,9 @@ export default function SidebarNav() {
 
         <nav className="flex-1 space-y-2.5 overflow-y-auto px-3 py-4">
           {SIDEBAR_ITEMS.map((item) => {
-            const isActive = pathname === "/" && activeNav === item.key;
+            const isActive =
+              (item.key === "PROMOTIONS" && pathname === "/bonuses") ||
+              (pathname === "/" && activeNav === item.key && item.key !== "PROMOTIONS");
             return (
               <button
                 key={item.key}

@@ -36,6 +36,7 @@ export default function ProfileModal() {
     setProfileModalOpen,
     openCashier,
     setActiveNav,
+    setSidebarOpen,
     updateProfile,
     logout,
     setAuthModalOpen,
@@ -235,13 +236,9 @@ export default function ProfileModal() {
                   type="button"
                   onClick={() => {
                     setProfileModalOpen(false);
+                    setSidebarOpen(false);
                     setActiveNav("PROMOTIONS");
-                    router.push("/");
-                    setTimeout(() => {
-                      document
-                        .getElementById("promotions-section")
-                        ?.scrollIntoView({ behavior: "smooth" });
-                    }, 100);
+                    router.push("/bonuses");
                   }}
                   className="group flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-[#0e1832] px-3.5 py-3 text-left transition hover:border-amber-400/45 hover:bg-[#132042] cursor-pointer"
                 >
