@@ -166,19 +166,19 @@ function pickOlympusSymbol(
   inFreeSpins: boolean
 ): OlympusSymbol {
   const r = Math.random();
-  // Multiplier orbs appear more frequently during Free Spins
-  const multChance = inFreeSpins ? 0.075 : 0.032;
+  // Multiplier orbs appear more frequently during Free Spins, rarer in base game
+  const multChance = inFreeSpins ? 0.048 : 0.018;
   if (r < multChance) {
     return pickMultiplierOrb();
   }
-  // Scatter chance tuned so 4+ scatters occur naturally (~1 in 55-70 spins)
-  const scatterChance = inFreeSpins ? 0.018 : 0.028;
+  // Scatter chance tuned for realistic casino rarity (~1 in 180-240 spins for 4+ scatters)
+  const scatterChance = inFreeSpins ? 0.008 : 0.012;
   if (allowScatter && r < multChance + scatterChance) {
     return OLYMPUS_SCATTER;
   }
 
-  // Weighted regular symbols (lower gems appear more frequently to create fun 8+ clusters)
-  const weights = [6, 8, 9, 10, 12, 13, 14, 14, 15];
+  // Flatter regular symbol weights reduce excessive 8+ cluster frequency in 6x5 Pay Anywhere
+  const weights = [10, 11, 11, 11, 12, 12, 12, 12, 12];
   const total = weights.reduce((a, b) => a + b, 0);
   let pick = Math.random() * total;
   for (let i = 0; i < REGULAR_SYMBOLS.length; i++) {

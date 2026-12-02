@@ -334,33 +334,33 @@ function pickWildMultiplier(): number {
 }
 
 function pickWeightedRegularSymbol(isFreeSpin: boolean): WWSymbolId {
-  // Low volatility tuned weights (frequent line hits with solid 4/5-of-a-kind potential)
+  // Realistic casino weights (lower base hit frequency, rarer top character hits)
   const weights: [WWSymbolId, number][] = isFreeSpin
     ? [
-        ["cowboy_gold", 7],
-        ["cowboy_black", 8],
-        ["cowgirl_white", 9],
-        ["lady_purple", 10],
-        ["gold_bags", 12],
-        ["revolvers", 13],
-        ["card_a", 14],
-        ["card_k", 14],
-        ["card_q", 15],
-        ["card_j", 15],
-        ["card_10", 15],
-      ]
-    : [
-        ["cowboy_gold", 6],
-        ["cowboy_black", 7],
-        ["cowgirl_white", 8],
+        ["cowboy_gold", 5],
+        ["cowboy_black", 6],
+        ["cowgirl_white", 7],
         ["lady_purple", 9],
         ["gold_bags", 11],
         ["revolvers", 12],
-        ["card_a", 14],
-        ["card_k", 14],
-        ["card_q", 16],
-        ["card_j", 16],
-        ["card_10", 16],
+        ["card_a", 15],
+        ["card_k", 15],
+        ["card_q", 17],
+        ["card_j", 17],
+        ["card_10", 17],
+      ]
+    : [
+        ["cowboy_gold", 4],
+        ["cowboy_black", 5],
+        ["cowgirl_white", 6],
+        ["lady_purple", 7],
+        ["gold_bags", 10],
+        ["revolvers", 11],
+        ["card_a", 16],
+        ["card_k", 16],
+        ["card_q", 18],
+        ["card_j", 18],
+        ["card_10", 18],
       ];
   const total = weights.reduce((s, [, w]) => s + w, 0);
   let roll = Math.random() * total;
@@ -380,11 +380,11 @@ function generateGrid(
     Array.from({ length: 5 }, () => ({ id: "card_10" as WWSymbolId }))
   );
 
-  // Determine scatter reels (only reels 0, 2, 4 in base game; max 1 scatter per reel)
+  // Determine scatter reels (only reels 0, 2, 4 in base game; realistic rare natural 3-scatter trigger)
   const scatterReels = new Set<number>();
   if (!isFreeSpin) {
     for (const col of [0, 2, 4]) {
-      if (Math.random() < 0.145) {
+      if (Math.random() < 0.075) {
         scatterReels.add(col);
       }
     }
@@ -392,7 +392,6 @@ function generateGrid(
 
   for (let c = 0; c < 5; c++) {
     const scatterRow = scatterReels.has(c) ? Math.floor(Math.random() * 3) : -1;
-    // Slight symbol clustering for authentic low-volatility 40-line hit frequency
     const reelFavSymbol = pickWeightedRegularSymbol(isFreeSpin);
 
     for (let r = 0; r < 3; r++) {
@@ -413,7 +412,7 @@ function generateGrid(
 
       // WILD only on reels 2, 3, 4 (indices 1, 2, 3)
       const canBeWild = c === 1 || c === 2 || c === 3;
-      const wildChance = isFreeSpin ? 0.095 : 0.08;
+      const wildChance = isFreeSpin ? 0.062 : 0.042;
       if (canBeWild && Math.random() < wildChance) {
         grid[r][c] = {
           id: "wild",
@@ -424,7 +423,7 @@ function generateGrid(
       }
 
       const chosen =
-        Math.random() < 0.36 ? reelFavSymbol : pickWeightedRegularSymbol(isFreeSpin);
+        Math.random() < 0.12 ? reelFavSymbol : pickWeightedRegularSymbol(isFreeSpin);
       grid[r][c] = { id: chosen };
     }
   }
@@ -433,11 +432,11 @@ function generateGrid(
   if (isFreeSpin) {
     const overlayRoll = Math.random();
     let overlayCount = 0;
-    if (overlayRoll < 0.008) overlayCount = 5;
-    else if (overlayRoll < 0.024) overlayCount = 4;
-    else if (overlayRoll < 0.065) overlayCount = 3;
-    else if (overlayRoll < 0.16) overlayCount = 2;
-    else if (overlayRoll < 0.32) overlayCount = 1;
+    if (overlayRoll < 0.004) overlayCount = 5;
+    else if (overlayRoll < 0.012) overlayCount = 4;
+    else if (overlayRoll < 0.035) overlayCount = 3;
+    else if (overlayRoll < 0.095) overlayCount = 2;
+    else if (overlayRoll < 0.22) overlayCount = 1;
 
     if (overlayCount > 0) {
       const positions: [number, number][] = [];

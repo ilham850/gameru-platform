@@ -181,11 +181,11 @@ function pickWeightedSymbol(
 
   const weights = candidates.map((sym, idx) => {
     if (sym.isScatter) {
-      // Natural casino frequency: rare in base game (~1 in 60 spins for 3 Books), even rarer in Free Spins
-      return inFreeSpins ? 2.0 : 4.5;
+      // Realistic casino rarity: 3+ Scatters occur rarely in base spins (~1 in 140-180 spins)
+      return inFreeSpins ? 0.85 : 1.4;
     }
-    if (sym.isWild) return 7;
-    return 14 + idx * 3;
+    if (sym.isWild) return 3.2;
+    return 18 + idx * 2;
   });
 
   const total = weights.reduce((a, b) => a + b, 0);
@@ -200,7 +200,7 @@ function pickWeightedSymbol(
 function generateGrid(symbols: SlotSymbol[], inFreeSpins: boolean): SlotSymbol[][] {
   let totalScatters = 0;
 
-  return Array.from({ length: 5 }, () => {
+  const grid = Array.from({ length: 5 }, () => {
     let reelScatters = 0;
     return Array.from({ length: 3 }, () => {
       const canSpawnScatter =
@@ -215,6 +215,29 @@ function generateGrid(symbols: SlotSymbol[], inFreeSpins: boolean): SlotSymbol[]
       return sym;
     });
   });
+
+  // Realistic base-game hit frequency damping (~22-26% hit rate instead of ~50%):
+  // Break excess coincidental 3-of-a-kind matches on reel 3 (index 2) on a portion of base spins
+  if (!inFreeSpins && Math.random() < 0.42) {
+    const nonSpecials = symbols.filter((s) => !s.isScatter && !s.isWild);
+    if (nonSpecials.length >= 3) {
+      const reel0Ids = new Set(grid[0].map((s) => s.id));
+      const reel1Ids = new Set(grid[1].map((s) => s.id));
+      for (let r = 0; r < 3; r++) {
+        const cur = grid[2][r];
+        if (!cur.isScatter && (cur.isWild || (reel0Ids.has(cur.id) && reel1Ids.has(cur.id)))) {
+          const alt = nonSpecials.filter(
+            (s) => !reel0Ids.has(s.id) || !reel1Ids.has(s.id)
+          );
+          if (alt.length > 0) {
+            grid[2][r] = alt[Math.floor(Math.random() * alt.length)];
+          }
+        }
+      }
+    }
+  }
+
+  return grid;
 }
 
 function evaluateGrid(
