@@ -46,6 +46,8 @@ export interface HeroSlide {
   subtitle: string;
   ctaLabel: string;
   gameSlug: string;
+  ctaHref?: string;
+  coverLabel?: string;
   gradient: string;
   accentGlow: string;
   emblem: string;
@@ -495,57 +497,83 @@ export const GAMES: GameItem[] = [
 
 export const HERO_SLIDES: HeroSlide[] = [
   {
-    id: "welcome-pack",
-    badge: "ПРИВЕТСТВЕННЫЙ ПАКЕТ • ЭКСКЛЮЗИВ",
-    title: "BOOK OF GAMERU",
-    highlight: "200% БОНУС + 100 ФРИСПИНОВ",
+    id: "golden-olympus-hero",
+    badge: "ХИТ • 6×5 PAY ANYWHERE",
+    title: "GOLDEN OLYMPUS",
+    highlight: "15 FREE SPINS И МОЛНИИ ДО 100x",
     subtitle:
-      "Получите до 250 000 ₽ на первый депозит и испытайте удачу в самом популярном золотом слоте 5×3 от GAMERU!",
+      "Сетка 6×5, каскады Tumble и молнии Зевса с накопительным множителем в обновлённом флагманском слоте GAMERU.",
+    ctaLabel: "ИГРАТЬ",
+    gameSlug: "golden-olympus",
+    ctaHref: "/game/golden-olympus",
+    coverLabel: "6×5 PAY ANYWHERE",
+    gradient: "from-[#0a1738] via-[#1c154a] to-[#3b2108]",
+    accentGlow: "from-amber-400/30 via-sky-500/20 to-transparent",
+    emblem: "⚡",
+    stats: [
+      { label: "Сетка", value: "6×5 Tumble" },
+      { label: "Множитель", value: "до 100x" },
+      { label: "Бонус", value: "15 Free Spins" },
+    ],
+  },
+  {
+    id: "starter-deposit-bonus",
+    badge: "ДЕПОЗИТНЫЕ БОНУСЫ • ЭТАПЫ",
+    title: "БОНУС НА 1-Й ДЕПОЗИТ",
+    highlight: "100% + 70 ФРИСПИНОВ",
+    subtitle:
+      "Поэтапная система бонусов GAMERU: 100% + 70 FS на 1-й депозит, 120% + 100 FS на 2-й и 130% + 120 FS на 3-й.",
+    ctaLabel: "К БОНУСАМ",
+    gameSlug: "book-of-gameru",
+    ctaHref: "/bonuses",
+    coverLabel: "1-Й ДЕПОЗИТ",
+    gradient: "from-[#0f1d40] via-[#1b1448] to-[#451f0a]",
+    accentGlow: "from-amber-400/25 via-yellow-500/20 to-transparent",
+    emblem: "🎁",
+    stats: [
+      { label: "1-й депозит", value: "100% + 70 FS" },
+      { label: "2-й депозит", value: "120% + 100 FS" },
+      { label: "3-й депозит", value: "130% + 120 FS" },
+    ],
+  },
+  {
+    id: "book-of-gameru-hero",
+    badge: "ЭКСКЛЮЗИВ • GAMERU ORIGINALS",
+    title: "BOOK OF GAMERU",
+    highlight: "10 FREE SPINS + РАСШИРЯЮЩИЙСЯ СИМВОЛ",
+    subtitle:
+      "Поймайте 3 Золотые книги, выберите специальный расширяющийся символ и открывайте крупные комбинации на барабанах 5×3.",
     ctaLabel: "ИГРАТЬ",
     gameSlug: "book-of-gameru",
-    gradient: "from-[#0f1d40] via-[#1b1448] to-[#451f0a]",
-    accentGlow: "from-amber-400/25 via-sky-500/20 to-transparent",
+    ctaHref: "/game/book-of-gameru",
+    coverLabel: "5×3 ВИДЕОСЛОТ",
+    gradient: "from-[#16153f] via-[#2b144f] to-[#4a220b]",
+    accentGlow: "from-amber-400/30 via-purple-500/20 to-transparent",
     emblem: "📖",
     stats: [
-      { label: "Макс. выигрыш", value: "10,000x" },
       { label: "RTP", value: "96.8%" },
-      { label: "Джекпот", value: "14 850 000 ₽" },
+      { label: "Бонус", value: "10 Free Spins" },
+      { label: "Макс. выигрыш", value: "10,000x" },
     ],
   },
   {
-    id: "neon-tournament",
-    badge: "ЕЖЕНЕДЕЛЬНЫЙ ТУРНИР • LIVE",
-    title: "NEON TREASURES",
-    highlight: "5 000 000 ₽ ПРИЗОВОЙ ФОНД",
+    id: "cosmic-cubes-hero",
+    badge: "ОБНОВЛЕНИЕ • STICKY WILD",
+    title: "COSMIC CUBES",
+    highlight: "7 FREE SPINS + ЛИПКИЕ КУБЫ",
     subtitle:
-      "Ловите максимальные множители на неоновых барабанах, поднимайтесь в таблице лидеров и забирайте денежные призы.",
+      "Ловите 3+ Космических куба для запуска 7 бесплатных вращений с расширяющимся символом и липкими Wild-кубами.",
     ctaLabel: "ИГРАТЬ",
-    gameSlug: "neon-treasures",
-    gradient: "from-[#06243b] via-[#2b1055] to-[#4a0d38]",
-    accentGlow: "from-cyan-400/30 via-fuchsia-500/20 to-transparent",
-    emblem: "💠",
+    gameSlug: "cosmic-cubes",
+    ctaHref: "/game/cosmic-cubes",
+    coverLabel: "STICKY WILD",
+    gradient: "from-[#061c3b] via-[#1b1a5c] to-[#3b0f4e]",
+    accentGlow: "from-cyan-400/30 via-indigo-500/25 to-transparent",
+    emblem: "🧊",
     stats: [
-      { label: "Призовой фонд", value: "5 000 000 ₽" },
-      { label: "RTP", value: "97.1%" },
-      { label: "Участников", value: "1,840+" },
-    ],
-  },
-  {
-    id: "dragons-jackpot",
-    badge: "ЕЖЕДНЕВНЫЙ JACKPOT DROPS",
-    title: "DRAGON'S FORTUNE",
-    highlight: "31 290 000 ₽ МЕГА ДЖЕКПОТ",
-    subtitle:
-      "Случайный джекпот золотого дракона может выпасть на любом вращении! Участвуйте со ставкой от 25 ₽.",
-    ctaLabel: "ИГРАТЬ",
-    gameSlug: "dragons-fortune",
-    gradient: "from-[#3b0b0b] via-[#591d0c] to-[#1e1b4b]",
-    accentGlow: "from-orange-500/30 via-amber-400/20 to-transparent",
-    emblem: "🐉",
-    stats: [
-      { label: "Мега пул", value: "31 290 000 ₽" },
-      { label: "Мин. ставка", value: "25 ₽" },
-      { label: "Последний выигрыш", value: "482 000 ₽" },
+      { label: "RTP", value: "96.9%" },
+      { label: "Бонус", value: "7 Free Spins" },
+      { label: "Механика", value: "Sticky Wild" },
     ],
   },
 ];
