@@ -10,56 +10,33 @@ interface WheelSector {
   subLabel: string;
   type: "points" | "fs" | "usd" | "btc";
   amount: number;
-  weight: number; // 0 for 100 $ and 1 BTC (visually present, never lands)
-  fillA: string;
-  fillB: string;
+  /** Exact clockwise angle (degrees from 12 o'clock) on wheel-disc.png */
+  angleDeg: number;
+  /** Probability weight: 0 for 100 $ and 1 BTC (visually present, never lands) */
+  weight: number;
   textColor: string;
 }
 
 const WHEEL_SECTORS: WheelSector[] = [
-  {
-    id: "p25",
-    label: "25 Point",
-    subLabel: "ОЧКИ",
-    type: "points",
-    amount: 25,
-    weight: 40,
-    fillA: "#162447",
-    fillB: "#0c1428",
-    textColor: "#fde68a",
-  },
   {
     id: "fs20",
     label: "20 FS",
     subLabel: "ФРИСПИНЫ",
     type: "fs",
     amount: 20,
+    angleDeg: 0,
     weight: 16,
-    fillA: "#1e3a8a",
-    fillB: "#111f4d",
     textColor: "#bae6fd",
   },
   {
-    id: "usd2",
-    label: "2 $",
-    subLabel: "БАЛАНС",
-    type: "usd",
-    amount: 2,
-    weight: 7,
-    fillA: "#064e3b",
-    fillB: "#042f24",
-    textColor: "#6ee7b7",
-  },
-  {
-    id: "usd100",
-    label: "100 $",
-    subLabel: "СУПЕРПРИЗ",
-    type: "usd",
-    amount: 100,
+    id: "btc1",
+    label: "1 BTC",
+    subLabel: "ДЖЕКПОТ",
+    type: "btc",
+    amount: 1,
+    angleDeg: 45,
     weight: 0, // Never lands (0%)
-    fillA: "#7c2d12",
-    fillB: "#431407",
-    textColor: "#fed7aa",
+    textColor: "#fef08a",
   },
   {
     id: "p50",
@@ -67,10 +44,19 @@ const WHEEL_SECTORS: WheelSector[] = [
     subLabel: "ОЧКИ",
     type: "points",
     amount: 50,
+    angleDeg: 90,
     weight: 25,
-    fillA: "#1a2950",
-    fillB: "#0e1730",
     textColor: "#fde047",
+  },
+  {
+    id: "usd100",
+    label: "100 $",
+    subLabel: "СУПЕРПРИЗ",
+    type: "usd",
+    amount: 100,
+    angleDeg: 135,
+    weight: 0, // Never lands (0%)
+    textColor: "#fed7aa",
   },
   {
     id: "fs50",
@@ -78,9 +64,8 @@ const WHEEL_SECTORS: WheelSector[] = [
     subLabel: "ФРИСПИНЫ",
     type: "fs",
     amount: 50,
+    angleDeg: 180,
     weight: 9,
-    fillA: "#3b0764",
-    fillB: "#1e0536",
     textColor: "#f0abfc",
   },
   {
@@ -89,26 +74,33 @@ const WHEEL_SECTORS: WheelSector[] = [
     subLabel: "БАЛАНС",
     type: "usd",
     amount: 5,
+    angleDeg: 225,
     weight: 3,
-    fillA: "#0f766e",
-    fillB: "#083e3b",
     textColor: "#99f6e4",
   },
   {
-    id: "btc1",
-    label: "1 BTC",
-    subLabel: "ДЖЕКПОТ",
-    type: "btc",
-    amount: 1,
-    weight: 0, // Never lands (0%)
-    fillA: "#b45309",
-    fillB: "#78350f",
-    textColor: "#fef08a",
+    id: "p25",
+    label: "25 Point",
+    subLabel: "ОЧКИ",
+    type: "points",
+    amount: 25,
+    angleDeg: 270,
+    weight: 40,
+    textColor: "#fde68a",
+  },
+  {
+    id: "usd2",
+    label: "2 $",
+    subLabel: "БАЛАНС",
+    type: "usd",
+    amount: 2,
+    angleDeg: 315,
+    weight: 7,
+    textColor: "#6ee7b7",
   },
 ];
 
 const COOLDOWN_MS = 24 * 60 * 60 * 1000; // 24 hours
-const SECTOR_ANGLE = 360 / WHEEL_SECTORS.length; // 45 deg
 
 function pickWeightedSectorIndex(): number {
   const totalWeight = WHEEL_SECTORS.reduce((s, item) => s + item.weight, 0);
@@ -118,7 +110,7 @@ function pickWeightedSectorIndex(): number {
     roll -= WHEEL_SECTORS[i].weight;
     if (roll <= 0) return i;
   }
-  return 0; // Fallback: 25 Point
+  return 6; // Fallback: 25 Point
 }
 
 function formatCountdown(ms: number): string {
@@ -205,12 +197,9 @@ export default function BonusWheel() {
     const targetIdx = pickWeightedSectorIndex();
     const sector = WHEEL_SECTORS[targetIdx];
 
-    // Sector i spans [i * 45, (i + 1) * 45] clockwise from 12 o'clock (0 deg).
-    // Center of sector i is (i * 45 + 22.5) deg.
-    // To land center under top pointer (0 deg), final rotation mod 360 must equal (360 - center).
-    const centerDeg = targetIdx * SECTOR_ANGLE + SECTOR_ANGLE / 2;
-    const jitter = (Math.random() - 0.5) * 18; // keep cleanly inside the 45-deg wedge
-    const desiredMod = (360 - centerDeg + jitter + 360) % 360;
+    // Rotate clockwise so sector.angleDeg lands cleanly under the 12 o'clock pointer (0 deg)
+    const jitter = (Math.random() - 0.5) * 14;
+    const desiredMod = (360 - sector.angleDeg + jitter + 360) % 360;
     const currentMod = ((rotation % 360) + 360) % 360;
     const delta = (desiredMod - currentMod + 360) % 360;
     const extraSpins = 6 * 360;
@@ -363,125 +352,78 @@ export default function BonusWheel() {
           )}
         </div>
 
-        {/* Right: Interactive 8-Sector SVG Wheel */}
+        {/* Right: Royal Wheel Scene + Rotating Inner Disc + Top Pointer */}
         <div className="relative mx-auto flex items-center justify-center order-1 lg:order-2">
-          {/* Top Golden Pointer */}
-          <div className="pointer-events-none absolute -top-2.5 left-1/2 z-30 -translate-x-1/2 drop-shadow-[0_4px_10px_rgba(0,0,0,0.9)]">
-            <svg width="34" height="36" viewBox="0 0 34 36">
-              <polygon
-                points="17,34 3,4 31,4"
-                fill="url(#ptrGrad)"
-                stroke="#fef08a"
-                strokeWidth="2.2"
-                strokeLinejoin="round"
-              />
-              <defs>
-                <linearGradient id="ptrGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#fde047" />
-                  <stop offset="100%" stopColor="#d97706" />
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
+          <div className="relative h-[300px] w-[300px] sm:h-[360px] sm:w-[360px] overflow-hidden rounded-3xl border-2 border-amber-400/45 shadow-[0_0_45px_rgba(251,191,36,0.28)]">
+            {/* Stationary Royal Outer Rim, Pedestal & Luxury Casino Backdrop */}
+            <img
+              src="/bonuses/wheel-scene.webp"
+              alt="Колесо фортуны GAMERU"
+              draggable={false}
+              className="h-full w-full object-cover select-none pointer-events-none"
+            />
 
-          {/* Wheel Container */}
-          <div className="relative h-[270px] w-[270px] sm:h-[320px] sm:w-[320px] rounded-full p-2 bg-gradient-to-b from-amber-300 via-yellow-600 to-amber-900 shadow-[0_0_45px_rgba(251,191,36,0.35),inset_0_0_12px_rgba(0,0,0,0.8)]">
+            {/* Exact Inner Spinning Wheel Disc (aligned to cx=50%, cy=48.3%, d=62.4%) */}
             <div
-              className="h-full w-full rounded-full overflow-hidden"
+              className="absolute z-10 rounded-full overflow-hidden"
               style={{
-                transform: `rotate(${rotation}deg)`,
+                left: "50%",
+                top: "48.3%",
+                width: "62.4%",
+                height: "62.4%",
+                transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
                 transition: isSpinning
                   ? "transform 5s cubic-bezier(0.14, 0.85, 0.18, 1)"
                   : "none",
               }}
             >
-              <svg viewBox="0 0 300 300" className="h-full w-full">
-                <defs>
-                  {WHEEL_SECTORS.map((s) => (
-                    <linearGradient
-                      key={`grad-${s.id}`}
-                      id={`grad-${s.id}`}
-                      x1="0%"
-                      y1="0%"
-                      x2="100%"
-                      y2="100%"
-                    >
-                      <stop offset="0%" stopColor={s.fillA} />
-                      <stop offset="100%" stopColor={s.fillB} />
-                    </linearGradient>
-                  ))}
-                </defs>
+              <img
+                src="/bonuses/wheel-disc.png"
+                alt="Секторы колеса фортуны"
+                draggable={false}
+                className="h-full w-full object-contain select-none pointer-events-none"
+              />
+            </div>
 
-                {WHEEL_SECTORS.map((sector, idx) => {
-                  const startAngle = (idx * SECTOR_ANGLE - 90) * (Math.PI / 180);
-                  const endAngle = ((idx + 1) * SECTOR_ANGLE - 90) * (Math.PI / 180);
-                  const r = 148;
-                  const x1 = 150 + r * Math.cos(startAngle);
-                  const y1 = 150 + r * Math.sin(startAngle);
-                  const x2 = 150 + r * Math.cos(endAngle);
-                  const y2 = 150 + r * Math.sin(endAngle);
-                  const midDeg = idx * SECTOR_ANGLE + SECTOR_ANGLE / 2;
-
-                  return (
-                    <g key={sector.id}>
-                      <path
-                        d={`M 150 150 L ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2} Z`}
-                        fill={`url(#grad-${sector.id})`}
-                        stroke="#f5c869"
-                        strokeWidth="1.6"
-                      />
-                      <g transform={`rotate(${midDeg} 150 150)`}>
-                        <text
-                          x="150"
-                          y="46"
-                          textAnchor="middle"
-                          fill={sector.textColor}
-                          fontSize="14"
-                          fontWeight="900"
-                          style={{ letterSpacing: "0.02em" }}
-                        >
-                          {sector.label}
-                        </text>
-                        <text
-                          x="150"
-                          y="62"
-                          textAnchor="middle"
-                          fill="rgba(255,255,255,0.65)"
-                          fontSize="7.5"
-                          fontWeight="800"
-                        >
-                          {sector.subLabel}
-                        </text>
-                      </g>
-                    </g>
-                  );
-                })}
-                <circle
-                  cx="150"
-                  cy="150"
-                  r="146"
-                  fill="none"
-                  stroke="#fde047"
-                  strokeWidth="3"
+            {/* Stationary Top Golden Pointer Arrow overlapping top of spinning disc */}
+            <div
+              className="pointer-events-none absolute left-1/2 z-20 -translate-x-1/2 drop-shadow-[0_4px_10px_rgba(0,0,0,0.95)]"
+              style={{ top: "7.5%" }}
+            >
+              <svg width="34" height="44" viewBox="0 0 34 44">
+                <polygon
+                  points="17,42 3,6 17,13 31,6"
+                  fill="url(#royalPtrGrad)"
+                  stroke="#fef08a"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
                 />
+                <defs>
+                  <linearGradient id="royalPtrGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#fde047" />
+                    <stop offset="55%" stopColor="#d97706" />
+                    <stop offset="100%" stopColor="#78350f" />
+                  </linearGradient>
+                </defs>
               </svg>
             </div>
 
-            {/* Center Spin Hub */}
+            {/* Invisible Clickable Hub Overlay in Center of Wheel */}
             <button
               type="button"
               disabled={isSpinning || (user.isLoggedIn && !canSpin)}
               onClick={handleSpin}
               aria-label="Крутить колесо фортуны"
-              className="absolute top-1/2 left-1/2 z-20 flex h-16 w-16 sm:h-20 sm:w-20 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full border-[3px] border-amber-200 bg-gradient-to-b from-amber-300 via-yellow-500 to-amber-700 text-slate-950 shadow-[0_0_24px_rgba(251,191,36,0.75)] transition hover:scale-105 active:scale-95 disabled:opacity-60 cursor-pointer"
-            >
-              <span className="text-[10px] sm:text-xs font-black uppercase tracking-wider leading-none">
-                {isSpinning ? "..." : "WHEEL"}
-              </span>
-              <span className="mt-0.5 text-[8px] font-black uppercase opacity-80">
-                ЧАРХ
-              </span>
-            </button>
+              title="Нажмите, чтобы крутить колесо"
+              style={{
+                left: "50%",
+                top: "48.3%",
+                width: "20%",
+                height: "20%",
+                transform: "translate(-50%, -50%)",
+              }}
+              className="absolute z-30 rounded-full transition hover:bg-amber-300/15 active:scale-95 disabled:cursor-not-allowed cursor-pointer"
+            />
           </div>
         </div>
       </div>
