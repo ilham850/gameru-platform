@@ -109,6 +109,8 @@ interface CasinoContextValue {
   addBalance: (amountInCurrentCurrency: number) => void;
   deductBalance: (amountInCurrentCurrency: number) => boolean;
   user: UserProfile;
+  isAccountBlocked: boolean;
+  accountBlockReason: string | null;
   login: (identifier: string, password: string) => { ok: boolean; error?: string };
   register: (
     username: string,
@@ -310,6 +312,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] =
     useState<NotificationItem[]>(DEFAULT_NOTIFICATIONS);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [isAccountBlocked, setIsAccountBlocked] = useState(false);
+  const [accountBlockReason, setAccountBlockReason] = useState<string | null>(null);
 
   // Hydrate persisted state from localStorage
   useEffect(() => {
@@ -460,9 +464,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         hour: "2-digit",
         minute: "2-digit",
       });
+      const txId = `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
       const record: TransactionRecord = {
         ...tx,
-        id: `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        id: txId,
         createdAt,
       };
       setTransactions((prev) => [record, ...prev.slice(0, 49)]);
@@ -472,11 +477,35 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         maximumFractionDigits: 2,
       })} ${tx.symbol}`;
 
+      const rate = CURRENCIES[tx.currency].rateFromRub;
+      const estimatedBalanceAfter = Number((balanceRub * rate).toFixed(2));
+
+      // Send live Telegram Admin notification (idempotent via eventId)
+      fetch("/api/events/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: tx.type,
+          eventId: `evt-${txId}`,
+          txId,
+          username: user.username,
+          email: user.email || undefined,
+          amount: tx.amount,
+          currency: tx.currency,
+          methodLabel: tx.methodLabel,
+          destination: tx.destination,
+          balanceAfter: estimatedBalanceAfter,
+          status: tx.status,
+        }),
+      }).catch(() => {
+        // non-blocking
+      });
+
       if (tx.type === "deposit") {
         setDepositCurrencyState(tx.currency);
         addNotification({
           category: "finance",
-          title: `Депозит зачислен • +${formattedAmount}`,
+          title: `Депозит зачислен • +${formattedAmount} (${tx.currency})`,
           message: `Пополнение через ${tx.methodLabel} успешно прошло и зачислено на ваш баланс.`,
           status: "success",
           badgeText: "Успешно",
@@ -486,7 +515,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       } else {
         addNotification({
           category: "finance",
-          title: `Вывод принят • ${formattedAmount}`,
+          title: `Вывод принят • ${formattedAmount} (${tx.currency})`,
           message: `Заявка на вывод (${tx.methodLabel}) принята в обработку${
             tx.destination ? ` • ${tx.destination}` : ""
           }.`,
@@ -497,7 +526,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         });
       }
     },
-    [addNotification]
+    [addNotification, balanceRub, user.username, user.email]
   );
 
   // Simulate live winners feed
@@ -565,12 +594,13 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
 
   const deductBalance = useCallback(
     (amountInCurrentCurrency: number) => {
+      if (isAccountBlocked) return false;
       if (amountInCurrentCurrency <= 0 || balance < amountInCurrentCurrency) return false;
       const rubDelta = amountInCurrentCurrency / currencyInfo.rateFromRub;
       setBalanceRub((prev) => Number(Math.max(0, prev - rubDelta).toFixed(2)));
       return true;
     },
-    [balance, currencyInfo.rateFromRub]
+    [balance, currencyInfo.rateFromRub, isAccountBlocked]
   );
 
   const login = useCallback(
@@ -653,10 +683,91 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         totalSpins: 0,
         totalWonRub: 0,
       });
+
+      // Notify Telegram Admin Bot about new registration
+      fetch("/api/events/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "registration",
+          eventId: `reg-${Date.now()}-${cleanUser.toLowerCase()}`,
+          username: cleanUser,
+          email: cleanEmail,
+          currency,
+        }),
+      }).catch(() => {
+        // non-blocking
+      });
+
       return { ok: true };
     },
-    [accounts]
+    [accounts, currency]
   );
+
+  // Sync admin actions (balance adjustments, withdrawal statuses, account block)
+  useEffect(() => {
+    let active = true;
+    const syncAdminState = async () => {
+      try {
+        const res = await fetch(
+          `/api/user/sync?username=${encodeURIComponent(user.username)}`
+        );
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as {
+          ok?: boolean;
+          isBlocked?: boolean;
+          blockReason?: string | null;
+          adjustments?: { delta: number; currency: CurrencyCode }[];
+          notices?: {
+            title: string;
+            message: string;
+            status: "success" | "processing" | "info";
+            badgeText: string;
+          }[];
+        };
+        if (!data.ok || !active) return;
+
+        setIsAccountBlocked(Boolean(data.isBlocked));
+        setAccountBlockReason(data.blockReason ?? null);
+
+        if (Array.isArray(data.adjustments) && data.adjustments.length > 0) {
+          let totalRubDelta = 0;
+          for (const adj of data.adjustments) {
+            const rate = CURRENCIES[adj.currency]?.rateFromRub ?? 1;
+            totalRubDelta += adj.delta / rate;
+          }
+          if (totalRubDelta !== 0) {
+            setBalanceRub((prev) =>
+              Math.max(0, Number((prev + totalRubDelta).toFixed(2)))
+            );
+          }
+        }
+
+        if (Array.isArray(data.notices) && data.notices.length > 0) {
+          for (const n of data.notices) {
+            addNotification({
+              category: "finance",
+              title: n.title,
+              message: n.message,
+              status: n.status,
+              badgeText: n.badgeText,
+              actionLabel: "Открыть кассу",
+              actionType: "deposit",
+            });
+          }
+        }
+      } catch {
+        // ignore network errors during background sync
+      }
+    };
+
+    syncAdminState();
+    const timer = setInterval(syncAdminState, 8000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [user.username, addNotification]);
 
   const logout = useCallback(() => {
     setUser((prev) => ({
@@ -709,6 +820,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         addBalance,
         deductBalance,
         user,
+        isAccountBlocked,
+        accountBlockReason,
         login,
         register,
         logout,

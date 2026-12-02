@@ -1,0 +1,52 @@
+import { NextResponse } from "next/server";
+import { readAdminStore, writeAdminStore } from "@/lib/adminStore";
+
+export async function GET(request: Request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const username = (searchParams.get("username") ?? "Гость").trim();
+
+    const store = readAdminStore();
+    const user = store.users.find(
+      (u) => u.username.toLowerCase() === username.toLowerCase()
+    );
+
+    if (!user) {
+      return NextResponse.json({
+        ok: true,
+        isBlocked: false,
+        adjustments: [],
+        notices: [],
+      });
+    }
+
+    const pendingAdjustments = store.adjustments.filter(
+      (a) => a.userId === user.id && !a.consumed
+    );
+    const pendingNotices = store.notices.filter(
+      (n) => n.userId === user.id && !n.consumed
+    );
+
+    if (pendingAdjustments.length > 0 || pendingNotices.length > 0) {
+      for (const a of pendingAdjustments) a.consumed = true;
+      for (const n of pendingNotices) n.consumed = true;
+      writeAdminStore(store);
+    }
+
+    return NextResponse.json({
+      ok: true,
+      userId: user.id,
+      isBlocked: user.isBlocked,
+      blockReason: user.blockReason ?? null,
+      adjustments: pendingAdjustments,
+      notices: pendingNotices,
+    });
+  } catch {
+    return NextResponse.json({
+      ok: false,
+      isBlocked: false,
+      adjustments: [],
+      notices: [],
+    });
+  }
+}

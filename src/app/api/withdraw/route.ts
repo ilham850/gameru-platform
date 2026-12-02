@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readAdminStore } from "@/lib/adminStore";
 
 const SUPPORTED_CURRENCIES = ["RUB", "AZN", "USD"] as const;
 type SupportedCurrency = (typeof SUPPORTED_CURRENCIES)[number];
@@ -17,9 +18,29 @@ export async function POST(request: Request) {
       withdrawCurrency?: string;
       depositCurrency?: string;
       destination?: string;
+      username?: string;
     };
 
-    const { amount, withdrawCurrency, depositCurrency, destination } = body;
+    const { amount, withdrawCurrency, depositCurrency, destination, username } = body;
+
+    if (username) {
+      const store = readAdminStore();
+      const user = store.users.find(
+        (u) => u.username.toLowerCase() === username.trim().toLowerCase()
+      );
+      if (user?.isBlocked) {
+        return NextResponse.json(
+          {
+            ok: false,
+            code: "USER_BLOCKED",
+            error: `Ваш аккаунт заблокирован администратором${
+              user.blockReason ? ` (${user.blockReason})` : ""
+            }. Вывод средств ограничен.`,
+          },
+          { status: 403 }
+        );
+      }
+    }
 
     if (!isSupportedCurrency(withdrawCurrency) || !isSupportedCurrency(depositCurrency)) {
       return NextResponse.json(

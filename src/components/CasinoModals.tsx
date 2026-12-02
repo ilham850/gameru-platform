@@ -116,6 +116,8 @@ export default function CasinoModals() {
     transactions,
     addTransaction,
     user,
+    isAccountBlocked,
+    accountBlockReason,
     login,
     register,
     logout,
@@ -337,6 +339,7 @@ export default function CasinoModals() {
           withdrawCurrency: currency,
           depositCurrency,
           destination: cleanTarget,
+          username: user.username,
         }),
       });
       const result = (await response.json()) as { ok?: boolean; error?: string };
@@ -414,6 +417,29 @@ export default function CasinoModals() {
 
   return (
     <>
+      {/* Account Blocked Overlay (controlled via Telegram Admin Bot) */}
+      {isAccountBlocked && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4 backdrop-blur-md">
+          <div className="w-full max-w-md rounded-3xl border border-rose-500/50 bg-[#120b18] p-6 text-center shadow-[0_0_60px_rgba(244,63,94,0.3)] space-y-3">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/40">
+              <Lock className="h-7 w-7" />
+            </div>
+            <h3 className="text-lg font-black uppercase tracking-wider text-white">
+              Аккаунт ограничен
+            </h3>
+            <p className="text-xs leading-relaxed text-slate-300">
+              Доступ к операциям и играм временно ограничен администратором GAMERU.
+              {accountBlockReason ? (
+                <>
+                  <br />
+                  <strong className="text-rose-300">Причина: {accountBlockReason}</strong>
+                </>
+              ) : null}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Cashier Modal: Пополнение / Вывод / История */}
       {depositModalOpen && (
         <div

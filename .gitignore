@@ -21,6 +21,10 @@ pnpm-debug.log*
 
 # local env files
 .env*
+!.env.example
+
+# runtime local store
+/data/
 
 # typescript
 *.tsbuildinfo

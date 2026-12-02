@@ -1,0 +1,875 @@
+import {
+  ADMIN_CURRENCIES,
+  computePlatformStats,
+  findUserByQuery,
+  formatCurrencyAmount,
+  formatRuDateTime,
+  readAdminStore,
+  writeAdminStore,
+  type AdminCurrency,
+  type AdminUserRecord,
+} from "@/lib/adminStore";
+
+const MENU_BTN_USERS = "👥 Пользователи (İstifadəçilər)";
+const MENU_BTN_STATS = "📊 Статистика (Statistika)";
+const MENU_BTN_BALANCE = "💳 Управление балансом (Balans idarə etmə)";
+const MENU_BTN_BLOCK = "🚫 Блокировка (Blocklamaq)";
+
+export function getTelegramBotToken(): string {
+  return (process.env.TELEGRAM_BOT_TOKEN ?? "").trim();
+}
+
+export function getAllowedAdminIds(): string[] {
+  const raw = (process.env.TELEGRAM_ADMIN_IDS ?? "").trim();
+  if (!raw) return [];
+  return raw
+    .split(/[,\s]+/)
+    .map((id) => id.trim())
+    .filter(Boolean);
+}
+
+export function isAuthorizedAdmin(userId: number | string | undefined): boolean {
+  if (userId === undefined || userId === null) return false;
+  const allowed = getAllowedAdminIds();
+  if (allowed.length === 0) return false;
+  return allowed.includes(String(userId));
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+export const MAIN_ADMIN_KEYBOARD = {
+  keyboard: [
+    [{ text: MENU_BTN_USERS }, { text: MENU_BTN_STATS }],
+    [{ text: MENU_BTN_BALANCE }, { text: MENU_BTN_BLOCK }],
+  ],
+  resize_keyboard: true,
+  persistent: true,
+};
+
+async function callTelegramApi<T = unknown>(
+  method: string,
+  payload: Record<string, unknown>
+): Promise<{ ok: boolean; result?: T; description?: string }> {
+  const token = getTelegramBotToken();
+  if (!token) {
+    return { ok: false, description: "TELEGRAM_BOT_TOKEN is not configured" };
+  }
+
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json()) as {
+      ok: boolean;
+      result?: T;
+      description?: string;
+    };
+    return data;
+  } catch (err) {
+    return {
+      ok: false,
+      description: err instanceof Error ? err.message : "Network error",
+    };
+  }
+}
+
+export async function sendTelegramMessage(
+  chatId: string | number,
+  text: string,
+  replyMarkup?: Record<string, unknown>
+) {
+  return callTelegramApi("sendMessage", {
+    chat_id: chatId,
+    text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+  });
+}
+
+export async function editTelegramMessage(
+  chatId: string | number,
+  messageId: number,
+  text: string,
+  replyMarkup?: Record<string, unknown>
+) {
+  return callTelegramApi("editMessageText", {
+    chat_id: chatId,
+    message_id: messageId,
+    text,
+    parse_mode: "HTML",
+    disable_web_page_preview: true,
+    ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+  });
+}
+
+export async function answerTelegramCallback(
+  callbackQueryId: string,
+  text?: string,
+  showAlert = false
+) {
+  return callTelegramApi("answerCallbackQuery", {
+    callback_query_id: callbackQueryId,
+    ...(text ? { text } : {}),
+    show_alert: showAlert,
+  });
+}
+
+async function broadcastToAdmins(
+  text: string,
+  replyMarkup?: Record<string, unknown>
+) {
+  const admins = getAllowedAdminIds();
+  await Promise.all(
+    admins.map((adminId) => sendTelegramMessage(adminId, text, replyMarkup))
+  );
+}
+
+// ---------- LIVE ADMIN NOTIFICATIONS ----------
+
+export async function sendRegistrationNotification(payload: {
+  userId: string;
+  username: string;
+  email?: string;
+  telegramId?: string;
+  currency: AdminCurrency;
+  createdAt: string;
+}) {
+  const lines = [
+    "🆕 <b>Новая регистрация (Yeni qeydiyyat)</b>",
+    "━━━━━━━━━━━━━━━━━━",
+    `🆔 <b>ID:</b> <code>${escapeHtml(payload.userId)}</code>`,
+    `👤 <b>Пользователь:</b> ${escapeHtml(payload.username)}`,
+    payload.email ? `📧 <b>Email:</b> ${escapeHtml(payload.email)}` : null,
+    payload.telegramId
+      ? `📱 <b>Telegram ID:</b> <code>${escapeHtml(payload.telegramId)}</code>`
+      : null,
+    `💱 <b>Валюта профиля:</b> <b>${payload.currency}</b>`,
+    `🕒 <b>Дата и время:</b> ${escapeHtml(payload.createdAt)}`,
+  ].filter(Boolean);
+
+  await broadcastToAdmins(lines.join("\n"), {
+    inline_keyboard: [
+      [
+        {
+          text: "👤 Открыть профиль",
+          callback_data: `user_view:${payload.userId}`,
+        },
+      ],
+    ],
+  });
+}
+
+export async function sendDepositNotification(payload: {
+  txId: string;
+  userId: string;
+  username: string;
+  amount: number;
+  currency: AdminCurrency;
+  methodLabel: string;
+  balanceAfter: number;
+  status: string;
+  createdAt: string;
+}) {
+  const lines = [
+    "💰 <b>Депозит (Depozit)</b>",
+    "━━━━━━━━━━━━━━━━━━",
+    `🆔 <b>Заявка:</b> <code>${escapeHtml(payload.txId)}</code>`,
+    `👤 <b>Игрок:</b> ${escapeHtml(payload.username)} (<code>${escapeHtml(payload.userId)}</code>)`,
+    `💵 <b>Сумма депозита:</b> <b>+${formatCurrencyAmount(payload.amount, payload.currency)}</b>`,
+    `🏦 <b>Способ:</b> ${escapeHtml(payload.methodLabel)}`,
+    `✅ <b>Статус:</b> ${escapeHtml(payload.status)}`,
+    `💼 <b>Баланс (${payload.currency}):</b> <b>${formatCurrencyAmount(payload.balanceAfter, payload.currency)}</b>`,
+    `🕒 <b>Время:</b> ${escapeHtml(payload.createdAt)}`,
+  ];
+
+  await broadcastToAdmins(lines.join("\n"), {
+    inline_keyboard: [
+      [
+        {
+          text: "👤 Профиль игрока",
+          callback_data: `user_view:${payload.userId}`,
+        },
+        {
+          text: "💳 Баланс",
+          callback_data: `bal_user:${payload.userId}`,
+        },
+      ],
+    ],
+  });
+}
+
+export async function sendWithdrawNotification(payload: {
+  txId: string;
+  userId: string;
+  username: string;
+  amount: number;
+  currency: AdminCurrency;
+  methodLabel: string;
+  destination: string;
+  status: string;
+  createdAt: string;
+}) {
+  const lines = [
+    "💸 <b>Вывод средств (Çıxarış)</b>",
+    "━━━━━━━━━━━━━━━━━━",
+    `🆔 <b>Заявка:</b> <code>${escapeHtml(payload.txId)}</code>`,
+    `👤 <b>Игрок:</b> ${escapeHtml(payload.username)} (<code>${escapeHtml(payload.userId)}</code>)`,
+    `💵 <b>Сумма вывода:</b> <b>${formatCurrencyAmount(payload.amount, payload.currency)}</b>`,
+    `🏦 <b>Метод:</b> ${escapeHtml(payload.methodLabel)}`,
+    `💳 <b>Реквизиты:</b> <code>${escapeHtml(payload.destination)}</code>`,
+    `⏳ <b>Статус:</b> ${escapeHtml(payload.status)}`,
+    `🕒 <b>Время:</b> ${escapeHtml(payload.createdAt)}`,
+  ];
+
+  await broadcastToAdmins(lines.join("\n"), {
+    inline_keyboard: [
+      [
+        {
+          text: "✅ Подтвердить вывод",
+          callback_data: `wd_approve:${payload.txId}`,
+        },
+        {
+          text: "❌ Отклонить вывод",
+          callback_data: `wd_reject:${payload.txId}`,
+        },
+      ],
+      [
+        {
+          text: "👤 Профиль игрока",
+          callback_data: `user_view:${payload.userId}`,
+        },
+      ],
+    ],
+  });
+}
+
+// ---------- UI CARD FORMATTERS ----------
+
+function formatUserCard(user: AdminUserRecord): string {
+  const statusLine = user.isBlocked
+    ? `🚫 <b>Статус:</b> ЗАБЛОКИРОВАН${user.blockReason ? ` (${escapeHtml(user.blockReason)})` : ""}`
+    : "✅ <b>Статус:</b> Активен";
+
+  return [
+    `👤 <b>Профиль игрока — ${escapeHtml(user.username)}</b>`,
+    "━━━━━━━━━━━━━━━━━━",
+    `🆔 <b>ID:</b> <code>${escapeHtml(user.id)}</code>`,
+    `📧 <b>Email:</b> ${escapeHtml(user.email)}`,
+    user.telegramId
+      ? `📱 <b>Telegram ID:</b> <code>${escapeHtml(user.telegramId)}</code>`
+      : null,
+    `💱 <b>Основная валюта:</b> <b>${user.currency}</b>`,
+    "",
+    "💼 <b>Балансы по валютам:</b>",
+    `  • RUB: <b>${formatCurrencyAmount(user.balances.RUB, "RUB")}</b>`,
+    `  • AZN: <b>${formatCurrencyAmount(user.balances.AZN, "AZN")}</b>`,
+    `  • USD: <b>${formatCurrencyAmount(user.balances.USD, "USD")}</b>`,
+    "",
+    statusLine,
+    `🕒 <b>Регистрация:</b> ${escapeHtml(user.createdAt)}`,
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
+}
+
+function getUserCardInlineKeyboard(user: AdminUserRecord) {
+  return {
+    inline_keyboard: [
+      [
+        {
+          text: "💳 Изменить баланс",
+          callback_data: `bal_user:${user.id}`,
+        },
+        user.isBlocked
+          ? {
+              text: "✅ Разблокировать",
+              callback_data: `unblock_user:${user.id}`,
+            }
+          : {
+              text: "🚫 Заблокировать",
+              callback_data: `block_user:${user.id}`,
+            },
+      ],
+      [
+        {
+          text: "⬅️ К списку пользователей",
+          callback_data: "menu_users",
+        },
+      ],
+    ],
+  };
+}
+
+function formatStatsMessage(): string {
+  const store = readAdminStore();
+  const s = computePlatformStats(store);
+
+  return [
+    "📊 <b>Статистика платформы GAMERU (Statistika)</b>",
+    "━━━━━━━━━━━━━━━━━━",
+    `👥 <b>Всего пользователей:</b> ${s.totalUsers}`,
+    `🆕 <b>Новых сегодня:</b> ${s.newToday}`,
+    `🚫 <b>Заблокировано:</b> ${s.blockedUsers}`,
+    `⏳ <b>Заявок на вывод в ожидании:</b> ${s.pendingWithdraws}`,
+    "",
+    "💰 <b>Депозиты по валютам:</b>",
+    `  • RUB: <b>${formatCurrencyAmount(s.depositsByCurrency.RUB.total, "RUB")}</b> (${s.depositsByCurrency.RUB.count} шт.)`,
+    `  • AZN: <b>${formatCurrencyAmount(s.depositsByCurrency.AZN.total, "AZN")}</b> (${s.depositsByCurrency.AZN.count} шт.)`,
+    `  • USD: <b>${formatCurrencyAmount(s.depositsByCurrency.USD.total, "USD")}</b> (${s.depositsByCurrency.USD.count} шт.)`,
+    "",
+    "💸 <b>Выводы по валютам:</b>",
+    `  • RUB: <b>${formatCurrencyAmount(s.withdrawsByCurrency.RUB.total, "RUB")}</b> (${s.withdrawsByCurrency.RUB.count} шт.)`,
+    `  • AZN: <b>${formatCurrencyAmount(s.withdrawsByCurrency.AZN.total, "AZN")}</b> (${s.withdrawsByCurrency.AZN.count} шт.)`,
+    `  • USD: <b>${formatCurrencyAmount(s.withdrawsByCurrency.USD.total, "USD")}</b> (${s.withdrawsByCurrency.USD.count} шт.)`,
+  ].join("\n");
+}
+
+function buildUsersListPayload(
+  actionPrefix: "user_view" | "bal_user" | "block_toggle",
+  title: string
+) {
+  const store = readAdminStore();
+  const list = store.users.slice(0, 12);
+
+  const buttons = list.map((u) => {
+    const statusIcon = u.isBlocked ? "🚫" : "✅";
+    const cb =
+      actionPrefix === "block_toggle"
+        ? u.isBlocked
+          ? `unblock_user:${u.id}`
+          : `block_user:${u.id}`
+        : `${actionPrefix}:${u.id}`;
+    return [
+      {
+        text: `${statusIcon} ${u.username} (${u.id}) • ${u.currency}`,
+        callback_data: cb,
+      },
+    ];
+  });
+
+  if (actionPrefix === "user_view") {
+    buttons.push([
+      { text: "🔍 Поиск пользователя (ID / имя / TG ID)", callback_data: "user_search" },
+    ]);
+  }
+
+  return {
+    text: `${title}\n\nВыберите игрока из списка (показано ${list.length} из ${store.users.length}):`,
+    replyMarkup: { inline_keyboard: buttons },
+  };
+}
+
+// ---------- INCOMING UPDATE PROCESSOR (WEBHOOK / POLLING) ----------
+
+export interface TelegramUpdate {
+  update_id: number;
+  message?: {
+    message_id: number;
+    from?: { id: number; username?: string; first_name?: string };
+    chat: { id: number };
+    text?: string;
+  };
+  callback_query?: {
+    id: string;
+    from: { id: number; username?: string; first_name?: string };
+    message?: { message_id: number; chat: { id: number }; text?: string };
+    data?: string;
+  };
+}
+
+export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
+  handled: boolean;
+  reason?: string;
+}> {
+  const store = readAdminStore();
+
+  // Idempotency guard for duplicate Telegram webhook retries
+  if (store.processedUpdateIds.includes(update.update_id)) {
+    return { handled: false, reason: "duplicate_update_id" };
+  }
+  store.processedUpdateIds.push(update.update_id);
+  writeAdminStore(store);
+
+  // 1. Callback Queries (Inline Buttons)
+  if (update.callback_query) {
+    const cq = update.callback_query;
+    const fromId = cq.from.id;
+    const chatId = cq.message?.chat.id ?? fromId;
+
+    if (!isAuthorizedAdmin(fromId)) {
+      await answerTelegramCallback(cq.id, "⛔ Доступ запрещён.", true);
+      return { handled: false, reason: "unauthorized" };
+    }
+
+    const data = cq.data ?? "";
+    const adminKey = String(fromId);
+
+    if (data === "menu_users") {
+      await answerTelegramCallback(cq.id);
+      const { text, replyMarkup } = buildUsersListPayload(
+        "user_view",
+        "👥 <b>Пользователи (İstifadəçilər)</b>"
+      );
+      await sendTelegramMessage(chatId, text, replyMarkup);
+      return { handled: true };
+    }
+
+    if (data === "user_search") {
+      const fresh = readAdminStore();
+      fresh.adminSessions[adminKey] = { step: "search_user", updatedAt: Date.now() };
+      writeAdminStore(fresh);
+      await answerTelegramCallback(cq.id);
+      await sendTelegramMessage(
+        chatId,
+        "🔍 Введите <b>ID пользователя</b>, <b>username</b>, <b>email</b> или <b>Telegram ID</b> для поиска:"
+      );
+      return { handled: true };
+    }
+
+    if (data.startsWith("user_view:")) {
+      const userId = data.slice("user_view:".length);
+      const fresh = readAdminStore();
+      const user = fresh.users.find((u) => u.id === userId);
+      await answerTelegramCallback(cq.id);
+      if (!user) {
+        await sendTelegramMessage(chatId, "⚠️ Пользователь не найден.");
+        return { handled: true };
+      }
+      await sendTelegramMessage(
+        chatId,
+        formatUserCard(user),
+        getUserCardInlineKeyboard(user)
+      );
+      return { handled: true };
+    }
+
+    if (data.startsWith("bal_user:")) {
+      const userId = data.slice("bal_user:".length);
+      const fresh = readAdminStore();
+      const user = fresh.users.find((u) => u.id === userId);
+      await answerTelegramCallback(cq.id);
+      if (!user) {
+        await sendTelegramMessage(chatId, "⚠️ Пользователь не найден.");
+        return { handled: true };
+      }
+      await sendTelegramMessage(
+        chatId,
+        `💳 <b>Управление балансом</b> — ${escapeHtml(user.username)} (<code>${escapeHtml(user.id)}</code>)\n\nВыберите валюту операции:`,
+        {
+          inline_keyboard: [
+            ADMIN_CURRENCIES.map((cur) => ({
+              text: `${cur} (${formatCurrencyAmount(user.balances[cur], cur)})`,
+              callback_data: `bal_cur:${user.id}:${cur}`,
+            })),
+          ],
+        }
+      );
+      return { handled: true };
+    }
+
+    if (data.startsWith("bal_cur:")) {
+      const [, userId, rawCur] = data.split(":");
+      const cur = rawCur as AdminCurrency;
+      const fresh = readAdminStore();
+      const user = fresh.users.find((u) => u.id === userId);
+      await answerTelegramCallback(cq.id);
+      if (!user || !ADMIN_CURRENCIES.includes(cur)) {
+        await sendTelegramMessage(chatId, "⚠️ Ошибка выбора пользователя или валюты.");
+        return { handled: true };
+      }
+      fresh.adminSessions[adminKey] = {
+        step: "balance_amount",
+        targetUserId: user.id,
+        targetCurrency: cur,
+        updatedAt: Date.now(),
+      };
+      writeAdminStore(fresh);
+      await sendTelegramMessage(
+        chatId,
+        `💳 <b>Корректировка баланса (${cur})</b>\nИгрок: <b>${escapeHtml(user.username)}</b>\nТекущий баланс: <b>${formatCurrencyAmount(user.balances[cur], cur)}</b>\n\nОтправьте сумму со знаком и причину через пробел.\nПримеры:\n• <code>+500 VIP бонус</code>\n• <code>-250 Корректировка</code>`
+      );
+      return { handled: true };
+    }
+
+    if (data.startsWith("block_user:")) {
+      const userId = data.slice("block_user:".length);
+      const fresh = readAdminStore();
+      const user = fresh.users.find((u) => u.id === userId);
+      await answerTelegramCallback(cq.id);
+      if (!user) {
+        await sendTelegramMessage(chatId, "⚠️ Пользователь не найден.");
+        return { handled: true };
+      }
+      fresh.adminSessions[adminKey] = {
+        step: "block_reason",
+        targetUserId: user.id,
+        updatedAt: Date.now(),
+      };
+      writeAdminStore(fresh);
+      await sendTelegramMessage(
+        chatId,
+        `🚫 Введите причину блокировки для игрока <b>${escapeHtml(user.username)}</b> (<code>${escapeHtml(user.id)}</code>):`
+      );
+      return { handled: true };
+    }
+
+    if (data.startsWith("unblock_user:")) {
+      const userId = data.slice("unblock_user:".length);
+      const fresh = readAdminStore();
+      const user = fresh.users.find((u) => u.id === userId);
+      if (!user) {
+        await answerTelegramCallback(cq.id, "Пользователь не найден", true);
+        return { handled: true };
+      }
+      user.isBlocked = false;
+      user.blockReason = undefined;
+      fresh.notices.push({
+        id: `nt-${Date.now()}`,
+        userId: user.id,
+        username: user.username,
+        title: "Аккаунт разблокирован",
+        message: "Ограничения сняты администратором. Все функции платформы снова доступны.",
+        status: "success",
+        badgeText: "Активен",
+        createdAt: formatRuDateTime(),
+        consumed: false,
+      });
+      writeAdminStore(fresh);
+      await answerTelegramCallback(cq.id, "✅ Пользователь разблокирован");
+      await sendTelegramMessage(
+        chatId,
+        `✅ Игрок <b>${escapeHtml(user.username)}</b> (<code>${escapeHtml(user.id)}</code>) успешно разблокирован.`
+      );
+      return { handled: true };
+    }
+
+    // Quick Withdraw Approve / Reject
+    if (data.startsWith("wd_approve:") || data.startsWith("wd_reject:")) {
+      const isApprove = data.startsWith("wd_approve:");
+      const txId = data.split(":")[1];
+      const fresh = readAdminStore();
+      const tx = fresh.transactions.find((t) => t.id === txId && t.type === "withdraw");
+
+      if (!tx) {
+        await answerTelegramCallback(cq.id, "Заявка не найдена", true);
+        return { handled: true };
+      }
+      if (tx.status !== "В обработке") {
+        await answerTelegramCallback(
+          cq.id,
+          `Заявка уже обработана (${tx.status})`,
+          true
+        );
+        return { handled: true };
+      }
+
+      tx.status = isApprove ? "Одобрено" : "Отклонено";
+      tx.updatedAt = formatRuDateTime();
+
+      const user = fresh.users.find((u) => u.id === tx.userId);
+      if (!isApprove && user) {
+        // Refund rejected withdrawal back to user's currency balance
+        user.balances[tx.currency] = Number(
+          (user.balances[tx.currency] + tx.amount).toFixed(2)
+        );
+        fresh.adjustments.push({
+          id: `adj-refund-${Date.now()}`,
+          userId: user.id,
+          username: user.username,
+          delta: tx.amount,
+          currency: tx.currency,
+          reason: `Возврат отклонённого вывода (${tx.id})`,
+          createdAt: formatRuDateTime(),
+          consumed: false,
+        });
+      }
+
+      fresh.notices.push({
+        id: `nt-wd-${Date.now()}`,
+        userId: tx.userId,
+        username: tx.username,
+        title: isApprove
+          ? `Вывод одобрен • ${formatCurrencyAmount(tx.amount, tx.currency)}`
+          : `Вывод отклонён • ${formatCurrencyAmount(tx.amount, tx.currency)}`,
+        message: isApprove
+          ? `Заявка ${tx.id} подтверждена администратором и отправлена на реквизиты.`
+          : `Заявка ${tx.id} отклонена администратором. Средства возвращены на баланс (${tx.currency}).`,
+        status: isApprove ? "success" : "info",
+        badgeText: isApprove ? "Одобрено" : "Отклонено",
+        createdAt: formatRuDateTime(),
+        consumed: false,
+      });
+
+      writeAdminStore(fresh);
+
+      await answerTelegramCallback(
+        cq.id,
+        isApprove ? "✅ Вывод подтверждён!" : "❌ Вывод отклонён (средства возвращены)"
+      );
+
+      if (cq.message) {
+        const updatedText = [
+          isApprove
+            ? "✅ <b>Вывод ПОДТВЕРЖДЁН (Çıxarış təsdiqləndi)</b>"
+            : "❌ <b>Вывод ОТКЛОНЁН (Çıxarış rədd edildi)</b>",
+          "━━━━━━━━━━━━━━━━━━",
+          `🆔 <b>Заявка:</b> <code>${escapeHtml(tx.id)}</code>`,
+          `👤 <b>Игрок:</b> ${escapeHtml(tx.username)} (<code>${escapeHtml(tx.userId)}</code>)`,
+          `💵 <b>Сумма:</b> <b>${formatCurrencyAmount(tx.amount, tx.currency)}</b>`,
+          `💳 <b>Реквизиты:</b> <code>${escapeHtml(tx.destination ?? "—")}</code>`,
+          `📌 <b>Статус:</b> ${tx.status} (${tx.updatedAt})`,
+        ].join("\n");
+
+        await editTelegramMessage(chatId, cq.message.message_id, updatedText);
+      }
+
+      return { handled: true };
+    }
+
+    await answerTelegramCallback(cq.id);
+    return { handled: true };
+  }
+
+  // 2. Text Messages & Commands
+  if (update.message) {
+    const msg = update.message;
+    const fromId = msg.from?.id;
+    const chatId = msg.chat.id;
+    const text = (msg.text ?? "").trim();
+
+    if (!isAuthorizedAdmin(fromId)) {
+      await sendTelegramMessage(
+        chatId,
+        "⛔ <b>Доступ запрещён.</b> Этот бот предназначен только для администраторов GAMERU."
+      );
+      return { handled: false, reason: "unauthorized" };
+    }
+
+    const adminKey = String(fromId);
+
+    // Main Menu commands / Reply Keyboard buttons
+    if (text === "/start" || text === "/menu" || text === "/cancel") {
+      const fresh = readAdminStore();
+      fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+      writeAdminStore(fresh);
+      await sendTelegramMessage(
+        chatId,
+        [
+          "👑 <b>GAMERU — Панель администратора</b>",
+          "━━━━━━━━━━━━━━━━━━",
+          "Выберите нужный раздел в меню ниже:",
+          "• 👥 <b>Пользователи</b> — список, поиск и профили",
+          "• 📊 <b>Статистика</b> — сводка по валютам (RUB, AZN, USD)",
+          "• 💳 <b>Управление балансом</b> — начисление и списание",
+          "• 🚫 <b>Блокировка</b> — блокировка и разблокировка аккаунтов",
+        ].join("\n"),
+        MAIN_ADMIN_KEYBOARD
+      );
+      return { handled: true };
+    }
+
+    if (text === MENU_BTN_USERS || text === "/users") {
+      const fresh = readAdminStore();
+      fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+      writeAdminStore(fresh);
+      const { text: msgText, replyMarkup } = buildUsersListPayload(
+        "user_view",
+        "👥 <b>Пользователи (İstifadəçilər)</b>"
+      );
+      await sendTelegramMessage(chatId, msgText, replyMarkup);
+      return { handled: true };
+    }
+
+    if (text === MENU_BTN_STATS || text === "/stats") {
+      const fresh = readAdminStore();
+      fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+      writeAdminStore(fresh);
+      await sendTelegramMessage(chatId, formatStatsMessage(), MAIN_ADMIN_KEYBOARD);
+      return { handled: true };
+    }
+
+    if (text === MENU_BTN_BALANCE || text === "/balance") {
+      const fresh = readAdminStore();
+      fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+      writeAdminStore(fresh);
+      const { text: msgText, replyMarkup } = buildUsersListPayload(
+        "bal_user",
+        "💳 <b>Управление балансом (Balans idarə etmə)</b>"
+      );
+      await sendTelegramMessage(chatId, msgText, replyMarkup);
+      return { handled: true };
+    }
+
+    if (text === MENU_BTN_BLOCK || text === "/block") {
+      const fresh = readAdminStore();
+      fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+      writeAdminStore(fresh);
+      const { text: msgText, replyMarkup } = buildUsersListPayload(
+        "block_toggle",
+        "🚫 <b>Блокировка / Разблокировка (Blocklamaq)</b>"
+      );
+      await sendTelegramMessage(chatId, msgText, replyMarkup);
+      return { handled: true };
+    }
+
+    // Handle active multi-step session
+    const fresh = readAdminStore();
+    const session = fresh.adminSessions[adminKey];
+
+    if (session && session.step === "search_user" && text.length > 0) {
+      const matches = findUserByQuery(fresh, text).slice(0, 10);
+      fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+      writeAdminStore(fresh);
+
+      if (matches.length === 0) {
+        await sendTelegramMessage(
+          chatId,
+          `🔍 По запросу «${escapeHtml(text)}» пользователи не найдены.`
+        );
+        return { handled: true };
+      }
+
+      if (matches.length === 1) {
+        await sendTelegramMessage(
+          chatId,
+          formatUserCard(matches[0]),
+          getUserCardInlineKeyboard(matches[0])
+        );
+        return { handled: true };
+      }
+
+      await sendTelegramMessage(
+        chatId,
+        `🔍 Найдено пользователей: ${matches.length}`,
+        {
+          inline_keyboard: matches.map((u) => [
+            {
+              text: `${u.isBlocked ? "🚫" : "✅"} ${u.username} (${u.id})`,
+              callback_data: `user_view:${u.id}`,
+            },
+          ]),
+        }
+      );
+      return { handled: true };
+    }
+
+    if (
+      session &&
+      session.step === "balance_amount" &&
+      session.targetUserId &&
+      session.targetCurrency
+    ) {
+      const parts = text.split(/\s+/);
+      const rawAmount = parts[0].replace(",", ".");
+      const delta = parseFloat(rawAmount);
+      const reason = parts.slice(1).join(" ").trim() || "Корректировка администратором";
+
+      if (Number.isNaN(delta) || delta === 0) {
+        await sendTelegramMessage(
+          chatId,
+          "⚠️ Укажите корректную сумму, например: <code>+500 Бонус</code> или <code>-100 Списание</code>"
+        );
+        return { handled: true };
+      }
+
+      const user = fresh.users.find((u) => u.id === session.targetUserId);
+      const cur = session.targetCurrency;
+      if (!user) {
+        fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+        writeAdminStore(fresh);
+        await sendTelegramMessage(chatId, "⚠️ Пользователь не найден.");
+        return { handled: true };
+      }
+
+      const nextBal = Math.max(0, Number((user.balances[cur] + delta).toFixed(2)));
+      user.balances[cur] = nextBal;
+
+      fresh.adjustments.push({
+        id: `adj-${Date.now()}`,
+        userId: user.id,
+        username: user.username,
+        delta,
+        currency: cur,
+        reason,
+        createdAt: formatRuDateTime(),
+        consumed: false,
+      });
+
+      fresh.notices.push({
+        id: `nt-bal-${Date.now()}`,
+        userId: user.id,
+        username: user.username,
+        title:
+          delta > 0
+            ? `Баланс пополнен администратором • +${formatCurrencyAmount(delta, cur)}`
+            : `Корректировка баланса • ${formatCurrencyAmount(delta, cur)}`,
+        message: `Причина: ${reason}`,
+        status: delta > 0 ? "success" : "info",
+        badgeText: delta > 0 ? "Начисление" : "Корректировка",
+        createdAt: formatRuDateTime(),
+        consumed: false,
+      });
+
+      fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+      writeAdminStore(fresh);
+
+      await sendTelegramMessage(
+        chatId,
+        [
+          "✅ <b>Баланс успешно обновлён!</b>",
+          `👤 <b>Игрок:</b> ${escapeHtml(user.username)} (<code>${escapeHtml(user.id)}</code>)`,
+          `💱 <b>Операция:</b> <b>${delta > 0 ? "+" : ""}${formatCurrencyAmount(delta, cur)}</b>`,
+          `📝 <b>Причина:</b> ${escapeHtml(reason)}`,
+          `💼 <b>Новый баланс (${cur}):</b> <b>${formatCurrencyAmount(nextBal, cur)}</b>`,
+        ].join("\n"),
+        MAIN_ADMIN_KEYBOARD
+      );
+      return { handled: true };
+    }
+
+    if (session && session.step === "block_reason" && session.targetUserId) {
+      const user = fresh.users.find((u) => u.id === session.targetUserId);
+      if (!user) {
+        fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+        writeAdminStore(fresh);
+        await sendTelegramMessage(chatId, "⚠️ Пользователь не найден.");
+        return { handled: true };
+      }
+
+      const reason = text || "Нарушение правил платформы";
+      user.isBlocked = true;
+      user.blockReason = reason;
+      fresh.adminSessions[adminKey] = { step: "idle", updatedAt: Date.now() };
+      writeAdminStore(fresh);
+
+      await sendTelegramMessage(
+        chatId,
+        [
+          "🚫 <b>Пользователь заблокирован!</b>",
+          `👤 <b>Игрок:</b> ${escapeHtml(user.username)} (<code>${escapeHtml(user.id)}</code>)`,
+          `📝 <b>Причина:</b> ${escapeHtml(reason)}`,
+        ].join("\n"),
+        MAIN_ADMIN_KEYBOARD
+      );
+      return { handled: true };
+    }
+
+    // Fallback help
+    await sendTelegramMessage(
+      chatId,
+      "Используйте кнопки меню ниже или команду /start.",
+      MAIN_ADMIN_KEYBOARD
+    );
+    return { handled: true };
+  }
+
+  return { handled: false, reason: "unsupported_update" };
+}
