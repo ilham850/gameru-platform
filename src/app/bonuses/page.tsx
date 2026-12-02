@@ -11,8 +11,14 @@ import {
   AlertCircle,
   CheckCircle2,
   ArrowDownLeft,
+  Star,
 } from "lucide-react";
-import { useCasino } from "@/context/CasinoContext";
+import {
+  CURRENCIES,
+  POINTS_REWARD_USD,
+  POINTS_TARGET,
+  useCasino,
+} from "@/context/CasinoContext";
 
 export default function BonusesPage() {
   const {
@@ -22,7 +28,27 @@ export default function BonusesPage() {
     setAuthModalOpen,
     activeDepositBonusStage,
     userBonuses,
+    points,
+    currency,
+    currencyInfo,
   } = useCasino();
+
+  const aznPerUsd = CURRENCIES.AZN.rateFromRub / CURRENCIES.USD.rateFromRub; // 1.70
+  const targetAzn = Number((POINTS_REWARD_USD * aznPerUsd).toFixed(2));
+  const currentUsdValue = Number(
+    ((points / POINTS_TARGET) * POINTS_REWARD_USD).toFixed(2)
+  );
+  const currentAznValue = Number((currentUsdValue * aznPerUsd).toFixed(2));
+  const currentSelectedValue = Number(
+    (
+      (currentUsdValue / CURRENCIES.USD.rateFromRub) *
+      currencyInfo.rateFromRub
+    ).toFixed(2)
+  );
+  const pointsPercent = Math.min(
+    100,
+    Math.floor((points / POINTS_TARGET) * 100)
+  );
 
   const [promoCode, setPromoCode] = useState("");
   const [promoFeedback, setPromoFeedback] = useState<{
@@ -261,6 +287,101 @@ export default function BonusesPage() {
           </div>
         )}
       </div>
+
+      {/* Bottom Points Accumulation Progress Block (1200 point = 8 USD / AZN) */}
+      <section className="rounded-2xl border border-amber-400/25 bg-gradient-to-br from-[#111c3a] via-[#0c152c] to-[#091022] p-5 shadow-[0_14px_38px_rgba(0,0,0,0.45)] space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-400/35 bg-amber-400/15 text-amber-300">
+              <Star className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-sm font-black uppercase tracking-wider text-white">
+                Накопление очков (Point)
+              </h2>
+              <p className="text-xs text-slate-400">
+                За каждую победу в играх начисляется +1 point
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-amber-400/30 bg-amber-400/10 px-3 py-1.5 text-right">
+            <span className="text-xs font-black tabular-nums text-amber-300">
+              {points.toLocaleString("ru-RU")} / {POINTS_TARGET.toLocaleString("ru-RU")} point
+            </span>
+          </div>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="space-y-1.5">
+          <div className="h-2.5 w-full overflow-hidden rounded-full border border-white/10 bg-[#070d1c]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 shadow-[0_0_12px_rgba(251,191,36,0.65)] transition-all duration-300"
+              style={{ width: `${pointsPercent}%` }}
+            />
+          </div>
+          <div className="flex items-center justify-between text-[11px] font-semibold">
+            <span className="text-slate-400">
+              Прогресс: <strong className="text-white tabular-nums">{pointsPercent}%</strong>
+            </span>
+            <span className="text-amber-300 tabular-nums">
+              Осталось: {Math.max(0, POINTS_TARGET - points).toLocaleString("ru-RU")} point
+            </span>
+          </div>
+        </div>
+
+        {/* Conversion Rate & Current Value (USD + AZN + Selected Currency) */}
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="rounded-xl border border-white/10 bg-[#070d1c]/80 px-3.5 py-2.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Курс обмена очков
+            </p>
+            <p className="mt-1 text-xs sm:text-sm font-black tabular-nums text-white">
+              {POINTS_TARGET} point ={" "}
+              <span className="text-amber-300">
+                {POINTS_REWARD_USD.toFixed(2)} $ (USD)
+              </span>{" "}
+              ≈{" "}
+              <span className="text-sky-300">
+                {targetAzn.toLocaleString("ru-RU", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                ₼ (AZN)
+              </span>
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-[#070d1c]/80 px-3.5 py-2.5">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+              Ваши накопленные очки в валюте
+            </p>
+            <p className="mt-1 text-xs sm:text-sm font-black tabular-nums text-emerald-300">
+              {currentUsdValue.toLocaleString("ru-RU", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}{" "}
+              $ •{" "}
+              {currentAznValue.toLocaleString("ru-RU", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}{" "}
+              ₼
+              {currency !== "USD" && currency !== "AZN" && (
+                <span className="text-amber-300">
+                  {" "}
+                  •{" "}
+                  {currentSelectedValue.toLocaleString("ru-RU", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}{" "}
+                  {currencyInfo.symbol}
+                </span>
+              )}
+            </p>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

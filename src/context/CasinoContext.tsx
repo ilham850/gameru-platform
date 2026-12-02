@@ -175,6 +175,7 @@ interface CasinoContextValue {
   confirmedDepositsCount: number;
   activeDepositBonusStage: DepositBonusStage | null;
   userBonuses: UserBonusItem[];
+  points: number;
   currencyInfo: CurrencyMeta;
   balance: number; // Balance in currently selected currency
   formatMoney: (amountInCurrentCurrency: number) => string;
@@ -246,6 +247,10 @@ const STORAGE_KEY_NOTIFICATIONS = "gameru_notifications_v2";
 const STORAGE_KEY_WAGER = "gameru_wager_state_v1";
 const STORAGE_KEY_USER_BONUSES = "gameru_user_bonuses_v1";
 const STORAGE_KEY_CONFIRMED_DEPOSITS = "gameru_confirmed_deposits_v1";
+const STORAGE_KEY_POINTS = "gameru_points_v1";
+
+export const POINTS_TARGET = 1200;
+export const POINTS_REWARD_USD = 8;
 
 const DEFAULT_WAGER_STATE: WagerState = {
   depositTotal: 0,
@@ -327,6 +332,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [wagerState, setWagerState] = useState<WagerState>(DEFAULT_WAGER_STATE);
   const [confirmedDepositsCount, setConfirmedDepositsCount] = useState<number>(0);
   const [userBonuses, setUserBonuses] = useState<UserBonusItem[]>([]);
+  const [points, setPoints] = useState<number>(0);
   const lastBetTsRef = React.useRef<number>(0);
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
   const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
@@ -393,6 +399,13 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         const parsedBonuses = JSON.parse(savedBonuses) as UserBonusItem[];
         if (Array.isArray(parsedBonuses)) {
           setUserBonuses(parsedBonuses);
+        }
+      }
+      const savedPoints = localStorage.getItem(STORAGE_KEY_POINTS);
+      if (savedPoints !== null) {
+        const parsedPoints = parseInt(savedPoints, 10);
+        if (!Number.isNaN(parsedPoints) && parsedPoints >= 0) {
+          setPoints(parsedPoints);
         }
       }
       const savedUser = localStorage.getItem(STORAGE_KEY_USER);
@@ -489,6 +502,14 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
   }, [userBonuses]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_POINTS, String(points));
+    } catch {
+      // ignore
+    }
+  }, [points]);
 
   const activeDepositBonusStage = useMemo<DepositBonusStage | null>(() => {
     if (confirmedDepositsCount === 0) return DEPOSIT_BONUS_STAGES[0]; // 1st: 100% + 70 FS
@@ -854,6 +875,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       setWagerState({ ...DEFAULT_WAGER_STATE, currency });
       setConfirmedDepositsCount(0);
       setUserBonuses([]);
+      setPoints(0);
       setUser({
         id: newUserId,
         isLoggedIn: true,
@@ -1140,6 +1162,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     setWagerState({ ...DEFAULT_WAGER_STATE });
     setConfirmedDepositsCount(0);
     setUserBonuses([]);
+    setPoints(0);
     setIsAccountBlocked(false);
     setAccountBlockReason(null);
     setProfileModalOpen(false);
@@ -1155,6 +1178,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem(STORAGE_KEY_WAGER);
       localStorage.removeItem(STORAGE_KEY_CONFIRMED_DEPOSITS);
       localStorage.removeItem(STORAGE_KEY_USER_BONUSES);
+      localStorage.removeItem(STORAGE_KEY_POINTS);
       sessionStorage.clear();
     } catch {
       // ignore storage errors
@@ -1199,6 +1223,11 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         totalWonRub: Number((prev.totalWonRub + wonRub).toFixed(2)),
       }));
 
+      if (wonAmountInCurrentCurrency > 0) {
+        // +1 point per winning spin
+        setPoints((prev) => prev + 1);
+      }
+
       if (wonAmountInCurrentCurrency > 0 && gameTitle && gameSlug) {
         const playerWinner: TopWinner = {
           id: `you-${Date.now()}`,
@@ -1234,6 +1263,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         confirmedDepositsCount,
         activeDepositBonusStage,
         userBonuses,
+        points,
         currencyInfo,
         balance,
         formatMoney,
