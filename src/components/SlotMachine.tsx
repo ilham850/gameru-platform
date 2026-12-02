@@ -1275,81 +1275,89 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
       {/* Big Open Book — Special Expanding Symbol Picker Overlay */}
       {bookPicker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
-          <div className="animate-bonus-pop flex w-full max-w-lg flex-col items-center rounded-3xl border-2 border-amber-400/70 bg-gradient-to-b from-[#20123e] via-[#110d2a] to-[#080c1c] p-5 sm:p-7 text-center shadow-[0_0_85px_rgba(251,191,36,0.35),0_0_55px_rgba(168,85,247,0.4)]">
-            <span className="rounded-full border border-amber-400/50 bg-amber-400/15 px-4 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-amber-300">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-3 sm:p-5 backdrop-blur-md overflow-y-auto">
+          <div className="animate-bonus-pop flex w-full max-w-[640px] max-h-[96dvh] flex-col items-center text-center">
+            <span className="rounded-full border border-amber-400/50 bg-amber-400/15 px-4 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-amber-300 shadow-lg">
               {bookPicker.spins} БЕСПЛАТНЫХ ВРАЩЕНИЙ
             </span>
 
-            <h2 className="mt-2.5 bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-xl sm:text-2xl font-black uppercase tracking-[0.14em] text-transparent">
+            <h2 className="mt-2 bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-400 bg-clip-text text-xl sm:text-3xl font-black uppercase tracking-[0.14em] text-transparent drop-shadow">
               СПЕЦИАЛЬНЫЙ СИМВОЛ
             </h2>
 
-            {/* Royal Open Book Two-Page Frame */}
-            <div className="relative mt-4 grid w-full max-w-[380px] grid-cols-2 overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#2b1f0f] via-[#1c140b] to-[#120d08] shadow-[0_14px_45px_rgba(0,0,0,0.8),inset_0_0_24px_rgba(251,191,36,0.2)]">
-              {/* Golden Book Spine */}
-              <div className="pointer-events-none absolute inset-y-0 left-1/2 z-10 w-2 -translate-x-1/2 bg-gradient-to-r from-amber-900 via-amber-400 to-amber-900 shadow-[0_0_16px_rgba(251,191,36,0.75)]" />
+            {/* Open Book PNG Background with Overlaid Left & Right Pages */}
+            <div className="relative mt-3 w-full aspect-[16/9] overflow-hidden rounded-2xl border border-amber-400/35 bg-[#090714] shadow-[0_0_70px_rgba(251,191,36,0.3)]">
+              <img
+                src="/images/open_book_bonus.png"
+                alt="Раскрытая книга бонуса"
+                className="h-full w-full object-contain"
+              />
 
-              {/* Left Page: Book Rules */}
-              <div className="flex flex-col items-center justify-center border-r border-amber-400/20 bg-gradient-to-br from-[#3b2914]/60 to-[#191109]/80 p-4 text-center">
-                {scatterSymbol.imageSrc ? (
-                  <img
-                    src={scatterSymbol.imageSrc}
-                    alt="Книга"
-                    className="h-14 w-14 object-contain mb-2 drop-shadow-[0_0_14px_rgba(251,191,36,0.6)]"
-                  />
-                ) : (
-                  <span className="text-4xl mb-2">{scatterSymbol.icon}</span>
-                )}
-                <p className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                  РАСШИРЕНИЕ
-                </p>
-                <p className="mt-1 text-[10px] leading-snug text-amber-100/80">
-                  Символ расширяется на весь барабан и платит по всем 10 линиям!
-                </p>
-              </div>
+              {/* Content aligned over the two parchment pages */}
+              <div className="absolute inset-0 grid grid-cols-2 items-center px-[13%] sm:px-[14%] py-[11%]">
+                {/* Left Page: Free Spins Count & Expanding Rule */}
+                <div className="flex flex-col items-center justify-center pr-[7%] sm:pr-[8%] text-center">
+                  {scatterSymbol.imageSrc ? (
+                    <img
+                      src={scatterSymbol.imageSrc}
+                      alt="Книга"
+                      className="h-10 w-10 sm:h-16 sm:w-16 object-contain drop-shadow-[0_4px_10px_rgba(69,26,3,0.45)]"
+                    />
+                  ) : (
+                    <span className="text-3xl sm:text-5xl">{scatterSymbol.icon}</span>
+                  )}
+                  <p className="mt-1 sm:mt-2 text-[10px] sm:text-sm font-black uppercase tracking-wider text-[#451a03]">
+                    {bookPicker.spins} FREE SPINS
+                  </p>
+                  <p className="mt-0.5 sm:mt-1 text-[8px] sm:text-[11px] font-bold leading-snug text-[#5c2d0c]">
+                    Расширяется на весь барабан и платит по 10 линиям
+                  </p>
+                </div>
 
-              {/* Right Page: Flipping / Locked Special Symbol */}
-              <div className="relative flex min-h-[168px] flex-col items-center justify-center bg-gradient-to-bl from-[#3b2914]/60 to-[#191109]/80 p-4">
-                <div
-                  key={bookPicker.flipKey}
-                  className={`flex flex-col items-center ${
-                    bookPicker.isSelecting
-                      ? "animate-page-flip"
-                      : "scale-105 transition-transform duration-300"
-                  }`}
-                >
+                {/* Right Page: Rapidly Flipping / Locked Special Symbol */}
+                <div className="flex flex-col items-center justify-center pl-[7%] sm:pl-[8%] text-center">
                   <div
-                    className={`flex h-24 w-24 items-center justify-center rounded-2xl border ${
+                    key={bookPicker.flipKey}
+                    className={`flex flex-col items-center ${
                       bookPicker.isSelecting
-                        ? "border-amber-400/35 bg-black/30"
-                        : "border-amber-300 bg-gradient-to-br from-amber-400/35 via-yellow-300/20 to-fuchsia-500/25 shadow-[0_0_32px_rgba(253,224,71,0.75)]"
+                        ? "animate-page-flip"
+                        : "scale-105 transition-transform duration-300"
                     }`}
                   >
-                    {bookPicker.displaySymbol.imageSrc ? (
-                      <img
-                        src={bookPicker.displaySymbol.imageSrc}
-                        alt={bookPicker.displaySymbol.label}
-                        className="h-20 w-20 object-contain drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]"
-                      />
-                    ) : (
-                      <span className="text-5xl">{bookPicker.displaySymbol.icon}</span>
-                    )}
+                    <div
+                      className={`flex h-16 w-16 sm:h-28 sm:w-28 items-center justify-center rounded-2xl transition-all ${
+                        bookPicker.isSelecting
+                          ? "bg-[#451a03]/10"
+                          : "bg-amber-400/25 ring-2 ring-amber-500/80 shadow-[0_0_28px_rgba(245,158,11,0.75)]"
+                      }`}
+                    >
+                      {bookPicker.displaySymbol.imageSrc ? (
+                        <img
+                          src={bookPicker.displaySymbol.imageSrc}
+                          alt={bookPicker.displaySymbol.label}
+                          className="h-14 w-14 sm:h-24 sm:w-24 object-contain drop-shadow-[0_6px_12px_rgba(69,26,3,0.55)]"
+                        />
+                      ) : (
+                        <span className="text-4xl sm:text-6xl">
+                          {bookPicker.displaySymbol.icon}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 sm:mt-2 text-[9px] sm:text-xs font-black uppercase tracking-wide text-[#451a03]">
+                      {bookPicker.displaySymbol.label}
+                    </p>
                   </div>
-                  <p className="mt-2 text-[11px] font-black text-amber-200">
-                    {bookPicker.displaySymbol.label}
-                  </p>
                 </div>
               </div>
             </div>
 
             {bookPicker.isSelecting ? (
-              <p className="mt-5 text-xs font-extrabold uppercase tracking-[0.2em] text-amber-300 animate-pulse">
+              <p className="mt-4 text-xs sm:text-sm font-extrabold uppercase tracking-[0.2em] text-amber-300 animate-pulse">
                 Выбор специального символа...
               </p>
             ) : (
-              <div className="mt-5 w-full space-y-2">
-                <p className="text-xs text-slate-300">
+              <div className="mt-4 w-full max-w-md space-y-2.5">
+                <p className="text-xs text-slate-200">
                   Выпадает на{" "}
                   <strong className="text-amber-300">
                     {getExpandingMinReels(bookPicker.chosenSymbol)}+ барабанах
