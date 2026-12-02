@@ -96,6 +96,39 @@
   animation: winPulse 0.85s ease-in-out infinite;
 }
 
+@keyframes scatterGlow {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 22px rgba(251, 191, 36, 0.85), 0 0 42px rgba(217, 70, 239, 0.55),
+      inset 0 0 18px rgba(251, 191, 36, 0.55);
+  }
+  50% {
+    transform: scale(1.09);
+    box-shadow: 0 0 36px rgba(253, 224, 71, 1), 0 0 60px rgba(192, 132, 252, 0.85),
+      inset 0 0 28px rgba(253, 224, 71, 0.8);
+  }
+}
+
+.animate-scatter-cell {
+  animation: scatterGlow 0.75s ease-in-out infinite;
+}
+
+@keyframes bonusPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) translateY(12px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-bonus-pop {
+  animation: bonusPopIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @keyframes winnerSlideIn {
   0% {
     opacity: 0;

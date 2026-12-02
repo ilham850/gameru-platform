@@ -16,9 +16,23 @@ import {
   X,
   ChevronDown,
   Check,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import type { GameItem, SlotSymbol } from "@/data/games";
 import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
+
+// Configurable Free Spins rules
+const FREE_SPINS_CONFIG = {
+  minScatters: 3,
+  awardsByCount: {
+    3: 10,
+    4: 15,
+    5: 20,
+  } as Record<number, number>,
+  retriggerSpins: 5,
+  autoStartDelaySec: 4,
+};
 
 const PAYLINES: number[][] = [
   [1, 1, 1, 1, 1],
@@ -37,15 +51,66 @@ interface SpinResult {
   grid: SlotSymbol[][];
   totalWin: number;
   winningCells: Set<string>;
+  scatterCells: Set<string>;
   winningLinesCount: number;
   scatterCount: number;
   summary: string;
 }
 
+// Lightweight Web Audio API sound effects (no external audio files needed)
+function playTone(
+  freq: number,
+  duration = 0.16,
+  type: OscillatorType = "triangle",
+  gainPeak = 0.08
+) {
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext })
+        .webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(0.001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(gainPeak, ctx.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + duration + 0.02);
+    setTimeout(() => ctx.close().catch(() => {}), (duration + 0.1) * 1000);
+  } catch {
+    // ignore audio restrictions
+  }
+}
+
+function playScatterChime(scatterIndex: number) {
+  const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+  const freq = notes[Math.min(scatterIndex, notes.length - 1)];
+  playTone(freq, 0.24, "sine", 0.1);
+}
+
+function playFreeSpinsFanfare() {
+  const chord = [523.25, 659.25, 783.99, 1046.5];
+  chord.forEach((f, idx) => {
+    setTimeout(() => playTone(f, 0.35, "triangle", 0.09), idx * 90);
+  });
+}
+
+function getAwardedFreeSpins(scatterCount: number): number {
+  if (scatterCount < FREE_SPINS_CONFIG.minScatters) return 0;
+  if (scatterCount >= 5) return FREE_SPINS_CONFIG.awardsByCount[5] ?? 20;
+  return FREE_SPINS_CONFIG.awardsByCount[scatterCount] ?? 10;
+}
+
 function pickWeightedSymbol(symbols: SlotSymbol[]): SlotSymbol {
   const weights = symbols.map((sym, idx) => {
     if (sym.isWild) return 8;
-    if (sym.isScatter) return 9;
+    if (sym.isScatter) return 11;
     return 12 + idx * 3;
   });
   const total = weights.reduce((a, b) => a + b, 0);
@@ -69,6 +134,7 @@ function evaluateGrid(
   currencySymbol: string
 ): SpinResult {
   const winningCells = new Set<string>();
+  const scatterCells = new Set<string>();
   let totalWin = 0;
   let winningLinesCount = 0;
 
@@ -104,26 +170,27 @@ function evaluateGrid(
     }
   }
 
-  const scatterPositions: string[] = [];
   let scatterSym: SlotSymbol | null = null;
   for (let col = 0; col < 5; col++) {
     for (let row = 0; row < 3; row++) {
       if (grid[col][row].isScatter) {
-        scatterPositions.push(`${col}-${row}`);
+        scatterCells.add(`${col}-${row}`);
         scatterSym = grid[col][row];
       }
     }
   }
 
-  if (scatterPositions.length >= 3 && scatterSym) {
+  const scatterCount = scatterCells.size;
+
+  if (scatterCount >= FREE_SPINS_CONFIG.minScatters && scatterSym) {
     const mult =
-      scatterPositions.length >= 5
+      scatterCount >= 5
         ? scatterSym.multiplier5
-        : scatterPositions.length === 4
+        : scatterCount === 4
         ? scatterSym.multiplier4
         : scatterSym.multiplier3;
     totalWin += Number((bet * mult).toFixed(2));
-    scatterPositions.forEach((pos) => winningCells.add(pos));
+    scatterCells.forEach((pos) => winningCells.add(pos));
   }
 
   totalWin = Number(totalWin.toFixed(2));
@@ -134,12 +201,12 @@ function evaluateGrid(
 
   let summary = "";
   if (totalWin > 0) {
-    if (totalWin >= bet * 15) {
+    if (scatterCount >= FREE_SPINS_CONFIG.minScatters) {
+      summary = `SCATTER ×${scatterCount}! +${formattedWin}`;
+    } else if (totalWin >= bet * 15) {
       summary = `МЕГА ВЫИГРЫШ! +${formattedWin}`;
     } else if (totalWin >= bet * 6) {
       summary = `КРУПНЫЙ ВЫИГРЫШ! +${formattedWin}`;
-    } else if (scatterPositions.length >= 3) {
-      summary = `БОНУС SCATTER (${scatterPositions.length}x)! +${formattedWin}`;
     } else {
       summary = `Выигрыш (${winningLinesCount} лин.) • +${formattedWin}`;
     }
@@ -149,8 +216,9 @@ function evaluateGrid(
     grid,
     totalWin,
     winningCells,
+    scatterCells,
     winningLinesCount,
-    scatterCount: scatterPositions.length,
+    scatterCount,
     summary,
   };
 }
@@ -176,6 +244,11 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     [game.symbols]
   );
 
+  const scatterSymbol = useMemo(
+    () => game.symbols.find((s) => s.isScatter) ?? game.symbols[0],
+    [game.symbols]
+  );
+
   // Loading splash screen state (0% -> 100% -> reveal)
   const [loadProgress, setLoadProgress] = useState<number>(0);
   const [splashFading, setSplashFading] = useState<boolean>(false);
@@ -185,6 +258,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const [betIndex, setBetIndex] = useState<number>(2);
   const [lastWinRub, setLastWinRub] = useState<number>(0);
   const [winningCells, setWinningCells] = useState<Set<string>>(new Set());
+  const [scatterCells, setScatterCells] = useState<Set<string>>(new Set());
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [spinningReels, setSpinningReels] = useState<boolean[]>([
     false,
@@ -196,18 +270,49 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const [isSpinning, setIsSpinning] = useState<boolean>(false);
   const [turboMode, setTurboMode] = useState<boolean>(false);
   const [autoSpin, setAutoSpin] = useState<boolean>(false);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [showPaytable, setShowPaytable] = useState<boolean>(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState<boolean>(false);
+
+  // Free Spins state
+  const [freeSpinsActive, setFreeSpinsActive] = useState<boolean>(false);
+  const [freeSpinsRemaining, setFreeSpinsRemaining] = useState<number>(0);
+  const [freeSpinsTotal, setFreeSpinsTotal] = useState<number>(0);
+  const [freeSpinsWinRub, setFreeSpinsWinRub] = useState<number>(0);
+
+  // Free Spins intro & summary overlays
+  const [fsIntro, setFsIntro] = useState<{
+    scatters: number;
+    spins: number;
+    countdown: number;
+  } | null>(null);
+  const [fsSummaryRub, setFsSummaryRub] = useState<number | null>(null);
+  const [retriggerBanner, setRetriggerBanner] = useState<string | null>(null);
 
   const betSteps = currencyInfo.betSteps;
   const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
   const bet = betSteps[safeBetIndex];
   const lastWin = convertFromRub(lastWinRub);
+  const freeSpinsWin = convertFromRub(freeSpinsWinRub);
 
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const spinIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const currencyRef = useRef<HTMLDivElement | null>(null);
+
+  // Refs for latest Free Spins state inside reel completion callback
+  const freeSpinsStateRef = useRef({
+    active: false,
+    remaining: 0,
+    winRub: 0,
+  });
+  useEffect(() => {
+    freeSpinsStateRef.current = {
+      active: freeSpinsActive,
+      remaining: freeSpinsRemaining,
+      winRub: freeSpinsWinRub,
+    };
+  }, [freeSpinsActive, freeSpinsRemaining, freeSpinsWinRub]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -263,28 +368,65 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   useEffect(() => {
     setGrid(initialGrid);
     setWinningCells(new Set());
+    setScatterCells(new Set());
     setLastWinRub(0);
     setAutoSpin(false);
     setStatusMessage("");
+    setFreeSpinsActive(false);
+    setFreeSpinsRemaining(0);
+    setFreeSpinsTotal(0);
+    setFreeSpinsWinRub(0);
+    setFsIntro(null);
+    setFsSummaryRub(null);
   }, [game.title, initialGrid]);
 
-  const handleSpin = useCallback(() => {
-    if (isSpinning || !splashDone) return;
+  const startFreeSpinsMode = useCallback((spinsCount: number) => {
+    setFsIntro(null);
+    setFreeSpinsActive(true);
+    setFreeSpinsTotal(spinsCount);
+    setFreeSpinsRemaining(spinsCount);
+    setFreeSpinsWinRub(0);
+    setStatusMessage(`FREE SPINS АКТИВИРОВАНЫ • ${spinsCount} вращений`);
+  }, []);
 
-    if (balance < bet) {
-      setAutoSpin(false);
-      setStatusMessage("Недостаточно средств на балансе!");
-      setDepositModalOpen(true);
+  // Auto-start countdown on Free Spins intro overlay
+  useEffect(() => {
+    if (!fsIntro) return;
+    if (fsIntro.countdown <= 0) {
+      startFreeSpinsMode(fsIntro.spins);
       return;
     }
+    const timer = setTimeout(() => {
+      setFsIntro((prev) => (prev ? { ...prev, countdown: prev.countdown - 1 } : null));
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [fsIntro, startFreeSpinsMode]);
 
-    const ok = deductBalance(bet);
-    if (!ok) return;
+  const handleSpin = useCallback(() => {
+    if (isSpinning || !splashDone || fsIntro || fsSummaryRub !== null) return;
+
+    const inFreeSpins = freeSpinsStateRef.current.active && freeSpinsStateRef.current.remaining > 0;
+
+    if (!inFreeSpins) {
+      if (balance < bet) {
+        setAutoSpin(false);
+        setStatusMessage("Недостаточно средств на балансе!");
+        setDepositModalOpen(true);
+        return;
+      }
+      const ok = deductBalance(bet);
+      if (!ok) return;
+    } else {
+      // Consume 1 Free Spin without deducting from main balance
+      setFreeSpinsRemaining((prev) => Math.max(0, prev - 1));
+    }
 
     setIsSpinning(true);
     setWinningCells(new Set());
+    setScatterCells(new Set());
     setLastWinRub(0);
     setStatusMessage("");
+    setRetriggerBanner(null);
     setSpinningReels([true, true, true, true, true]);
 
     const finalGrid = generateGrid(game.symbols);
@@ -292,6 +434,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     const rateSnapshot = currencyInfo.rateFromRub;
 
     const stoppedReels = [false, false, false, false, false];
+    let revealedScattersCount = 0;
+
     if (spinIntervalRef.current) clearInterval(spinIntervalRef.current);
 
     spinIntervalRef.current = setInterval(() => {
@@ -327,22 +471,97 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           return next;
         });
 
+        // Highlight scatter cells as each reel lands + rising chime
+        const colScatters: string[] = [];
+        for (let row = 0; row < 3; row++) {
+          if (finalGrid[col][row].isScatter) {
+            colScatters.push(`${col}-${row}`);
+          }
+        }
+        if (colScatters.length > 0) {
+          setScatterCells((prev) => {
+            const next = new Set(prev);
+            colScatters.forEach((k) => next.add(k));
+            return next;
+          });
+          if (soundEnabled) {
+            playScatterChime(revealedScattersCount);
+          }
+          revealedScattersCount += colScatters.length;
+        }
+
         if (col === 4) {
           if (spinIntervalRef.current) {
             clearInterval(spinIntervalRef.current);
             spinIntervalRef.current = null;
           }
           setIsSpinning(false);
-          setLastWinRub(
-            result.totalWin > 0 ? Number((result.totalWin / rateSnapshot).toFixed(2)) : 0
-          );
+
+          const winRub =
+            result.totalWin > 0 ? Number((result.totalWin / rateSnapshot).toFixed(2)) : 0;
+
+          setLastWinRub(winRub);
           setWinningCells(result.winningCells);
+          setScatterCells(result.scatterCells);
           setStatusMessage(result.totalWin > 0 ? result.summary : "");
 
-          if (result.totalWin > 0) {
-            addBalance(result.totalWin);
+          if (inFreeSpins) {
+            // Accumulate winnings into Free Spins bank (credited to main balance at end)
+            const updatedFsWinRub = Number(
+              (freeSpinsStateRef.current.winRub + winRub).toFixed(2)
+            );
+            setFreeSpinsWinRub(updatedFsWinRub);
+
+            const remainingAfterThisSpin = Math.max(
+              0,
+              freeSpinsStateRef.current.remaining
+            );
+
+            // Retrigger if 3+ Scatters land during Free Spins
+            if (result.scatterCount >= FREE_SPINS_CONFIG.minScatters) {
+              const extra = FREE_SPINS_CONFIG.retriggerSpins;
+              setFreeSpinsRemaining((prev) => prev + extra);
+              setFreeSpinsTotal((prev) => prev + extra);
+              setRetriggerBanner(`+${extra} FREE SPINS!`);
+              if (soundEnabled) playFreeSpinsFanfare();
+            } else if (remainingAfterThisSpin === 0) {
+              // Free Spins round finished -> show summary overlay & credit total to main balance
+              const totalToCreditInCurrency = Number(
+                (updatedFsWinRub * rateSnapshot).toFixed(2)
+              );
+              if (totalToCreditInCurrency > 0) {
+                addBalance(totalToCreditInCurrency);
+                recordSpinStats(totalToCreditInCurrency, game.title, game.slug);
+              }
+              const finishTimer = setTimeout(() => {
+                setFreeSpinsActive(false);
+                setFsSummaryRub(updatedFsWinRub);
+                if (soundEnabled) playFreeSpinsFanfare();
+              }, 700);
+              timeoutsRef.current.push(finishTimer);
+            }
+          } else {
+            // Normal spin mode
+            if (result.totalWin > 0) {
+              addBalance(result.totalWin);
+            }
+            recordSpinStats(result.totalWin, game.title, game.slug);
+
+            // Check Scatter Free Spins activation (3, 4, or 5 Scatters)
+            const awarded = getAwardedFreeSpins(result.scatterCount);
+            if (awarded > 0) {
+              setAutoSpin(false);
+              if (soundEnabled) playFreeSpinsFanfare();
+              const introTimer = setTimeout(() => {
+                setFsIntro({
+                  scatters: result.scatterCount,
+                  spins: awarded,
+                  countdown: FREE_SPINS_CONFIG.autoStartDelaySec,
+                });
+              }, 650);
+              timeoutsRef.current.push(introTimer);
+            }
           }
-          recordSpinStats(result.totalWin, game.title, game.slug);
         }
       }, baseDelay + col * stagger);
 
@@ -351,6 +570,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   }, [
     isSpinning,
     splashDone,
+    fsIntro,
+    fsSummaryRub,
     balance,
     bet,
     deductBalance,
@@ -361,12 +582,22 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     currencyInfo.symbol,
     currencyInfo.rateFromRub,
     turboMode,
+    soundEnabled,
     addBalance,
     recordSpinStats,
   ]);
 
+  // Auto-spin (runs both in regular AUTO mode and automatically during Free Spins)
   useEffect(() => {
-    if (!autoSpin || isSpinning || !splashDone) return;
+    const shouldAutoRun =
+      (autoSpin || (freeSpinsActive && freeSpinsRemaining > 0)) &&
+      !isSpinning &&
+      splashDone &&
+      !fsIntro &&
+      fsSummaryRub === null;
+
+    if (!shouldAutoRun) return;
+
     autoTimerRef.current = setTimeout(() => {
       handleSpin();
     }, turboMode ? 650 : 1200);
@@ -374,13 +605,25 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     return () => {
       if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
     };
-  }, [autoSpin, isSpinning, splashDone, handleSpin, turboMode]);
+  }, [
+    autoSpin,
+    freeSpinsActive,
+    freeSpinsRemaining,
+    isSpinning,
+    splashDone,
+    fsIntro,
+    fsSummaryRub,
+    handleSpin,
+    turboMode,
+  ]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
         e.code === "Space" &&
         splashDone &&
+        !fsIntro &&
+        fsSummaryRub === null &&
         document.activeElement?.tagName !== "INPUT" &&
         document.activeElement?.tagName !== "TEXTAREA"
       ) {
@@ -390,15 +633,21 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleSpin, splashDone]);
+  }, [handleSpin, splashDone, fsIntro, fsSummaryRub]);
 
   const isBigWin = lastWin >= bet * 6;
+  const currentFsNumber = Math.min(
+    freeSpinsTotal,
+    freeSpinsTotal - freeSpinsRemaining + (isSpinning ? 0 : 1)
+  );
 
   return (
     <div
-      className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden px-3 py-3 sm:px-6 sm:py-4"
+      className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden px-3 py-3 sm:px-6 sm:py-4 transition-all duration-700"
       style={{
-        background: `radial-gradient(circle at 50% 18%, ${game.accentVia}60 0%, #070c1a 58%, #04060d 100%)`,
+        background: freeSpinsActive
+          ? "radial-gradient(circle at 50% 15%, rgba(168,85,247,0.45) 0%, rgba(180,83,9,0.22) 38%, #070a18 72%, #04050c 100%)"
+          : `radial-gradient(circle at 50% 18%, ${game.accentVia}60 0%, #070c1a 58%, #04060d 100%)`,
       }}
     >
       {/* Loading Splash Overlay (0% -> 100% -> Reveal) */}
@@ -445,7 +694,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             : "opacity-0 scale-[0.97]"
         }`}
       >
-        {/* Simplified Top Bar: Home Icon + Title + Info */}
+        {/* Top Bar: Home Icon + Title + Sound + Paytable */}
         <div className="flex items-center justify-between gap-3 py-1">
           <div className="flex items-center gap-3">
             <Link
@@ -463,12 +712,26 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {game.jackpotPool && (
+            {game.jackpotPool && !freeSpinsActive && (
               <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-500/10 px-3 py-1 text-[11px] font-black text-amber-300">
                 <Trophy className="h-3.5 w-3.5 text-amber-400" />
                 {game.jackpotPool}
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((v) => !v)}
+              aria-label={soundEnabled ? "Выключить звук" : "Включить звук"}
+              title={soundEnabled ? "Звук включён" : "Звук выключен"}
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-black/40 text-slate-200 backdrop-blur-md transition hover:border-amber-400/60 hover:text-amber-300 cursor-pointer"
+            >
+              {soundEnabled ? (
+                <Volume2 className="h-4 w-4 text-amber-300" />
+              ) : (
+                <VolumeX className="h-4 w-4 text-slate-400" />
+              )}
+            </button>
 
             <button
               type="button"
@@ -482,21 +745,72 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           </div>
         </div>
 
+        {/* Free Spins Active HUD Bar */}
+        {freeSpinsActive && (
+          <div className="mx-auto mt-1 flex w-full max-w-[820px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-fuchsia-400/50 bg-gradient-to-r from-fuchsia-600/25 via-purple-900/40 to-amber-500/25 px-3.5 py-2 shadow-[0_0_28px_rgba(217,70,239,0.28)] backdrop-blur-md">
+            <div className="flex items-center gap-2">
+              {scatterSymbol.imageSrc ? (
+                <img
+                  src={scatterSymbol.imageSrc}
+                  alt="Scatter"
+                  className="h-6 w-6 object-contain"
+                />
+              ) : (
+                <Sparkles className="h-5 w-5 text-amber-300" />
+              )}
+              <span className="text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300">
+                FREE SPINS: {freeSpinsRemaining} / {freeSpinsTotal}
+              </span>
+              <span className="hidden sm:inline text-[10px] font-bold text-fuchsia-200/80">
+                (Раунд {currentFsNumber})
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-fuchsia-200">
+                ВЫИГРЫШ FREE SPINS:
+              </span>
+              <span className="text-xs sm:text-base font-black tabular-nums text-emerald-300">
+                +{freeSpinsWin.toLocaleString("ru-RU", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                {currencyInfo.symbol}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* Center 5x3 Reel Matrix */}
         <div className="my-auto py-2 sm:py-3">
-          <div className="relative mx-auto w-full max-w-[820px] rounded-3xl border-2 border-amber-400/40 bg-[#050812]/90 p-2.5 sm:p-4 shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_0_40px_rgba(0,0,0,0.85)]">
-            {lastWin > 0 && !isSpinning && statusMessage && (
-              <div className="pointer-events-none mb-2.5 flex items-center justify-center">
-                <div
-                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-1 text-xs sm:text-sm font-black tracking-wide shadow-lg ${
-                    isBigWin
-                      ? "border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-slate-950"
-                      : "border-emerald-400/50 bg-emerald-500/20 text-emerald-300"
-                  }`}
-                >
-                  <Sparkles className="h-4 w-4" />
-                  {statusMessage}
-                </div>
+          <div
+            className={`relative mx-auto w-full max-w-[820px] rounded-3xl border-2 bg-[#050812]/90 p-2.5 sm:p-4 transition-all duration-500 ${
+              freeSpinsActive
+                ? "border-fuchsia-400/75 shadow-[0_0_55px_rgba(217,70,239,0.35),0_0_28px_rgba(251,191,36,0.3),inset_0_0_40px_rgba(0,0,0,0.85)]"
+                : "border-amber-400/40 shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_0_40px_rgba(0,0,0,0.85)]"
+            }`}
+          >
+            {/* Retrigger or Win Pill */}
+            {(retriggerBanner || (lastWin > 0 && !isSpinning && statusMessage)) && (
+              <div className="pointer-events-none mb-2.5 flex flex-wrap items-center justify-center gap-2">
+                {retriggerBanner && (
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-300 bg-gradient-to-r from-fuchsia-500 to-amber-400 px-4 py-1 text-xs sm:text-sm font-black tracking-wide text-slate-950 shadow-lg">
+                    <Sparkles className="h-4 w-4" />
+                    {retriggerBanner}
+                  </div>
+                )}
+                {lastWin > 0 && !isSpinning && statusMessage && (
+                  <div
+                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-1 text-xs sm:text-sm font-black tracking-wide shadow-lg ${
+                      isBigWin
+                        ? "border-amber-300 bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 text-slate-950"
+                        : "border-emerald-400/50 bg-emerald-500/20 text-emerald-300"
+                    }`}
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    {statusMessage}
+                  </div>
+                )}
               </div>
             )}
 
@@ -504,18 +818,25 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               {grid.map((column, colIdx) => (
                 <div
                   key={`reel-${colIdx}`}
-                  className="flex flex-col gap-1.5 sm:gap-2.5 rounded-xl border border-white/10 bg-gradient-to-b from-[#0d152a] via-[#111c36] to-[#0a1021] p-1 sm:p-2 overflow-hidden"
+                  className={`flex flex-col gap-1.5 sm:gap-2.5 rounded-xl border p-1 sm:p-2 overflow-hidden transition-colors ${
+                    freeSpinsActive
+                      ? "border-fuchsia-400/25 bg-gradient-to-b from-[#170e2e] via-[#131736] to-[#0b0d20]"
+                      : "border-white/10 bg-gradient-to-b from-[#0d152a] via-[#111c36] to-[#0a1021]"
+                  }`}
                 >
                   {column.map((sym, rowIdx) => {
                     const cellKey = `${colIdx}-${rowIdx}`;
-                    const isWinning = !isSpinning && winningCells.has(cellKey);
                     const reelSpinning = spinningReels[colIdx];
+                    const isScatterHit = !reelSpinning && scatterCells.has(cellKey);
+                    const isWinning = !isSpinning && winningCells.has(cellKey);
 
                     return (
                       <div
                         key={cellKey}
                         className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border p-1 sm:p-1.5 transition-all duration-200 select-none ${
-                          isWinning
+                          isScatterHit
+                            ? "animate-scatter-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-fuchsia-500/25 to-yellow-500/30 z-20"
+                            : isWinning
                             ? "animate-win-cell border-amber-400 bg-gradient-to-br from-amber-500/30 via-yellow-500/15 to-sky-500/25 z-10"
                             : "border-white/5 bg-[#090f20]/85"
                         } ${reelSpinning ? "animate-reel-spin" : ""}`}
@@ -538,7 +859,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                           </span>
                         )}
                         {sym.isScatter && (
-                          <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-fuchsia-500 to-sky-400 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
+                          <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-fuchsia-500 to-amber-400 px-1 sm:px-1.5 py-0.5 text-[7px] sm:text-[9px] font-black uppercase tracking-wider text-slate-950 shadow">
                             SCATTER
                           </span>
                         )}
@@ -557,9 +878,10 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           <div className="flex items-center justify-center gap-5 sm:gap-7">
             <button
               type="button"
+              disabled={freeSpinsActive}
               onClick={() => setAutoSpin((v) => !v)}
               title="Автоигра"
-              className={`flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border text-[9px] font-black uppercase tracking-wider transition cursor-pointer ${
+              className={`flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border text-[9px] font-black uppercase tracking-wider transition cursor-pointer disabled:opacity-40 ${
                 autoSpin
                   ? "border-rose-400 bg-rose-500/20 text-rose-300 shadow-[0_0_18px_rgba(244,63,94,0.3)]"
                   : "border-white/15 bg-black/45 text-slate-300 hover:border-amber-400/50 hover:text-white"
@@ -575,18 +897,22 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
             <button
               type="button"
-              disabled={isSpinning}
+              disabled={isSpinning || !!fsIntro || fsSummaryRub !== null}
               onClick={handleSpin}
-              aria-label="SPIN"
-              className="glow-gold flex h-20 w-20 sm:h-24 sm:w-24 flex-col items-center justify-center rounded-full border-2 border-amber-200/70 bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 text-slate-950 shadow-[0_0_32px_rgba(251,191,36,0.45)] transition hover:scale-[1.05] hover:brightness-110 active:scale-[0.96] disabled:opacity-60 cursor-pointer"
+              aria-label={freeSpinsActive ? "FREE SPIN" : "SPIN"}
+              className={`flex h-20 w-20 sm:h-24 sm:w-24 flex-col items-center justify-center rounded-full border-2 text-slate-950 transition hover:scale-[1.05] hover:brightness-110 active:scale-[0.96] disabled:opacity-60 cursor-pointer ${
+                freeSpinsActive
+                  ? "border-fuchsia-200/80 bg-gradient-to-br from-fuchsia-400 via-amber-300 to-yellow-400 shadow-[0_0_38px_rgba(217,70,239,0.6)]"
+                  : "glow-gold border-amber-200/70 bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 shadow-[0_0_32px_rgba(251,191,36,0.45)]"
+              }`}
             >
               <RotateCw
                 className={`h-7 w-7 sm:h-8 sm:w-8 stroke-[2.6] ${
                   isSpinning ? "animate-spin" : ""
                 }`}
               />
-              <span className="mt-0.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.16em]">
-                SPIN
+              <span className="mt-0.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.14em]">
+                {freeSpinsActive ? `FS ${freeSpinsRemaining}` : "SPIN"}
               </span>
             </button>
 
@@ -605,7 +931,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             </button>
           </div>
 
-          {/* Bottom Info Row: БАЛАНС + currency dropdown (left) | СТАВКА (center) | ВЫИГРЫШ (right) */}
+          {/* Bottom Info Row: БАЛАНС (left) | СТАВКА (center) | ВЫИГРЫШ (right) */}
           <div className="grid grid-cols-3 items-end gap-2 px-1 sm:px-2">
             {/* БАЛАНС + inline currency dropdown */}
             <div ref={currencyRef} className="relative flex flex-col items-start">
@@ -629,9 +955,10 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
                 <button
                   type="button"
+                  disabled={freeSpinsActive}
                   onClick={() => setCurrencyMenuOpen((v) => !v)}
                   aria-label="Сменить валюту"
-                  className="flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-black text-amber-200/90 transition hover:bg-white/10 hover:text-amber-300 cursor-pointer"
+                  className="flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-black text-amber-200/90 transition hover:bg-white/10 hover:text-amber-300 disabled:opacity-40 cursor-pointer"
                 >
                   <span>{currency}</span>
                   <ChevronDown
@@ -674,12 +1001,12 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             {/* СТАВКА (BET) */}
             <div className="flex flex-col items-center">
               <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-1">
-                СТАВКА
+                {freeSpinsActive ? "FREE SPIN" : "СТАВКА"}
               </p>
               <div className="flex items-center gap-2 sm:gap-3">
                 <button
                   type="button"
-                  disabled={isSpinning || safeBetIndex === 0}
+                  disabled={isSpinning || freeSpinsActive || safeBetIndex === 0}
                   onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
                   aria-label="Уменьшить ставку"
                   className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white transition hover:border-amber-400/60 disabled:opacity-30 cursor-pointer"
@@ -697,7 +1024,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 </span>
                 <button
                   type="button"
-                  disabled={isSpinning || safeBetIndex === betSteps.length - 1}
+                  disabled={
+                    isSpinning || freeSpinsActive || safeBetIndex === betSteps.length - 1
+                  }
                   onClick={() =>
                     setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))
                   }
@@ -732,6 +1061,95 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         </div>
       </div>
 
+      {/* Free Spins Trigger Celebration Overlay */}
+      {fsIntro && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
+          <div className="animate-bonus-pop flex w-full max-w-md flex-col items-center rounded-3xl border-2 border-amber-400/60 bg-gradient-to-b from-[#1e103d] via-[#120d2b] to-[#090d1f] p-6 sm:p-8 text-center shadow-[0_0_70px_rgba(217,70,239,0.45),0_0_40px_rgba(251,191,36,0.3)]">
+            <div className="mb-3 flex h-24 w-24 items-center justify-center rounded-full border-2 border-amber-300/60 bg-amber-400/15 shadow-[0_0_40px_rgba(251,191,36,0.5)]">
+              {scatterSymbol.imageSrc ? (
+                <img
+                  src={scatterSymbol.imageSrc}
+                  alt="Scatter"
+                  className="h-16 w-16 object-contain drop-shadow-[0_0_16px_rgba(253,224,71,0.8)]"
+                />
+              ) : (
+                <span className="text-5xl">{scatterSymbol.icon}</span>
+              )}
+            </div>
+
+            <span className="rounded-full border border-fuchsia-400/45 bg-fuchsia-500/20 px-3.5 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-fuchsia-200">
+              ПОЙМАНО {fsIntro.scatters} SCATTER
+            </span>
+
+            <h2 className="mt-3 bg-gradient-to-r from-amber-300 via-yellow-200 to-fuchsia-300 bg-clip-text text-3xl sm:text-4xl font-black uppercase tracking-wider text-transparent">
+              FREE SPINS
+            </h2>
+
+            <p className="mt-2 text-base font-extrabold text-white">
+              Вы выиграли{" "}
+              <span className="text-amber-300">{fsIntro.spins} бесплатных вращений</span>!
+            </p>
+            <p className="mt-1 text-xs text-slate-300">
+              Во время Free Spins средства с баланса не списываются, а весь выигрыш
+              суммируется и зачисляется в конце раунда.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => startFreeSpinsMode(fsIntro.spins)}
+              className="glow-gold mt-6 h-12 w-full rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-fuchsia-400 text-sm font-black uppercase tracking-[0.18em] text-slate-950 transition hover:brightness-110 active:scale-[0.98] cursor-pointer"
+            >
+              Начать ({fsIntro.countdown})
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Free Spins Final Win Summary Overlay */}
+      {fsSummaryRub !== null && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
+          <div className="animate-bonus-pop flex w-full max-w-md flex-col items-center rounded-3xl border-2 border-amber-400/70 bg-gradient-to-b from-[#231442] via-[#13112b] to-[#080d1e] p-6 sm:p-8 text-center shadow-[0_0_75px_rgba(251,191,36,0.4)]">
+            <Trophy className="h-14 w-14 text-amber-300 drop-shadow-[0_0_18px_rgba(251,191,36,0.7)] mb-2" />
+            <span className="text-xs font-black uppercase tracking-[0.22em] text-fuchsia-300">
+              FREE SPINS ЗАВЕРШЕНЫ
+            </span>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-black uppercase tracking-wide text-white">
+              ПОЗДРАВЛЯЕМ!
+            </h2>
+            <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-300">
+              ОБЩИЙ ВЫИГРЫШ FREE SPINS
+            </p>
+
+            <div className="mt-4 rounded-2xl border border-amber-400/40 bg-black/40 px-6 py-4 w-full">
+              <p className="text-3xl sm:text-4xl font-black tabular-nums text-emerald-400">
+                +{convertFromRub(fsSummaryRub).toLocaleString("ru-RU", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                <span className="text-xl text-amber-300">{currencyInfo.symbol}</span>
+              </p>
+            </div>
+
+            <p className="mt-3 text-xs text-slate-300">
+              Выигрыш уже зачислен на ваш основной баланс.
+            </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                setFsSummaryRub(null);
+                setFreeSpinsWinRub(0);
+                setFreeSpinsTotal(0);
+                setFreeSpinsRemaining(0);
+              }}
+              className="glow-gold mt-5 h-12 w-full rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 text-sm font-black uppercase tracking-[0.16em] text-slate-950 transition hover:brightness-110 cursor-pointer"
+            >
+              Забрать выигрыш
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Paytable Modal Overlay */}
       {showPaytable && (
         <div
@@ -753,6 +1171,18 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               >
                 <X className="h-5 w-5" />
               </button>
+            </div>
+
+            {/* Free Spins Rule Banner */}
+            <div className="rounded-xl border border-fuchsia-400/30 bg-gradient-to-r from-fuchsia-500/15 via-purple-900/20 to-amber-500/15 p-3 text-xs text-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-extrabold text-amber-300">
+                Бонус Free Spins (Scatter):
+              </span>
+              <span>
+                3 Scatter = <strong>{FREE_SPINS_CONFIG.awardsByCount[3]} FS</strong> • 4
+                Scatter = <strong>{FREE_SPINS_CONFIG.awardsByCount[4]} FS</strong> • 5
+                Scatter = <strong>{FREE_SPINS_CONFIG.awardsByCount[5]} FS</strong>
+              </span>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
