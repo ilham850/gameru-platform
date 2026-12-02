@@ -684,7 +684,7 @@ export default function CasinoModals() {
                         {cashierTab === "withdraw" && depositCurrency !== "RUB" && (
                           <Lock className="h-3 w-3 shrink-0 text-slate-500" />
                         )}
-                        <span>RUB (₽) • Альфа-Банк</span>
+                        <span>RUB (₽)</span>
                       </button>
                       <button
                         type="button"
@@ -700,7 +700,7 @@ export default function CasinoModals() {
                         {cashierTab === "withdraw" && depositCurrency !== "AZN" && (
                           <Lock className="h-3 w-3 shrink-0 text-slate-500" />
                         )}
-                        <span>AZN (₼) • Leobank</span>
+                        <span>AZN (₼)</span>
                       </button>
                     </div>
                   )}
