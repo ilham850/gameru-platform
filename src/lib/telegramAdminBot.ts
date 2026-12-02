@@ -50,6 +50,35 @@ function sanitizeUserFacingText(text: string): string {
     .trim();
 }
 
+function normalizeAdminCurrency(raw?: string): AdminCurrency | null {
+  if (!raw) return null;
+  const clean = raw.trim().toUpperCase().replace(/[.,;:!?()]/g, "");
+  if (
+    clean === "USD" ||
+    clean === "USDT" ||
+    clean === "$" ||
+    clean === "ДОЛЛАР" ||
+    clean === "ДОЛЛАРОВ" ||
+    clean === "DOLLAR"
+  ) {
+    return "USD";
+  }
+  if (
+    clean === "RUB" ||
+    clean === "RUR" ||
+    clean === "₽" ||
+    clean === "РУБ" ||
+    clean === "РУБЛЬ" ||
+    clean === "РУБЛЕЙ"
+  ) {
+    return "RUB";
+  }
+  if (clean === "AZN" || clean === "₼" || clean === "MANAT" || clean === "МАНАТ") {
+    return "AZN";
+  }
+  return null;
+}
+
 export const MAIN_ADMIN_KEYBOARD = {
   keyboard: [
     [{ text: MENU_BTN_USERS }, { text: MENU_BTN_STATS }],
@@ -715,12 +744,12 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
 
       const targetId = tokens[0];
       const amount = parseFloat(tokens[1].replace(",", "."));
-      const maybeCur = tokens[2]?.toUpperCase() as AdminCurrency | undefined;
+      const parsedCur = normalizeAdminCurrency(tokens[2]);
 
       if (Number.isNaN(amount) || amount <= 0) {
         await sendTelegramMessage(
           chatId,
-          "⚠️ Укажите положительную сумму. Пример: <code>/artir 100482 500 RUB</code>"
+          "⚠️ Укажите положительную сумму. Пример: <code>/artir 100482 500 RUB</code> или <code>/cixart 100482 100 USDT</code>"
         );
         return;
       }
@@ -738,10 +767,10 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
         return;
       }
 
-      const cur: AdminCurrency =
-        maybeCur && ADMIN_CURRENCIES.includes(maybeCur) ? maybeCur : user.currency;
+      // Strictly use the specified currency (with USDT -> USD normalization), falling back to profile currency only when omitted
+      const cur: AdminCurrency = parsedCur ?? user.currency;
 
-      const reasonStartIdx = maybeCur && ADMIN_CURRENCIES.includes(maybeCur) ? 3 : 2;
+      const reasonStartIdx = parsedCur ? 3 : 2;
       const rawReason = tokens.slice(reasonStartIdx).join(" ").trim();
       const cleanedReason = sanitizeUserFacingText(rawReason);
       const reason =
@@ -750,21 +779,22 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
           ? "Средства начислены на ваш баланс администратором."
           : "Корректировка баланса выполнена администратором.");
 
-      if (mode === "cixart" && user.balances[cur] < amount) {
+      const currentWalletBalance = Number((user.balances[cur] ?? 0).toFixed(2));
+      if (mode === "cixart" && currentWalletBalance < amount) {
         await sendTelegramMessage(
           chatId,
           [
             "⚠️ <b>Недостаточно средств на балансе!</b>",
             `👤 <b>Имя:</b> ${escapeHtml(user.username)} (<code>${escapeHtml(user.id)}</code>)`,
-            `💼 <b>Доступно (${cur}):</b> <b>${formatCurrencyAmount(user.balances[cur], cur)}</b>`,
-            `💸 <b>Запрошено к списанию:</b> <b>${formatCurrencyAmount(amount, cur)}</b>`,
+            `💼 <b>Доступно (${cur}):</b> <b>${formatCurrencyAmount(currentWalletBalance, cur)}</b>`,
+            `💸 <b>Запрошено к списанию (${cur}):</b> <b>${formatCurrencyAmount(amount, cur)}</b>`,
           ].join("\n")
         );
         return;
       }
 
       const delta = mode === "artir" ? amount : -amount;
-      const nextBal = Math.max(0, Number((user.balances[cur] + delta).toFixed(2)));
+      const nextBal = Math.max(0, Number((currentWalletBalance + delta).toFixed(2)));
       user.balances[cur] = nextBal;
 
       freshStore.adjustments.push({
@@ -800,8 +830,8 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
         chatId,
         [
           mode === "artir"
-            ? "✅ <b>Баланс успешно пополнен (/artir)</b>"
-            : "✅ <b>Средства успешно списаны (/cixart)</b>",
+            ? "✅ <b>Баланс успешно пополнен</b>"
+            : "✅ <b>Средства успешно списаны</b>",
           "━━━━━━━━━━━━━━━━━━",
           `📛 <b>Имя:</b> ${escapeHtml(user.username)}`,
           `🆔 <b>ID:</b> <code>${escapeHtml(user.id)}</code>`,
