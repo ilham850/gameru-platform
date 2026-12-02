@@ -71,6 +71,23 @@ export interface TransactionRecord {
   status: string;
 }
 
+export type NotificationCategory = "personal" | "general" | "finance";
+export type NotificationStatus = "success" | "processing" | "info";
+
+export interface NotificationItem {
+  id: string;
+  category: NotificationCategory;
+  title: string;
+  message: string;
+  createdAt: string;
+  read: boolean;
+  status?: NotificationStatus;
+  badgeText?: string;
+  actionLabel?: string;
+  actionType?: "deposit" | "promotions" | "game";
+  actionHref?: string;
+}
+
 interface UserProfile {
   isLoggedIn: boolean;
   username: string;
@@ -112,6 +129,15 @@ interface CasinoContextValue {
   setDepositModalOpen: (open: boolean) => void;
   authModalOpen: boolean;
   setAuthModalOpen: (open: boolean) => void;
+  notifications: NotificationItem[];
+  unreadNotificationsCount: number;
+  notificationsOpen: boolean;
+  setNotificationsOpen: (open: boolean) => void;
+  markNotificationRead: (id: string) => void;
+  markAllNotificationsRead: () => void;
+  addNotification: (
+    item: Omit<NotificationItem, "id" | "createdAt" | "read">
+  ) => void;
 }
 
 const CasinoContext = createContext<CasinoContextValue | null>(null);
@@ -121,6 +147,135 @@ const STORAGE_KEY_CURRENCY = "gameru_currency_v3";
 const STORAGE_KEY_USER = "gameru_user_profile_v3";
 const STORAGE_KEY_ACCOUNTS = "gameru_registered_accounts";
 const STORAGE_KEY_TRANSACTIONS = "gameru_transactions_v1";
+const STORAGE_KEY_NOTIFICATIONS = "gameru_notifications_v1";
+
+const DEFAULT_NOTIFICATIONS: NotificationItem[] = [
+  // Left column: Персональные акции / Sənə özəl aksiyalar
+  {
+    id: "notif-pers-1",
+    category: "personal",
+    title: "Персональный бонус +150% и 50 FS",
+    message:
+      "Активируйте индивидуальное предложение к следующему депозиту и получите 50 фриспинов в GOLDEN OLYMPUS.",
+    createdAt: "Сегодня, 14:40",
+    read: false,
+    status: "info",
+    badgeText: "VIP ОФФЕР",
+    actionLabel: "Пополнить с бонусом",
+    actionType: "deposit",
+  },
+  {
+    id: "notif-pers-2",
+    category: "personal",
+    title: "Еженедельный VIP-кэшбэк 15%",
+    message:
+      "Для вашего профиля GOLD VIP доступен повышенный возврат до 15% без скрытых условий.",
+    createdAt: "Сегодня, 11:20",
+    read: false,
+    status: "info",
+    badgeText: "GOLD VIP",
+    actionLabel: "К акциям",
+    actionType: "promotions",
+  },
+  {
+    id: "notif-pers-3",
+    category: "personal",
+    title: "Подарок в Book of Gameru",
+    message:
+      "Специальный режим 10 Free Spins с расширяющимся символом ждёт вас на барабанах.",
+    createdAt: "Вчера, 21:15",
+    read: true,
+    status: "info",
+    badgeText: "БОНУС",
+    actionLabel: "Открыть слот",
+    actionType: "game",
+    actionHref: "/game/book-of-gameru",
+  },
+
+  // Middle column: Общие
+  {
+    id: "notif-gen-1",
+    category: "general",
+    title: "Обновление GOLDEN OLYMPUS 6×5",
+    message:
+      "Запущена новая версия слота с Pay Anywhere, каскадами Tumble, 15 Free Spins и молниями Зевса до 100x.",
+    createdAt: "Сегодня, 15:05",
+    read: false,
+    status: "info",
+    badgeText: "НОВИНКА",
+    actionLabel: "Играть",
+    actionType: "game",
+    actionHref: "/game/golden-olympus",
+  },
+  {
+    id: "notif-gen-2",
+    category: "general",
+    title: "Турнир недели • Призовой фонд 500 000 ₽",
+    message:
+      "Делайте спины в любимых слотах GAMERU и поднимайтесь в таблице лидеров за денежными призами.",
+    createdAt: "Сегодня, 10:00",
+    read: false,
+    status: "info",
+    badgeText: "АКЦИЯ",
+    actionLabel: "Смотреть акции",
+    actionType: "promotions",
+  },
+  {
+    id: "notif-gen-3",
+    category: "general",
+    title: "Новый режим COSMIC CUBES",
+    message:
+      "Ловите 3+ Космических куба для запуска 7 Free Spins с расширяющимся символом и липкими Wild-кубами.",
+    createdAt: "Вчера, 18:30",
+    read: true,
+    status: "info",
+    badgeText: "ОБНОВЛЕНИЕ",
+    actionLabel: "Открыть слот",
+    actionType: "game",
+    actionHref: "/game/cosmic-cubes",
+  },
+
+  // Right column: Депозиты и выводы
+  {
+    id: "notif-fin-1",
+    category: "finance",
+    title: "Депозит зачислен • +5 000,00 ₽",
+    message:
+      "Пополнение через Альфа-Банк (Карта) успешно подтверждено и зачислено на ваш баланс.",
+    createdAt: "Сегодня, 14:12",
+    read: false,
+    status: "success",
+    badgeText: "Успешно",
+    actionLabel: "Открыть кассу",
+    actionType: "deposit",
+  },
+  {
+    id: "notif-fin-2",
+    category: "finance",
+    title: "Вывод одобрен • 12 500,00 ₽",
+    message:
+      "Заявка на вывод средств подтверждена финансовым отделом и отправлена на указанные реквизиты.",
+    createdAt: "Сегодня, 12:45",
+    read: false,
+    status: "success",
+    badgeText: "Одобрен",
+    actionLabel: "История операций",
+    actionType: "deposit",
+  },
+  {
+    id: "notif-fin-3",
+    category: "finance",
+    title: "Заявка на вывод принята • 250,00 $",
+    message:
+      "Заявка на вывод через USDT (TON) принята в обработку. Среднее время зачисления — до 15 минут.",
+    createdAt: "Вчера, 22:08",
+    read: true,
+    status: "processing",
+    badgeText: "В обработке",
+    actionLabel: "Проверить статус",
+    actionType: "deposit",
+  },
+];
 
 const DEFAULT_BALANCE_RUB = 125000.0;
 
@@ -145,6 +300,9 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [depositModalOpen, setDepositModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [notifications, setNotifications] =
+    useState<NotificationItem[]>(DEFAULT_NOTIFICATIONS);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
 
   // Hydrate persisted state from localStorage
   useEffect(() => {
@@ -171,6 +329,13 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       const savedTx = localStorage.getItem(STORAGE_KEY_TRANSACTIONS);
       if (savedTx) {
         setTransactions(JSON.parse(savedTx));
+      }
+      const savedNotifications = localStorage.getItem(STORAGE_KEY_NOTIFICATIONS);
+      if (savedNotifications) {
+        const parsed = JSON.parse(savedNotifications) as NotificationItem[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setNotifications(parsed);
+        }
       }
     } catch {
       // ignore storage errors
@@ -217,21 +382,97 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     }
   }, [transactions]);
 
-  const addTransaction = useCallback((tx: Omit<TransactionRecord, "id" | "createdAt">) => {
-    const now = new Date();
-    const createdAt = now.toLocaleString("ru-RU", {
-      day: "2-digit",
-      month: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    const record: TransactionRecord = {
-      ...tx,
-      id: `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-      createdAt,
-    };
-    setTransactions((prev) => [record, ...prev.slice(0, 49)]);
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY_NOTIFICATIONS,
+        JSON.stringify(notifications)
+      );
+    } catch {
+      // ignore
+    }
+  }, [notifications]);
+
+  const addNotification = useCallback(
+    (item: Omit<NotificationItem, "id" | "createdAt" | "read">) => {
+      const now = new Date();
+      const createdAt = `Сегодня, ${now.toLocaleTimeString("ru-RU", {
+        hour: "2-digit",
+        minute: "2-digit",
+      })}`;
+      const record: NotificationItem = {
+        ...item,
+        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        createdAt,
+        read: false,
+      };
+      setNotifications((prev) => [record, ...prev.slice(0, 59)]);
+    },
+    []
+  );
+
+  const markNotificationRead = useCallback((id: string) => {
+    setNotifications((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, read: true } : item))
+    );
   }, []);
+
+  const markAllNotificationsRead = useCallback(() => {
+    setNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
+  }, []);
+
+  const unreadNotificationsCount = useMemo(
+    () => notifications.reduce((acc, item) => acc + (item.read ? 0 : 1), 0),
+    [notifications]
+  );
+
+  const addTransaction = useCallback(
+    (tx: Omit<TransactionRecord, "id" | "createdAt">) => {
+      const now = new Date();
+      const createdAt = now.toLocaleString("ru-RU", {
+        day: "2-digit",
+        month: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      const record: TransactionRecord = {
+        ...tx,
+        id: `tx-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        createdAt,
+      };
+      setTransactions((prev) => [record, ...prev.slice(0, 49)]);
+
+      const formattedAmount = `${tx.amount.toLocaleString("ru-RU", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} ${tx.symbol}`;
+
+      if (tx.type === "deposit") {
+        addNotification({
+          category: "finance",
+          title: `Депозит зачислен • +${formattedAmount}`,
+          message: `Пополнение через ${tx.methodLabel} успешно прошло и зачислено на ваш баланс.`,
+          status: "success",
+          badgeText: "Успешно",
+          actionLabel: "Открыть кассу",
+          actionType: "deposit",
+        });
+      } else {
+        addNotification({
+          category: "finance",
+          title: `Вывод принят • ${formattedAmount}`,
+          message: `Заявка на вывод (${tx.methodLabel}) принята в обработку${
+            tx.destination ? ` • ${tx.destination}` : ""
+          }.`,
+          status: "processing",
+          badgeText: "В обработке",
+          actionLabel: "Проверить статус",
+          actionType: "deposit",
+        });
+      }
+    },
+    [addNotification]
+  );
 
   // Simulate live winners feed
   useEffect(() => {
@@ -458,6 +699,13 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         setDepositModalOpen,
         authModalOpen,
         setAuthModalOpen,
+        notifications,
+        unreadNotificationsCount,
+        notificationsOpen,
+        setNotificationsOpen,
+        markNotificationRead,
+        markAllNotificationsRead,
+        addNotification,
       }}
     >
       {children}

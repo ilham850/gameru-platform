@@ -3,8 +3,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, Search, X, Wallet, ChevronDown, Check } from "lucide-react";
+import { Menu, Search, X, Wallet, ChevronDown, Check, Bell } from "lucide-react";
 import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
+import NotificationsModal from "./NotificationsModal";
 
 export default function Header() {
   const {
@@ -19,6 +20,9 @@ export default function Header() {
     toggleSidebar,
     setDepositModalOpen,
     setAuthModalOpen,
+    unreadNotificationsCount,
+    notificationsOpen,
+    setNotificationsOpen,
   } = useCasino();
 
   const pathname = usePathname();
@@ -44,6 +48,7 @@ export default function Header() {
   };
 
   return (
+    <>
     <header className="sticky top-0 z-40 w-full border-b border-white/10 bg-[#080e1d]/95 backdrop-blur-xl">
       <div className="mx-auto grid h-20 max-w-[1920px] grid-cols-[1fr_auto_1fr] items-center gap-2 px-3 sm:px-5">
         {/* Left: Sidebar Toggle + Search Input */}
@@ -96,8 +101,29 @@ export default function Header() {
           </Link>
         </div>
 
-        {/* Right: Balance + Currency Dropdown + Deposit + Auth PNG Button */}
-        <div className="flex shrink-0 items-center justify-end gap-2.5 sm:gap-3">
+        {/* Right: Notifications + Balance + Currency Dropdown + Deposit + Auth PNG Button */}
+        <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
+          {/* Notifications Button (Left of Balance) */}
+          <button
+            type="button"
+            onClick={() => setNotificationsOpen(!notificationsOpen)}
+            aria-label="Уведомления"
+            aria-expanded={notificationsOpen}
+            title="Уведомления"
+            className={`relative flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer ${
+              notificationsOpen
+                ? "border-amber-400/70 bg-amber-400/15 text-amber-300 shadow-[0_0_18px_rgba(251,191,36,0.35)]"
+                : "border-white/10 bg-[#0f1830] text-slate-200 hover:border-amber-400/45 hover:bg-amber-400/10 hover:text-amber-300"
+            }`}
+          >
+            <Bell className="h-5 w-5" />
+            {unreadNotificationsCount > 0 && (
+              <span className="absolute -top-1 -right-1 flex min-w-[18px] h-[18px] items-center justify-center rounded-full border-2 border-[#080e1d] bg-gradient-to-r from-amber-400 to-rose-500 px-1 text-[9px] font-black leading-none text-white shadow-[0_0_10px_rgba(244,63,94,0.75)]">
+                {unreadNotificationsCount > 99 ? "99+" : unreadNotificationsCount}
+              </span>
+            )}
+          </button>
+
           {/* Balance + Currency Selector */}
           <div ref={dropdownRef} className="relative hidden sm:flex shrink-0 items-center">
             <div className="flex items-center rounded-xl border border-amber-400/25 bg-[#0f1830] transition hover:border-amber-400/50">
@@ -252,5 +278,7 @@ export default function Header() {
         </select>
       </div>
     </header>
+    <NotificationsModal />
+    </>
   );
 }
