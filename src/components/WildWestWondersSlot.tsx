@@ -44,6 +44,7 @@ interface WWSymbolDef {
   label: string;
   shortLabel: string;
   glyph: string;
+  imageSrc: string;
   subGlyph?: string;
   /** Multipliers relative to total bet (at $2.00 bet: 20x = $40.00, 0.1x = $0.20) */
   pay3: number;
@@ -56,18 +57,21 @@ interface WWSymbolDef {
   isScatter?: boolean;
 }
 
+const OVERLAY_STAR_SRC = "/symbols/wild-west-wonders/overlay_star.png";
+
 const WW_SYMBOLS: Record<WWSymbolId, WWSymbolDef> = {
   cowboy_gold: {
     id: "cowboy_gold",
-    label: "Ковбой в золотой шляпе",
+    label: "Ковбой в шляпе и бандане",
     shortLabel: "ШЕРИФ",
     glyph: "🤠",
+    imageSrc: "/symbols/wild-west-wonders/cowboy_gold.png",
     subGlyph: "⭐",
     pay5: 20.0, // $40.00 @ $2
     pay4: 5.0, // $10.00 @ $2
     pay3: 1.5, // $3.00 @ $2
-    gradient: "from-amber-700 via-yellow-600 to-amber-900",
-    border: "border-amber-300/80",
+    gradient: "from-[#1a2a1e] via-[#131d17] to-[#0a0f12]",
+    border: "border-amber-400/55",
     textColor: "text-amber-200",
   },
   cowboy_black: {
@@ -75,12 +79,13 @@ const WW_SYMBOLS: Record<WWSymbolId, WWSymbolDef> = {
     label: "Ковбой в чёрной шляпе",
     shortLabel: "СТРЕЛОК",
     glyph: "🎩",
+    imageSrc: "/symbols/wild-west-wonders/cowboy_black.png",
     subGlyph: "🔫",
     pay5: 12.5, // $25.00 @ $2
     pay4: 3.75, // $7.50 @ $2
     pay3: 1.25, // $2.50 @ $2
-    gradient: "from-slate-800 via-zinc-700 to-slate-950",
-    border: "border-amber-400/60",
+    gradient: "from-[#221a14] via-[#161210] to-[#0b0a0e]",
+    border: "border-amber-400/50",
     textColor: "text-slate-100",
   },
   cowgirl_white: {
@@ -88,49 +93,53 @@ const WW_SYMBOLS: Record<WWSymbolId, WWSymbolDef> = {
     label: "Ковбойка в белой шляпе",
     shortLabel: "КОВБОЙКА",
     glyph: "👩🏼‍🌾",
+    imageSrc: "/symbols/wild-west-wonders/cowgirl_white.png",
     subGlyph: "✨",
     pay5: 7.5, // $15.00 @ $2
     pay4: 2.0, // $4.00 @ $2
     pay3: 0.75, // $1.50 @ $2
-    gradient: "from-rose-900 via-amber-800 to-stone-900",
-    border: "border-rose-300/65",
+    gradient: "from-[#112035] via-[#0d1626] to-[#080d18]",
+    border: "border-sky-300/45",
     textColor: "text-rose-100",
   },
   lady_purple: {
     id: "lady_purple",
-    label: "Девушка в фиолетовом",
+    label: "Девушка в фиолетовой рамке",
     shortLabel: "ЛЕДИ",
     glyph: "💃",
+    imageSrc: "/symbols/wild-west-wonders/lady_purple.png",
     subGlyph: "💎",
     pay5: 5.0, // $10.00 @ $2
     pay4: 1.25, // $2.50 @ $2
     pay3: 0.5, // $1.00 @ $2
-    gradient: "from-purple-800 via-fuchsia-800 to-indigo-950",
-    border: "border-fuchsia-300/65",
+    gradient: "from-[#271236] via-[#190c26] to-[#0d0816]",
+    border: "border-fuchsia-400/45",
     textColor: "text-fuchsia-100",
   },
   gold_bags: {
     id: "gold_bags",
-    label: "Мешки с золотом",
+    label: "Мешки с золотыми монетами",
     shortLabel: "ЗОЛОТО",
     glyph: "💰",
+    imageSrc: "/symbols/wild-west-wonders/gold_bags.png",
     pay5: 3.75, // $7.50 @ $2
     pay4: 0.75, // $1.50 @ $2
     pay3: 0.35, // $0.70 @ $2
-    gradient: "from-yellow-700 via-amber-700 to-stone-900",
-    border: "border-yellow-400/60",
+    gradient: "from-[#261a0c] via-[#181109] to-[#0d0a0c]",
+    border: "border-yellow-400/45",
     textColor: "text-yellow-200",
   },
   revolvers: {
     id: "revolvers",
-    label: "Револьверы и патронташ",
+    label: "Скрещённые револьверы и патронташ",
     shortLabel: "КОЛЬТ",
     glyph: "🔫",
+    imageSrc: "/symbols/wild-west-wonders/revolvers.png",
     pay5: 2.5, // $5.00 @ $2
     pay4: 0.5, // $1.00 @ $2
     pay3: 0.25, // $0.50 @ $2
-    gradient: "from-stone-700 via-amber-900 to-stone-950",
-    border: "border-orange-300/55",
+    gradient: "from-[#24160f] via-[#160f0b] to-[#0b090d]",
+    border: "border-orange-400/40",
     textColor: "text-orange-200",
   },
   card_a: {
@@ -138,23 +147,25 @@ const WW_SYMBOLS: Record<WWSymbolId, WWSymbolDef> = {
     label: "Туз (A)",
     shortLabel: "A",
     glyph: "A",
+    imageSrc: "/symbols/wild-west-wonders/card_a.png",
     pay5: 1.5, // $3.00 @ $2
     pay4: 0.3, // $0.60 @ $2
     pay3: 0.15, // $0.30 @ $2
-    gradient: "from-red-950 via-rose-900 to-slate-950",
-    border: "border-rose-400/50",
-    textColor: "text-rose-200",
+    gradient: "from-[#0e1a36] via-[#0c1326] to-[#080c17]",
+    border: "border-sky-400/35",
+    textColor: "text-sky-200",
   },
   card_k: {
     id: "card_k",
     label: "Король (K)",
     shortLabel: "K",
     glyph: "K",
+    imageSrc: "/symbols/wild-west-wonders/card_k.png",
     pay5: 1.5, // $3.00 @ $2
     pay4: 0.3, // $0.60 @ $2
     pay3: 0.15, // $0.30 @ $2
-    gradient: "from-amber-950 via-yellow-900 to-slate-950",
-    border: "border-amber-400/50",
+    gradient: "from-[#261b0b] via-[#18120a] to-[#0b0a0e]",
+    border: "border-amber-400/35",
     textColor: "text-amber-200",
   },
   card_q: {
@@ -162,48 +173,52 @@ const WW_SYMBOLS: Record<WWSymbolId, WWSymbolDef> = {
     label: "Дама (Q)",
     shortLabel: "Q",
     glyph: "Q",
+    imageSrc: "/symbols/wild-west-wonders/card_q.png",
     pay5: 1.0, // $2.00 @ $2
     pay4: 0.25, // $0.50 @ $2
     pay3: 0.1, // $0.20 @ $2
-    gradient: "from-purple-950 via-violet-900 to-slate-950",
-    border: "border-violet-400/50",
-    textColor: "text-violet-200",
+    gradient: "from-[#2b0f22] via-[#1a0b18] to-[#0c0812]",
+    border: "border-pink-400/35",
+    textColor: "text-pink-200",
   },
   card_j: {
     id: "card_j",
     label: "Валет (J)",
     shortLabel: "J",
     glyph: "J",
+    imageSrc: "/symbols/wild-west-wonders/card_j.png",
     pay5: 1.0, // $2.00 @ $2
     pay4: 0.25, // $0.50 @ $2
     pay3: 0.1, // $0.20 @ $2
-    gradient: "from-sky-950 via-blue-900 to-slate-950",
-    border: "border-sky-400/50",
-    textColor: "text-sky-200",
+    gradient: "from-[#0c2419] via-[#091812] to-[#070e12]",
+    border: "border-emerald-400/35",
+    textColor: "text-emerald-200",
   },
   card_10: {
     id: "card_10",
     label: "Десятка (10)",
     shortLabel: "10",
     glyph: "10",
+    imageSrc: "/symbols/wild-west-wonders/card_10.png",
     pay5: 1.0, // $2.00 @ $2
     pay4: 0.25, // $0.50 @ $2
     pay3: 0.1, // $0.20 @ $2
-    gradient: "from-emerald-950 via-teal-900 to-slate-950",
-    border: "border-emerald-400/50",
-    textColor: "text-emerald-200",
+    gradient: "from-[#26130e] via-[#170e0c] to-[#0c090e]",
+    border: "border-orange-400/35",
+    textColor: "text-orange-200",
   },
   wild: {
     id: "wild",
-    label: "WILD (Звезда шерифа)",
+    label: "WILD (Значок шерифа)",
     shortLabel: "WILD",
     glyph: "⭐",
+    imageSrc: "/symbols/wild-west-wonders/wild.png",
     pay5: 0,
     pay4: 0,
     pay3: 0,
-    gradient: "from-amber-400 via-yellow-500 to-orange-600",
-    border: "border-yellow-200",
-    textColor: "text-slate-950",
+    gradient: "from-[#3b2608] via-[#241606] to-[#120b05]",
+    border: "border-amber-300",
+    textColor: "text-amber-200",
     isWild: true,
   },
   scatter: {
@@ -211,10 +226,11 @@ const WW_SYMBOLS: Record<WWSymbolId, WWSymbolDef> = {
     label: "SCATTER (Каньон Запада)",
     shortLabel: "SCATTER",
     glyph: "🏜️",
+    imageSrc: "/symbols/wild-west-wonders/scatter.png",
     pay5: 0,
     pay4: 0,
     pay3: 0,
-    gradient: "from-orange-500 via-rose-600 to-purple-800",
+    gradient: "from-[#331a0c] via-[#1f1009] to-[#0f080d]",
     border: "border-amber-300",
     textColor: "text-amber-100",
     isScatter: true,
@@ -933,76 +949,58 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
     const key = `${r}-${c}`;
     const def = WW_SYMBOLS[cell.id];
     const isWin = winningCells.has(key);
-    const isCard =
-      cell.id === "card_a" ||
-      cell.id === "card_k" ||
-      cell.id === "card_q" ||
-      cell.id === "card_j" ||
-      cell.id === "card_10";
 
     return (
       <div
         key={key}
-        className={`relative flex aspect-[1.15/1] sm:aspect-[1.22/1] flex-col items-center justify-center overflow-hidden rounded-xl border-2 bg-gradient-to-b ${
+        className={`relative flex aspect-[1.12/1] sm:aspect-[1.2/1] items-center justify-center overflow-hidden rounded-xl border-2 bg-gradient-to-b ${
           def.gradient
         } ${
           isWin
-            ? "border-amber-300 scale-[1.03] shadow-[0_0_20px_rgba(251,191,36,0.85)] z-10"
+            ? "border-amber-300 scale-[1.03] shadow-[0_0_22px_rgba(251,191,36,0.9)] z-10"
             : cell.sticky
-            ? "border-yellow-300 shadow-[0_0_16px_rgba(250,204,21,0.7)]"
+            ? "border-yellow-300 shadow-[0_0_16px_rgba(250,204,21,0.75)]"
             : def.border
         } transition-all duration-200 ${
           isSpinning && !cell.sticky ? "opacity-75 blur-[1px] scale-95" : ""
         }`}
       >
-        {/* Subtle inner royal sheen */}
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/35 via-transparent to-white/15" />
+        {/* Subtle inner royal vignette */}
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-tr from-black/30 via-transparent to-white/10" />
 
-        {cell.id === "wild" ? (
-          <div className="relative z-10 flex flex-col items-center justify-center leading-none">
-            <span className="text-xl sm:text-3xl drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]">
-              ⭐
-            </span>
-            <span className="mt-0.5 rounded bg-slate-950/90 px-1.5 py-0.5 text-[9px] sm:text-[11px] font-black tracking-wider text-amber-300">
-              WILD {cell.wildMult ?? 2}x
+        <img
+          src={def.imageSrc}
+          alt={def.label}
+          draggable={false}
+          className="relative z-10 h-[88%] w-[88%] select-none object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)]"
+        />
+
+        {/* WILD multiplier pill (2x / 3x / 5x) & sticky indicator */}
+        {cell.id === "wild" && (
+          <div className="absolute bottom-1 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-full border border-amber-300/90 bg-slate-950/90 px-2 py-0.5 shadow-lg">
+            <span className="text-[10px] sm:text-xs font-black tracking-wide text-amber-300 leading-none">
+              {cell.wildMult ?? 2}x
             </span>
             {cell.sticky && (
-              <span className="mt-0.5 text-[8px] font-black uppercase tracking-widest text-slate-950">
-                ЗАЛИП
+              <span className="text-[8px] font-black uppercase text-yellow-200 leading-none">
+                • LOCK
               </span>
             )}
           </div>
-        ) : cell.id === "scatter" ? (
-          <div className="relative z-10 flex flex-col items-center justify-center leading-none">
-            <span className="text-xl sm:text-3xl drop-shadow">🏜️</span>
-            <span className="mt-0.5 rounded bg-amber-400 px-1.5 py-0.5 text-[8px] sm:text-[10px] font-black tracking-wider text-slate-950">
-              SCATTER
-            </span>
-          </div>
-        ) : isCard ? (
-          <span
-            className={`relative z-10 font-serif text-2xl sm:text-4xl font-black drop-shadow-[0_3px_6px_rgba(0,0,0,0.85)] ${def.textColor}`}
-          >
-            {def.glyph}
-          </span>
-        ) : (
-          <div className="relative z-10 flex flex-col items-center justify-center leading-none">
-            <span className="text-2xl sm:text-4xl drop-shadow-[0_3px_6px_rgba(0,0,0,0.75)]">
-              {def.glyph}
-            </span>
-            <span className="mt-0.5 text-[8px] sm:text-[9px] font-black uppercase tracking-wider text-amber-200/90 drop-shadow">
-              {def.shortLabel}
-            </span>
-          </div>
         )}
 
-        {/* Overlay Golden Star Scatter during Free Spins */}
+        {/* Overlay Golden Sheriff Star Scatter during Free Spins */}
         {cell.overlayScatter && (
           <div
             title="Оверлейный SCATTER (доп. фриспины)"
-            className="absolute top-1 right-1 z-20 flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-full border-2 border-yellow-200 bg-gradient-to-b from-amber-300 to-orange-500 text-[11px] sm:text-sm shadow-[0_0_12px_rgba(251,191,36,0.95)] animate-pulse"
+            className="absolute top-0.5 right-0.5 z-20 flex h-7 w-7 sm:h-9 sm:w-9 items-center justify-center rounded-full bg-black/45 p-0.5 shadow-[0_0_14px_rgba(251,191,36,0.95)] animate-pulse"
           >
-            ★
+            <img
+              src={OVERLAY_STAR_SRC}
+              alt="Оверлейный SCATTER"
+              draggable={false}
+              className="h-full w-full object-contain drop-shadow"
+            />
           </div>
         )}
       </div>
@@ -1454,9 +1452,13 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
                           className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-[#121a30] p-2.5"
                         >
                           <div
-                            className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border ${sym.border} bg-gradient-to-b ${sym.gradient} text-xl font-black ${sym.textColor}`}
+                            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border ${sym.border} bg-gradient-to-b ${sym.gradient} p-1`}
                           >
-                            {sym.glyph}
+                            <img
+                              src={sym.imageSrc}
+                              alt={sym.label}
+                              className="h-full w-full object-contain drop-shadow"
+                            />
                           </div>
                           <div className="min-w-0 flex-1 text-[11px] leading-tight">
                             <p className="truncate font-black text-amber-200 mb-1">
@@ -1482,26 +1484,40 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
 
                   {/* WILD & SCATTER Cards */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <div className="rounded-2xl border border-amber-300/45 bg-amber-500/10 p-3">
-                      <p className="font-black text-amber-300 uppercase mb-1">
-                        ⭐ WILD (Звезда шерифа)
-                      </p>
-                      <p className="text-xs text-slate-200 leading-relaxed">
-                        Заменяет все символы, кроме SCATTER. Появляется только на{" "}
-                        <b>2, 3 и 4 барабанах</b>. Каждый WILD получает случайный множитель{" "}
-                        <b>2x, 3x или 5x</b>. Если на одной выигрышной линии несколько WILD, их множители{" "}
-                        <b>складываются (+)</b>.
-                      </p>
+                    <div className="flex items-start gap-3 rounded-2xl border border-amber-300/45 bg-amber-500/10 p-3">
+                      <img
+                        src={WW_SYMBOLS.wild.imageSrc}
+                        alt="WILD"
+                        className="h-14 w-14 shrink-0 object-contain drop-shadow"
+                      />
+                      <div>
+                        <p className="font-black text-amber-300 uppercase mb-1">
+                          WILD (Значок шерифа)
+                        </p>
+                        <p className="text-xs text-slate-200 leading-relaxed">
+                          Заменяет все символы, кроме SCATTER. Появляется только на{" "}
+                          <b>2, 3 и 4 барабанах</b>. Каждый WILD получает случайный множитель{" "}
+                          <b>2x, 3x или 5x</b>. Если на одной выигрышной линии несколько WILD, их множители{" "}
+                          <b>складываются (+)</b>.
+                        </p>
+                      </div>
                     </div>
-                    <div className="rounded-2xl border border-rose-400/45 bg-rose-500/10 p-3">
-                      <p className="font-black text-rose-300 uppercase mb-1">
-                        🏜️ SCATTER (Каньон Запада)
-                      </p>
-                      <p className="text-xs text-slate-200 leading-relaxed">
-                        Появляется только на <b>1, 3 и 5 барабанах</b>. Выпадение{" "}
-                        <b>3 SCATTER</b> запускает раунд <b>FREESPIN</b> с{" "}
-                        <b>8 бесплатными вращениями</b>.
-                      </p>
+                    <div className="flex items-start gap-3 rounded-2xl border border-rose-400/45 bg-rose-500/10 p-3">
+                      <img
+                        src={WW_SYMBOLS.scatter.imageSrc}
+                        alt="SCATTER"
+                        className="h-14 w-14 shrink-0 object-contain drop-shadow"
+                      />
+                      <div>
+                        <p className="font-black text-rose-300 uppercase mb-1">
+                          SCATTER (Каньон Запада)
+                        </p>
+                        <p className="text-xs text-slate-200 leading-relaxed">
+                          Появляется только на <b>1, 3 и 5 барабанах</b>. Выпадение{" "}
+                          <b>3 SCATTER</b> запускает раунд <b>FREESPIN</b> с{" "}
+                          <b>8 бесплатными вращениями</b>.
+                        </p>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1509,9 +1525,21 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
 
               {rulesPage === 2 && (
                 <div className="space-y-3.5">
-                  <h3 className="text-sm sm:text-base font-black uppercase text-amber-300">
-                    ПРАВИЛА РАУНДА FREESPIN
-                  </h3>
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={OVERLAY_STAR_SRC}
+                      alt="Оверлейная золотая звезда шерифа"
+                      className="h-14 w-14 shrink-0 object-contain drop-shadow-[0_0_12px_rgba(251,191,36,0.7)]"
+                    />
+                    <div>
+                      <h3 className="text-sm sm:text-base font-black uppercase text-amber-300">
+                        ПРАВИЛА РАУНДА FREESPIN
+                      </h3>
+                      <p className="text-xs text-slate-300">
+                        Залипающие WILD с множителями + оверлейная звезда шерифа для ретриггера
+                      </p>
+                    </div>
+                  </div>
                   <ul className="space-y-2 text-xs sm:text-sm leading-relaxed list-disc pl-5">
                     <li>
                       Раунд <b>FREESPIN</b> начинается с <b>8 бесплатных вращений</b> при выпадении 3 символов SCATTER на 1, 3 и 5 барабанах.
