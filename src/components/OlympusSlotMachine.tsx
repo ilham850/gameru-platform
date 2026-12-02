@@ -869,6 +869,52 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
     clearFsState,
   ]);
 
+  const buyBonusCost = round2(bet * 100);
+
+  const handleBuyBonus = useCallback(() => {
+    if (isSpinning || !splashDone || freeSpinsActive || !!fsIntro || fsSummaryWin !== null) {
+      return;
+    }
+    if (balance < buyBonusCost) {
+      setStatusMessage(
+        `Недостаточно средств для покупки бонуса (${buyBonusCost.toLocaleString("ru-RU", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })} ${currencyInfo.symbol})`
+      );
+      setDepositModalOpen(true);
+      return;
+    }
+    const ok = deductBalance(buyBonusCost, "bet");
+    if (!ok) {
+      setStatusMessage("Недостаточно средств на балансе!");
+      setDepositModalOpen(true);
+      return;
+    }
+    setAutoSpin(false);
+    setWinningCells(new Set());
+    setLitOrbs(new Set());
+    setAnticipationCol(null);
+    if (soundEnabled) playThunderStrike();
+    setFsIntro({
+      scatters: OLYMPUS_FS_CONFIG.triggerScatters,
+      spins: OLYMPUS_FS_CONFIG.awardedSpins,
+      countdown: OLYMPUS_FS_CONFIG.autoStartDelaySec,
+    });
+  }, [
+    isSpinning,
+    splashDone,
+    freeSpinsActive,
+    fsIntro,
+    fsSummaryWin,
+    balance,
+    buyBonusCost,
+    currencyInfo.symbol,
+    setDepositModalOpen,
+    deductBalance,
+    soundEnabled,
+  ]);
+
   // Auto-spin (normal AUTO + automatic Free Spins)
   useEffect(() => {
     const shouldAuto =
@@ -1290,9 +1336,48 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
           </div>
         </div>
 
-        {/* Bottom Control Deck (PNG AUTO / SPIN / TURBO + BALANS / BET / WIN) */}
+        {/* Bottom Control Deck (BUY BONUS 100x + PNG AUTO / SPIN / TURBO + BALANS / BET / WIN) */}
         <div className="mx-auto w-full max-w-[820px] space-y-2 pb-0.5 pt-1">
-          <div className="flex items-center justify-center gap-6 sm:gap-9">
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-7">
+            <button
+              type="button"
+              disabled={isSpinning || freeSpinsActive || !!fsIntro || fsSummaryWin !== null}
+              onClick={handleBuyBonus}
+              title={`Купить 15 Free Spins за 100x (${buyBonusCost.toLocaleString("ru-RU", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })} ${currencyInfo.symbol})`}
+              className="group flex items-center gap-2 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-[#131d42]/95 via-[#171235]/95 to-[#291a0a]/95 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-left shadow-[0_0_20px_rgba(251,191,36,0.22)] transition hover:border-amber-300 hover:brightness-110 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
+            >
+              {OLYMPUS_SCATTER.imageSrc ? (
+                <img
+                  src={OLYMPUS_SCATTER.imageSrc}
+                  alt={OLYMPUS_SCATTER.label}
+                  className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.65)] transition-transform group-hover:scale-105"
+                />
+              ) : (
+                <span className="text-2xl sm:text-3xl leading-none drop-shadow">
+                  {OLYMPUS_SCATTER.icon}
+                </span>
+              )}
+              <div className="leading-tight">
+                <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300">
+                  КУПИТЬ БОНУС
+                </p>
+                <p className="text-xs sm:text-sm font-black tabular-nums text-white">
+                  {buyBonusCost.toLocaleString("ru-RU", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}{" "}
+                  {currencyInfo.symbol}
+                </p>
+                <p className="text-[8px] font-bold uppercase text-amber-200/75">
+                  100x • 15 FS
+                </p>
+              </div>
+            </button>
+
+            <div className="flex items-center justify-center gap-5 sm:gap-8">
             <button
               type="button"
               disabled={freeSpinsActive}
@@ -1365,6 +1450,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                 </span>
               )}
             </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-3 items-end gap-2 px-1 sm:px-2">

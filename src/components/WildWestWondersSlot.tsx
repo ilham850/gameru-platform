@@ -1063,6 +1063,57 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
     formatAmount,
   ]);
 
+  const buyBonusCost = round2(currentBet * 100);
+
+  const handleBuyBonus = useCallback(() => {
+    if (spinLockRef.current || isSpinning || isFreeSpinMode) return;
+    if (balance < buyBonusCost) {
+      setStatusMsg(
+        `Недостаточно средств для покупки бонуса (требуется ${formatAmount(buyBonusCost)})`
+      );
+      setDepositModalOpen(true);
+      return;
+    }
+    const ok = deductBalance(buyBonusCost, "bet");
+    if (!ok) {
+      setStatusMsg(
+        `Недостаточно средств для покупки бонуса (требуется ${formatAmount(buyBonusCost)})`
+      );
+      setDepositModalOpen(true);
+      return;
+    }
+
+    setAutoPlay(false);
+    setWinningCells(new Set());
+    setWinningLines([]);
+    setLandedScatterCells(new Set());
+    setAnticipationReel(null);
+    setIsFreeSpinMode(true);
+    setFreeSpinsLeft(INITIAL_FREE_SPINS);
+    setFreeSpinTotalWin(0);
+    setStickyWilds({});
+    setStatusMsg(
+      `БОНУС КУПЛЕН (${formatAmount(buyBonusCost)}) • Запущен раунд FREESPIN (${INITIAL_FREE_SPINS} вращений)`
+    );
+    setFsBanner({
+      title: "БОНУС КУПЛЕН • FREESPIN!",
+      subtitle: `${INITIAL_FREE_SPINS} фриспинов • Залипающие WILD 2x/3x/5x • Гарантия от 10x`,
+    });
+    if (soundEnabled) {
+      playTone(660, 0.14, "triangle", 0.08);
+      setTimeout(() => playTone(880, 0.2, "triangle", 0.08), 120);
+    }
+  }, [
+    isSpinning,
+    isFreeSpinMode,
+    balance,
+    buyBonusCost,
+    formatAmount,
+    setDepositModalOpen,
+    deductBalance,
+    soundEnabled,
+  ]);
+
   // Auto-spin (either user autoplay or continuing Free Spins smoothly)
   useEffect(() => {
     if (isSpinning || rulesOpen || settingsOpen) return;
@@ -1346,11 +1397,38 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
         </div>
       </div>
 
-      {/* Unified Bottom Control Deck: AUTO (left) | SPIN (center) | TURBO (right) + Balance / Bet / Win */}
-      <div className="relative z-10 mx-auto w-full max-w-[820px] space-y-2.5 pb-1 pt-1.5">
-        {/* AUTO / SPIN / TURBO — Unified GAMERU PNG Medallion Buttons */}
-        <div className="flex items-center justify-center gap-6 sm:gap-9">
-          {/* AUTO PNG Button */}
+      {/* Unified Bottom Control Deck: BUY BONUS + AUTO (left) | SPIN (center) | TURBO (right) + Balance / Bet / Win */}
+      <div className="relative z-10 mx-auto w-full max-w-[820px] space-y-2 pb-1 pt-1">
+        {/* BUY BONUS 100x with SCATTER Icon + AUTO / SPIN / TURBO */}
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-7">
+          {/* BUY BONUS Button (100x) with SCATTER Icon */}
+          <button
+            type="button"
+            disabled={isSpinning || isFreeSpinMode}
+            onClick={handleBuyBonus}
+            title={`Купить раунд FREESPIN за 100x (${formatAmount(buyBonusCost)})`}
+            className="group flex items-center gap-2 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-[#231409]/95 via-[#181024]/95 to-[#2b1708]/95 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-left shadow-[0_0_20px_rgba(251,191,36,0.22)] transition hover:border-amber-300 hover:brightness-110 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
+          >
+            <img
+              src={WW_SYMBOLS.scatter.imageSrc}
+              alt="SCATTER"
+              className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.65)] transition-transform group-hover:scale-105"
+            />
+            <div className="leading-tight">
+              <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300">
+                КУПИТЬ БОНУС
+              </p>
+              <p className="text-xs sm:text-sm font-black tabular-nums text-white">
+                {formatAmount(buyBonusCost)}
+              </p>
+              <p className="text-[8px] font-bold uppercase text-amber-200/75">
+                100x • 8 FS
+              </p>
+            </div>
+          </button>
+
+          <div className="flex items-center justify-center gap-5 sm:gap-8">
+            {/* AUTO PNG Button */}
           <button
             type="button"
             disabled={isFreeSpinMode}
@@ -1429,6 +1507,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
               </span>
             )}
           </button>
+          </div>
         </div>
 
         {/* Bottom Info Row: БАЛАНС (left) | СТАВКА (center) | ВЫИГРЫШ (right) */}

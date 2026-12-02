@@ -1143,6 +1143,74 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     scatterSymbol,
   ]);
 
+  const buyBonusCost = round2(bet * 100);
+
+  const handleBuyBonus = useCallback(() => {
+    if (
+      !scatterSymbol ||
+      isSpinning ||
+      isExpanding ||
+      freeSpinsActive ||
+      !!bookPicker ||
+      fsSummaryWin !== null
+    ) {
+      return;
+    }
+    if (balance < buyBonusCost) {
+      setStatusMessage(
+        `Недостаточно средств для покупки бонуса (${buyBonusCost.toLocaleString("ru-RU", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })} ${currencyInfo.symbol})`
+      );
+      setDepositModalOpen(true);
+      return;
+    }
+    const ok = deductBalance(buyBonusCost, "bet");
+    if (!ok) {
+      setStatusMessage("Недостаточно средств на балансе!");
+      setDepositModalOpen(true);
+      return;
+    }
+
+    setAutoSpin(false);
+    setWinningCells(new Set());
+    setScatterCells(new Set());
+    setExpandedCols(new Set());
+    setAnticipationReel(null);
+
+    const awarded = isCosmicGame
+      ? FREE_SPINS_CONFIG.cosmicAwardedSpins
+      : FREE_SPINS_CONFIG.awardedSpins;
+
+    if (isBookGame || isCosmicGame) {
+      triggerBookPicker(FREE_SPINS_CONFIG.minScatters, awarded);
+    } else {
+      const pool = expandablePool.length > 0 ? expandablePool : game.symbols;
+      if (soundEnabled) playFreeSpinsFanfare();
+      startFreeSpinsMode(awarded, pool[0]);
+    }
+  }, [
+    scatterSymbol,
+    isSpinning,
+    isExpanding,
+    freeSpinsActive,
+    bookPicker,
+    fsSummaryWin,
+    balance,
+    buyBonusCost,
+    currencyInfo.symbol,
+    setDepositModalOpen,
+    deductBalance,
+    isCosmicGame,
+    isBookGame,
+    triggerBookPicker,
+    expandablePool,
+    game.symbols,
+    soundEnabled,
+    startFreeSpinsMode,
+  ]);
+
   // Auto-spin (runs both in regular AUTO mode and automatically during Free Spins)
   useEffect(() => {
     const shouldAutoRun =
@@ -1504,10 +1572,57 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         </div>
 
         {/* Clean Bottom Control Deck */}
-        <div className="mx-auto w-full max-w-[820px] space-y-3 pb-1 pt-2">
-          {/* AUTO (left) | ROUND SPIN (center) | TURBO (right) — PNG Medallion Buttons */}
-          <div className="flex items-center justify-center gap-6 sm:gap-9">
-            {/* AUTO PNG Button */}
+        <div className="mx-auto w-full max-w-[820px] space-y-2.5 pb-1 pt-1.5">
+          {/* BUY BONUS 100x (if game has SCATTER) + AUTO (left) | ROUND SPIN (center) | TURBO (right) */}
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-7">
+            {scatterSymbol && (
+              <button
+                type="button"
+                disabled={
+                  isSpinning ||
+                  isExpanding ||
+                  freeSpinsActive ||
+                  !!bookPicker ||
+                  fsSummaryWin !== null
+                }
+                onClick={handleBuyBonus}
+                title={`Купить бонус фриспинов за 100x (${buyBonusCost.toLocaleString("ru-RU", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })} ${currencyInfo.symbol})`}
+                className="group flex items-center gap-2 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-[#1a1335]/95 via-[#101830]/95 to-[#261709]/95 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-left shadow-[0_0_20px_rgba(251,191,36,0.22)] transition hover:border-amber-300 hover:brightness-110 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
+              >
+                {scatterSymbol.imageSrc ? (
+                  <img
+                    src={scatterSymbol.imageSrc}
+                    alt={scatterSymbol.label}
+                    className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.65)] transition-transform group-hover:scale-105"
+                  />
+                ) : (
+                  <span className="text-2xl sm:text-3xl leading-none drop-shadow">
+                    {scatterSymbol.icon}
+                  </span>
+                )}
+                <div className="leading-tight">
+                  <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300">
+                    КУПИТЬ БОНУС
+                  </p>
+                  <p className="text-xs sm:text-sm font-black tabular-nums text-white">
+                    {buyBonusCost.toLocaleString("ru-RU", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}{" "}
+                    {currencyInfo.symbol}
+                  </p>
+                  <p className="text-[8px] font-bold uppercase text-amber-200/75">
+                    100x • FS
+                  </p>
+                </div>
+              </button>
+            )}
+
+            <div className="flex items-center justify-center gap-5 sm:gap-8">
+              {/* AUTO PNG Button */}
             <button
               type="button"
               disabled={freeSpinsActive}
@@ -1582,6 +1697,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 </span>
               )}
             </button>
+            </div>
           </div>
 
           {/* Bottom Info Row: БАЛАНС (left) | СТАВКА (center) | ВЫИГРЫШ (right) */}
