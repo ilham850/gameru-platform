@@ -669,8 +669,14 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     [accounts, currency]
   );
 
-  // Sync admin actions (balance adjustments, withdrawal statuses, account block)
+  // Sync admin actions (balance adjustments, withdrawal statuses, account block) — only for authenticated users
   useEffect(() => {
+    if (!user.isLoggedIn) {
+      setIsAccountBlocked(false);
+      setAccountBlockReason(null);
+      return;
+    }
+
     let active = true;
     const syncAdminState = async () => {
       try {
@@ -734,7 +740,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       active = false;
       clearInterval(timer);
     };
-  }, [user.username, addNotification]);
+  }, [user.isLoggedIn, user.id, user.username, addNotification]);
 
   const logout = useCallback(() => {
     setUser((prev) => ({
