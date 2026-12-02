@@ -916,11 +916,68 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
           </div>
         )}
 
-        {/* Center Area: 6x5 Board + Zeus Character Panel */}
-        <div className="my-auto flex flex-col items-center justify-center gap-3 py-1.5 lg:flex-row lg:items-center lg:gap-5">
+        {/* Center Area: Zeus Top Banner + 6x5 Pay Anywhere Grid */}
+        <div className="my-auto flex w-full flex-col items-center justify-center gap-2 py-1">
+          {/* Top Zeus Banner (compact height so 6x5 grid stays large on mobile 100dvh and desktop) */}
+          <div
+            className={`relative w-full max-w-[760px] h-[86px] sm:h-[118px] lg:h-[132px] overflow-hidden rounded-2xl border transition-all duration-300 ${
+              lightningActive
+                ? "border-sky-300 shadow-[0_0_45px_rgba(56,189,248,0.65),0_0_25px_rgba(253,224,71,0.55)]"
+                : "border-amber-400/35 shadow-[0_10px_35px_rgba(0,0,0,0.6)]"
+            }`}
+          >
+            <img
+              src="/images/zeus_lightning_banner.png"
+              alt="Зевс Олимпа"
+              className={`h-full w-full object-cover object-[75%_22%] sm:object-[68%_22%] transition-all duration-300 select-none pointer-events-none ${
+                lightningActive ? "animate-zeus-strike brightness-125" : "brightness-100"
+              }`}
+            />
+
+            {/* Smooth blend into dark royal background */}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#060a17]/90 via-[#060a17]/35 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#060a17] to-transparent" />
+
+            {/* Left atmospheric overlay info */}
+            <div className="absolute inset-y-0 left-0 z-10 flex flex-col justify-center px-3.5 sm:px-5 max-w-[58%]">
+              <div className="flex items-center gap-1.5">
+                <Zap
+                  className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
+                    lightningActive
+                      ? "text-sky-300 animate-pulse"
+                      : "text-amber-300"
+                  }`}
+                />
+                <span className="text-[11px] sm:text-xs font-black uppercase tracking-[0.18em] text-amber-300">
+                  ЗЕВС ОЛИМПА
+                </span>
+              </div>
+
+              <p className="mt-0.5 text-[11px] sm:text-sm font-extrabold text-white drop-shadow">
+                {lightningActive
+                  ? "МОЛНИЯ АКТИВИРУЕТ МНОЖИТЕЛИ!"
+                  : tumbleStepWin > 0
+                  ? `Каскад: +${tumbleStepWin.toLocaleString("ru-RU", {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })} ${currencyInfo.symbol}`
+                  : "Множители молний до 100x"}
+              </p>
+
+              <p className="hidden sm:block text-[10px] text-sky-200/80">
+                4+ Scatter Олимпа запускают 15 бесплатных вращений
+              </p>
+            </div>
+
+            {/* Electric flash overlay on top banner when Zeus strikes */}
+            {lightningActive && (
+              <div className="animate-lightning-flash pointer-events-none absolute inset-0 bg-gradient-to-b from-sky-300/25 via-amber-300/20 to-sky-400/35" />
+            )}
+          </div>
+
           {/* 6x5 Pay Anywhere Grid */}
           <div className="relative w-full max-w-[760px] rounded-3xl border-2 border-amber-400/45 bg-[#060a17]/90 p-2 sm:p-3.5 shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_0_40px_rgba(0,0,0,0.85)]">
-            {/* Lightning Bolt Electric Overlay */}
+            {/* Lightning Bolt Electric Overlay shooting from top Zeus zone down onto multipliers */}
             {lightningActive && (
               <div className="animate-lightning-flash pointer-events-none absolute inset-0 z-30 flex items-center justify-center overflow-hidden rounded-3xl bg-sky-400/15">
                 <svg
@@ -930,15 +987,15 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                   xmlns="http://www.w3.org/2000/svg"
                 >
                   <path
-                    d="M560 40 L390 155 L435 170 L250 285 L305 295 L110 385"
+                    d="M440 0 L385 110 L425 128 L295 255 L335 270 L185 395"
                     stroke="#7dd3fc"
                     strokeWidth="12"
                     strokeLinecap="round"
                     strokeLinejoin="round"
-                    opacity="0.7"
+                    opacity="0.75"
                   />
                   <path
-                    d="M560 40 L390 155 L435 170 L250 285 L305 295 L110 385"
+                    d="M440 0 L385 110 L425 128 L295 255 L335 270 L185 395"
                     stroke="#fef08a"
                     strokeWidth="5"
                     strokeLinecap="round"
@@ -1011,43 +1068,6 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                   })}
                 </div>
               ))}
-            </div>
-          </div>
-
-          {/* Zeus Character Panel (Raises Arm & Strikes Lightning for Multipliers) */}
-          <div className="flex lg:flex-col items-center justify-center gap-3 rounded-2xl border border-amber-400/30 bg-gradient-to-b from-[#16224a]/80 via-[#0d1530]/85 to-[#070b1a]/90 px-4 py-2.5 lg:w-44 lg:py-5 shadow-[0_0_40px_rgba(56,189,248,0.18)]">
-            <div
-              className={`relative flex h-16 w-16 lg:h-32 lg:w-32 items-center justify-center rounded-full border-2 transition-all duration-300 ${
-                lightningActive
-                  ? "animate-zeus-strike border-sky-300 bg-gradient-to-b from-sky-400/35 via-amber-400/30 to-indigo-900/60"
-                  : "border-amber-400/45 bg-gradient-to-b from-amber-500/20 via-indigo-900/50 to-black/60"
-              }`}
-            >
-              {/* Stylized Zeus / Olympus Deity Emblem with Raised Lightning Staff */}
-              <div className="flex flex-col items-center justify-center select-none">
-                <span className="text-3xl lg:text-6xl drop-shadow-[0_6px_14px_rgba(0,0,0,0.7)]">
-                  ⚡
-                </span>
-                <span className="-mt-1 text-lg lg:text-2xl">👑</span>
-              </div>
-              {lightningActive && (
-                <span className="absolute -top-2 -right-2 flex h-7 w-7 items-center justify-center rounded-full bg-amber-300 text-slate-950 shadow-[0_0_20px_rgba(253,224,71,1)]">
-                  <Zap className="h-4 w-4 fill-slate-950" />
-                </span>
-              )}
-            </div>
-
-            <div className="text-left lg:text-center space-y-0.5">
-              <p className="text-xs font-black uppercase tracking-widest text-amber-300">
-                ЗЕВС ОЛИМПА
-              </p>
-              <p className="text-[10px] text-sky-200/85">
-                {lightningActive
-                  ? "АКТИВАЦИЯ МНОЖИТЕЛЕЙ!"
-                  : tumbleStepWin > 0
-                  ? `Каскад: +${tumbleStepWin.toLocaleString("ru-RU")} ${currencyInfo.symbol}`
-                  : "Множители до 100x"}
-              </p>
             </div>
           </div>
         </div>
