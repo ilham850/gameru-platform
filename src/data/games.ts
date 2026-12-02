@@ -440,7 +440,7 @@ export const GAMES: GameItem[] = [
     badgeColor: "from-sky-400 to-blue-600",
     heroGlyph: "🃏",
     secondaryGlyphs: ["⚡", "♠️"],
-    description: "Живой блэкджек с молниеносными множителями, профессиональными дилерами и мгновенными выплатами.",
+    description: "Живой блэкджек с единой выплатой 2x за любую победу, профессиональными дилерами и мгновенными расчётами.",
     symbols: NEON_SYMBOLS,
   },
   {

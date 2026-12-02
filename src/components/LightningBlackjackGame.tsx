@@ -8,7 +8,6 @@ import {
   VolumeX,
   ChevronDown,
   Check,
-  Zap,
   Sparkles,
   Play,
   Hand,
@@ -29,16 +28,7 @@ interface PlayingCard {
 
 const SUITS: Suit[] = ["♠", "♥", "♦", "♣"];
 const RANKS: Rank[] = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
-const LIGHTNING_POOL = [2, 5, 8, 15, 25];
-
-interface LightningBoard {
-  "4-17": number;
-  "18": number;
-  "19": number;
-  "20": number;
-  "21": number;
-  BJ: number;
-}
+const WIN_MULTIPLIER = 2;
 
 function round2(v: number): number {
   return Math.round((v + Number.EPSILON) * 100) / 100;
@@ -68,32 +58,6 @@ function handValue(cards: PlayingCard[]): number {
     aces -= 1;
   }
   return total;
-}
-
-function generateLightningBoard(): LightningBoard {
-  const pick = (maxIdx: number) =>
-    LIGHTNING_POOL[Math.floor(Math.random() * (maxIdx + 1))];
-  return {
-    "4-17": pick(1), // 2x or 5x
-    "18": pick(2), // 2x, 5x, 8x
-    "19": pick(2),
-    "20": pick(3), // up to 15x
-    "21": pick(4), // up to 25x
-    BJ: LIGHTNING_POOL[Math.floor(Math.random() * 3) + 2], // 8x, 15x, 25x
-  };
-}
-
-function getLightningMultiplierForHand(
-  score: number,
-  isNaturalBJ: boolean,
-  board: LightningBoard
-): number {
-  if (isNaturalBJ) return board.BJ;
-  if (score === 21) return board["21"];
-  if (score === 20) return board["20"];
-  if (score === 19) return board["19"];
-  if (score === 18) return board["18"];
-  return board["4-17"];
 }
 
 function playTone(freq: number, dur = 0.1, type: OscillatorType = "triangle", vol = 0.06) {
@@ -140,12 +104,6 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
   const [playerCards, setPlayerCards] = useState<PlayingCard[]>([]);
   const [dealerCards, setDealerCards] = useState<PlayingCard[]>([]);
   const [dealerRevealed, setDealerRevealed] = useState<boolean>(false);
-  const [lightningBoard, setLightningBoard] = useState<LightningBoard>(() =>
-    generateLightningBoard()
-  );
-  const [activeLightningKey, setActiveLightningKey] = useState<keyof LightningBoard | null>(
-    null
-  );
   const [lastWin, setLastWin] = useState<number>(0);
   const [statusMsg, setStatusMsg] = useState<string>(
     "Выберите ставку и нажмите «Раздать»"
@@ -186,8 +144,7 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
   const finishHand = (
     finalPlayerCards: PlayingCard[],
     finalDealerCards: PlayingCard[],
-    betAmount: number,
-    board: LightningBoard
+    betAmount: number
   ) => {
     setDealerRevealed(true);
     const pScore = handValue(finalPlayerCards);
@@ -197,35 +154,29 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
 
     let win = 0;
     let msg = "";
-    let litKey: keyof LightningBoard | null = null;
 
     if (pScore > 21) {
       msg = `Перебор (${pScore}). Дилер выиграл.`;
     } else if (isPlayerBJ && !isDealerBJ) {
-      const mult = getLightningMultiplierForHand(pScore, true, board);
-      litKey = "BJ";
-      win = round2(betAmount * (1 + mult));
-      msg = `⚡ LIGHTNING BLACKJACK! Множитель ${mult}x • +${win.toLocaleString("ru-RU", {
+      win = round2(betAmount * WIN_MULTIPLIER);
+      msg = `BLACKJACK! Выплата 2x • +${win.toLocaleString("ru-RU", {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
       })} ${currencyInfo.symbol}`;
+    } else if (isDealerBJ && !isPlayerBJ) {
+      msg = `У дилера Blackjack (${dScore}). Дилер выиграл.`;
     } else if (dScore > 21 || pScore > dScore) {
-      const mult = getLightningMultiplierForHand(pScore, false, board);
-      litKey =
-        pScore === 21
-          ? "21"
-          : pScore === 20
-          ? "20"
-          : pScore === 19
-          ? "19"
-          : pScore === 18
-          ? "18"
-          : "4-17";
-      win = round2(betAmount * (1 + mult));
-      msg = `⚡ ПОБЕДА (${pScore} против ${dScore}) • Lightning ${mult}x • +${win.toLocaleString(
-        "ru-RU",
-        { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-      )} ${currencyInfo.symbol}`;
+      win = round2(betAmount * WIN_MULTIPLIER);
+      msg =
+        dScore > 21
+          ? `ПОБЕДА (перебор дилера ${dScore}) • Выплата 2x • +${win.toLocaleString(
+              "ru-RU",
+              { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+            )} ${currencyInfo.symbol}`
+          : `ПОБЕДА (${pScore} против ${dScore}) • Выплата 2x • +${win.toLocaleString(
+              "ru-RU",
+              { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+            )} ${currencyInfo.symbol}`;
     } else if (pScore === dScore) {
       win = round2(betAmount);
       msg = `Ничья (${pScore} : ${dScore}) • Возврат ставки`;
@@ -233,7 +184,6 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
       msg = `Дилер выиграл (${dScore} против ${pScore})`;
     }
 
-    setActiveLightningKey(litKey);
     setPhase("result");
     setLastWin(win);
     setStatusMsg(msg);
@@ -250,8 +200,7 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
   const runDealerTurn = (
     pCards: PlayingCard[],
     dCards: PlayingCard[],
-    betAmount: number,
-    board: LightningBoard
+    betAmount: number
   ) => {
     setPhase("dealer_turn");
     setDealerRevealed(true);
@@ -261,7 +210,7 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
     }
     setTimeout(() => {
       setDealerCards(workingDealer);
-      finishHand(pCards, workingDealer, betAmount, board);
+      finishHand(pCards, workingDealer, betAmount);
     }, 650);
   };
 
@@ -283,9 +232,6 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
       return;
     }
 
-    const newBoard = generateLightningBoard();
-    setLightningBoard(newBoard);
-    setActiveLightningKey(null);
     setLastWin(0);
     setCurrentBet(betToPlace);
 
@@ -298,7 +244,7 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
     if (soundEnabled) playTone(520, 0.09, "triangle", 0.06);
 
     if (handValue(pCards) === 21) {
-      setTimeout(() => finishHand(pCards, dCards, betToPlace, newBoard), 550);
+      setTimeout(() => finishHand(pCards, dCards, betToPlace), 550);
     } else {
       setPhase("player_turn");
       setStatusMsg("Ваш ход: Взять карту, Хватит или Удвоить");
@@ -316,9 +262,9 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
     const score = handValue(nextCards);
     if (score >= 21) {
       if (score > 21) {
-        setTimeout(() => finishHand(nextCards, dealerCards, currentBet, lightningBoard), 400);
+        setTimeout(() => finishHand(nextCards, dealerCards, currentBet), 400);
       } else {
-        runDealerTurn(nextCards, dealerCards, currentBet, lightningBoard);
+        runDealerTurn(nextCards, dealerCards, currentBet);
       }
     } else {
       actionLockRef.current = false;
@@ -328,7 +274,7 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
   const handleStand = () => {
     if (phase !== "player_turn" || actionLockRef.current) return;
     actionLockRef.current = true;
-    runDealerTurn(playerCards, dealerCards, currentBet, lightningBoard);
+    runDealerTurn(playerCards, dealerCards, currentBet);
   };
 
   const handleDouble = () => {
@@ -351,9 +297,9 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
     if (soundEnabled) playTone(660, 0.1, "triangle", 0.07);
 
     if (handValue(nextCards) > 21) {
-      setTimeout(() => finishHand(nextCards, dealerCards, doubledBet, lightningBoard), 450);
+      setTimeout(() => finishHand(nextCards, dealerCards, doubledBet), 450);
     } else {
-      runDealerTurn(nextCards, dealerCards, doubledBet, lightningBoard);
+      runDealerTurn(nextCards, dealerCards, doubledBet);
     }
   };
 
@@ -416,38 +362,8 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
         </button>
       </div>
 
-      {/* Lightning Multipliers Strip */}
-      <div className="mx-auto mt-2 w-full max-w-[820px] rounded-2xl border border-amber-400/35 bg-[#0a1228]/90 p-2.5 shadow-[0_0_25px_rgba(251,191,36,0.18)]">
-        <div className="mb-1.5 flex items-center justify-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-amber-300">
-          <Zap className="h-3.5 w-3.5 text-sky-300" />
-          <span>LIGHTNING МНОЖИТЕЛИ РАУНДА</span>
-        </div>
-        <div className="grid grid-cols-6 gap-1.5">
-          {(["4-17", "18", "19", "20", "21", "BJ"] as (keyof LightningBoard)[]).map(
-            (key) => {
-              const isLit = activeLightningKey === key;
-              return (
-                <div
-                  key={key}
-                  className={`flex flex-col items-center rounded-xl border py-1.5 transition ${
-                    isLit
-                      ? "border-amber-300 bg-gradient-to-b from-amber-400/40 to-sky-500/30 scale-105 shadow-[0_0_18px_rgba(251,191,36,0.7)]"
-                      : "border-white/10 bg-[#060b18]"
-                  }`}
-                >
-                  <span className="text-[9px] font-bold text-slate-400">{key}</span>
-                  <span className="text-xs sm:text-sm font-black text-amber-300">
-                    {lightningBoard[key]}x
-                  </span>
-                </div>
-              );
-            }
-          )}
-        </div>
-      </div>
-
       {/* Main Felt Table: Dealer Hand + Status + Player Hand */}
-      <div className="mx-auto my-2 flex w-full max-w-[820px] flex-1 flex-col items-center justify-center gap-4 rounded-3xl border-2 border-amber-400/35 bg-gradient-to-b from-[#0b2538]/90 via-[#081a2b]/95 to-[#06101e]/95 p-4 sm:p-6 shadow-[0_24px_65px_rgba(0,0,0,0.75)]">
+      <div className="mx-auto my-2.5 flex w-full max-w-[820px] flex-1 flex-col items-center justify-center gap-4 rounded-3xl border-2 border-amber-400/35 bg-gradient-to-b from-[#0b2538]/90 via-[#081a2b]/95 to-[#06101e]/95 p-4 sm:p-6 shadow-[0_24px_65px_rgba(0,0,0,0.75)]">
         {/* Dealer Area */}
         <div className="flex flex-col items-center gap-2">
           <div className="flex items-center gap-2">
