@@ -248,48 +248,48 @@ const REGULAR_SYMBOL_ORDER: WWSymbolId[] = [
   "card_10",
 ];
 
-/** 40 fixed paylines on a 5x4 grid (row indices 0..3 for reels 0..4) */
+/** 40 fixed paylines on a 5x3 grid (row indices 0..2 for reels 0..4) */
 const PAYLINES_40: number[][] = [
-  [0, 0, 0, 0, 0], // 1
-  [1, 1, 1, 1, 1], // 2
+  [1, 1, 1, 1, 1], // 1
+  [0, 0, 0, 0, 0], // 2
   [2, 2, 2, 2, 2], // 3
-  [3, 3, 3, 3, 3], // 4
-  [0, 1, 2, 1, 0], // 5
-  [3, 2, 1, 2, 3], // 6
-  [1, 0, 0, 0, 1], // 7
-  [2, 3, 3, 3, 2], // 8
-  [0, 0, 1, 0, 0], // 9
-  [3, 3, 2, 3, 3], // 10
-  [1, 2, 2, 2, 1], // 11
-  [2, 1, 1, 1, 2], // 12
-  [1, 1, 0, 1, 1], // 13
-  [2, 2, 3, 2, 2], // 14
-  [0, 1, 1, 1, 0], // 15
-  [3, 2, 2, 2, 3], // 16
-  [0, 1, 0, 1, 0], // 17
-  [3, 2, 3, 2, 3], // 18
-  [1, 0, 1, 0, 1], // 19
-  [2, 3, 2, 3, 2], // 20
-  [1, 2, 1, 2, 1], // 21
-  [2, 1, 2, 1, 2], // 22
-  [0, 2, 0, 2, 0], // 23
-  [3, 1, 3, 1, 3], // 24
-  [0, 0, 1, 2, 3], // 25
-  [3, 3, 2, 1, 0], // 26
-  [0, 1, 2, 3, 3], // 27
-  [3, 2, 1, 0, 0], // 28
-  [1, 2, 3, 2, 1], // 29
-  [2, 1, 0, 1, 2], // 30
-  [0, 0, 2, 0, 0], // 31
-  [3, 3, 1, 3, 3], // 32
-  [1, 0, 2, 0, 1], // 33
-  [2, 3, 1, 3, 2], // 34
-  [0, 2, 2, 2, 0], // 35
-  [3, 1, 1, 1, 3], // 36
-  [0, 1, 3, 1, 0], // 37
-  [3, 2, 0, 2, 3], // 38
-  [1, 3, 1, 3, 1], // 39
-  [2, 0, 2, 0, 2], // 40
+  [0, 1, 2, 1, 0], // 4
+  [2, 1, 0, 1, 2], // 5
+  [0, 0, 1, 0, 0], // 6
+  [2, 2, 1, 2, 2], // 7
+  [1, 0, 0, 0, 1], // 8
+  [1, 2, 2, 2, 1], // 9
+  [0, 1, 1, 1, 0], // 10
+  [2, 1, 1, 1, 2], // 11
+  [1, 0, 1, 0, 1], // 12
+  [1, 2, 1, 2, 1], // 13
+  [0, 1, 0, 1, 0], // 14
+  [2, 1, 2, 1, 2], // 15
+  [1, 1, 0, 1, 1], // 16
+  [1, 1, 2, 1, 1], // 17
+  [0, 0, 2, 0, 0], // 18
+  [2, 2, 0, 2, 2], // 19
+  [0, 2, 2, 2, 0], // 20
+  [2, 0, 0, 0, 2], // 21
+  [0, 2, 0, 2, 0], // 22
+  [2, 0, 2, 0, 2], // 23
+  [1, 0, 2, 0, 1], // 24
+  [1, 2, 0, 2, 1], // 25
+  [0, 0, 1, 2, 2], // 26
+  [2, 2, 1, 0, 0], // 27
+  [0, 1, 2, 2, 2], // 28
+  [2, 1, 0, 0, 0], // 29
+  [0, 0, 0, 1, 2], // 30
+  [2, 2, 2, 1, 0], // 31
+  [1, 0, 0, 1, 2], // 32
+  [1, 2, 2, 1, 0], // 33
+  [0, 1, 1, 2, 2], // 34
+  [2, 1, 1, 0, 0], // 35
+  [0, 2, 1, 2, 0], // 36
+  [2, 0, 1, 0, 2], // 37
+  [1, 1, 0, 0, 1], // 38
+  [1, 1, 2, 2, 1], // 39
+  [0, 1, 2, 0, 1], // 40
 ];
 
 const USD_BET_STEPS = [0.2, 0.4, 0.6, 1, 2, 4, 8, 12, 20, 40, 80, 120, 240];
@@ -374,8 +374,8 @@ function generateGrid(
   isFreeSpin: boolean,
   stickyWilds: Record<string, number>
 ): CellData[][] {
-  // 4 rows x 5 cols
-  const grid: CellData[][] = Array.from({ length: 4 }, () =>
+  // 3 rows x 5 cols (5x3 grid)
+  const grid: CellData[][] = Array.from({ length: 3 }, () =>
     Array.from({ length: 5 }, () => ({ id: "card_10" as WWSymbolId }))
   );
 
@@ -390,11 +390,11 @@ function generateGrid(
   }
 
   for (let c = 0; c < 5; c++) {
-    const scatterRow = scatterReels.has(c) ? Math.floor(Math.random() * 4) : -1;
+    const scatterRow = scatterReels.has(c) ? Math.floor(Math.random() * 3) : -1;
     // Slight symbol clustering for authentic low-volatility 40-line hit frequency
     const reelFavSymbol = pickWeightedRegularSymbol(isFreeSpin);
 
-    for (let r = 0; r < 4; r++) {
+    for (let r = 0; r < 3; r++) {
       const key = `${r}-${c}`;
       if (isFreeSpin && stickyWilds[key]) {
         grid[r][c] = {
@@ -412,7 +412,7 @@ function generateGrid(
 
       // WILD only on reels 2, 3, 4 (indices 1, 2, 3)
       const canBeWild = c === 1 || c === 2 || c === 3;
-      const wildChance = isFreeSpin ? 0.085 : 0.075;
+      const wildChance = isFreeSpin ? 0.095 : 0.08;
       if (canBeWild && Math.random() < wildChance) {
         grid[r][c] = {
           id: "wild",
@@ -423,7 +423,7 @@ function generateGrid(
       }
 
       const chosen =
-        Math.random() < 0.34 ? reelFavSymbol : pickWeightedRegularSymbol(isFreeSpin);
+        Math.random() < 0.36 ? reelFavSymbol : pickWeightedRegularSymbol(isFreeSpin);
       grid[r][c] = { id: chosen };
     }
   }
@@ -440,7 +440,7 @@ function generateGrid(
 
     if (overlayCount > 0) {
       const positions: [number, number][] = [];
-      for (let r = 0; r < 4; r++) {
+      for (let r = 0; r < 3; r++) {
         for (let c = 0; c < 5; c++) {
           positions.push([r, c]);
         }
@@ -697,7 +697,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
       // Update sticky wilds if in Free Spins
       const nextSticky = { ...activeSticky };
       if (activeFS) {
-        for (let r = 0; r < 4; r++) {
+        for (let r = 0; r < 3; r++) {
           for (let c = 1; c <= 3; c++) {
             const cell = nextGrid[r][c];
             if (cell.id === "wild" && !nextSticky[`${r}-${c}`]) {
@@ -745,7 +745,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
         // Count base game scatters on reels 1, 3, 5 (cols 0, 2, 4)
         let scatterCount = 0;
         for (const col of [0, 2, 4]) {
-          for (let r = 0; r < 4; r++) {
+          for (let r = 0; r < 3; r++) {
             if (nextGrid[r][col].id === "scatter") {
               scatterCount += 1;
               break;
@@ -791,7 +791,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
       } else {
         // Inside Free Spins
         let overlayScatters = 0;
-        for (let r = 0; r < 4; r++) {
+        for (let r = 0; r < 3; r++) {
           for (let c = 0; c < 5; c++) {
             if (nextGrid[r][c].overlayScatter) overlayScatters += 1;
           }
@@ -1006,36 +1006,30 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
 
   return (
     <div
-      className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-hidden px-2 py-2 sm:px-4 sm:py-3"
+      className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-hidden bg-cover bg-center bg-no-repeat px-2 py-2 sm:px-4 sm:py-3"
       style={{
-        background: isFreeSpinMode
-          ? "radial-gradient(circle at 50% 10%, rgba(245,158,11,0.34) 0%, rgba(88,28,135,0.78) 46%, #070614 92%)"
-          : "radial-gradient(circle at 50% 10%, rgba(217,119,6,0.28) 0%, rgba(69,26,3,0.75) 45%, #070b14 92%)",
+        backgroundImage: "url('/backgrounds/wild-west-wonders-bg.webp')",
       }}
     >
-      {/* Top Bar */}
-      <div className="mx-auto flex w-full max-w-[1040px] items-center justify-between gap-2">
+      {/* Atmospheric Western Dark-Royal Vignette Overlay */}
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background: isFreeSpinMode
+            ? "radial-gradient(circle at 50% 42%, rgba(88,28,135,0.28) 0%, rgba(12,7,24,0.68) 72%, rgba(5,6,14,0.88) 100%)"
+            : "radial-gradient(circle at 50% 42%, rgba(15,10,8,0.18) 0%, rgba(8,10,20,0.58) 72%, rgba(5,7,14,0.84) 100%)",
+        }}
+      />
+
+      {/* Clean Minimal Top Bar (No Title Banner Over Reels) */}
+      <div className="relative z-10 mx-auto flex w-full max-w-[1040px] items-center justify-between gap-2">
         <Link
           href="/"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/30 bg-black/50 px-3 text-xs font-extrabold text-amber-100 hover:border-amber-300 hover:text-amber-300"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/35 bg-black/60 px-3 text-xs font-extrabold text-amber-100 backdrop-blur-md transition hover:border-amber-300 hover:text-amber-300"
         >
           <Home className="h-4 w-4" />
           <span className="hidden sm:inline">На главную</span>
         </Link>
-
-        <div className="flex flex-col items-center text-center">
-          <div className="flex items-center gap-1.5">
-            <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[9px] font-black uppercase text-slate-950">
-              40 ЛИНИЙ
-            </span>
-            <h1 className="text-xs sm:text-lg font-black uppercase tracking-wider text-amber-300 drop-shadow">
-              WILD WEST WONDERS
-            </h1>
-          </div>
-          <span className="text-[9px] sm:text-[10px] font-bold text-amber-200/75">
-            RTP 96.51% • Низкая волатильность • Макс. 10 000x
-          </span>
-        </div>
 
         <div className="flex items-center gap-1.5">
           <button
@@ -1046,7 +1040,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
             }}
             aria-label="Правила и таблица выплат"
             title="Как играть / Правила и таблица выплат"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/35 bg-black/50 text-amber-200 hover:border-amber-300 hover:text-amber-300 cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/40 bg-black/60 text-amber-200 backdrop-blur-md transition hover:border-amber-300 hover:text-amber-300 cursor-pointer"
           >
             <Info className="h-4 w-4" />
           </button>
@@ -1055,7 +1049,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
             onClick={() => setSettingsOpen(true)}
             aria-label="Настройки"
             title="Настройки игры"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-black/50 text-slate-200 hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-black/60 text-slate-200 backdrop-blur-md transition hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
           >
             <Settings className="h-4 w-4" />
           </button>
@@ -1064,7 +1058,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
             onClick={() => setSoundEnabled((v) => !v)}
             aria-label="Звук"
             title={soundEnabled ? "Выключить звук" : "Включить звук"}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-black/50 text-slate-200 hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/15 bg-black/60 text-slate-200 backdrop-blur-md transition hover:border-amber-400/50 hover:text-amber-300 cursor-pointer"
           >
             {soundEnabled ? (
               <Volume2 className="h-4 w-4" />
@@ -1077,7 +1071,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
 
       {/* Free Spins HUD Strip (only visible during Free Spins) */}
       {isFreeSpinMode && (
-        <div className="mx-auto mt-1.5 flex w-full max-w-[920px] items-center justify-between gap-2 rounded-2xl border-2 border-amber-300/70 bg-gradient-to-r from-amber-500/25 via-purple-900/75 to-amber-500/25 px-3 py-1.5 shadow-[0_0_24px_rgba(251,191,36,0.3)]">
+        <div className="relative z-10 mx-auto mt-1.5 flex w-full max-w-[880px] items-center justify-between gap-2 rounded-2xl border-2 border-amber-300/75 bg-gradient-to-r from-amber-500/25 via-[#180d30]/90 to-amber-500/25 px-3.5 py-1.5 shadow-[0_0_26px_rgba(251,191,36,0.35)] backdrop-blur-md">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-amber-300" />
             <span className="text-[11px] sm:text-xs font-black uppercase tracking-wider text-amber-200">
@@ -1091,27 +1085,43 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
         </div>
       )}
 
-      {/* Main 5x4 Reels Frame */}
-      <div className="relative mx-auto my-2 flex w-full max-w-[920px] flex-1 flex-col items-center justify-center">
-        <div className="relative w-full rounded-3xl border-[3px] border-amber-400/70 bg-gradient-to-b from-[#1f1209]/95 via-[#130b06]/95 to-[#0b070c]/95 p-2 sm:p-3.5 shadow-[0_24px_65px_rgba(0,0,0,0.85)]">
-          {/* Reel column headers */}
-          <div className="mb-1.5 grid grid-cols-5 gap-1.5 sm:gap-2 text-center text-[9px] font-black uppercase tracking-widest text-amber-300/70">
-            <span>Барабан 1 • SC</span>
-            <span>Барабан 2 • W</span>
-            <span>Барабан 3 • W/SC</span>
-            <span>Барабан 4 • W</span>
-            <span>Барабан 5 • SC</span>
+      {/* Main 5x3 Carved Dark-Navy & Antique Gold Reels Frame */}
+      <div className="relative z-10 mx-auto my-2 flex w-full max-w-[880px] flex-1 flex-col items-center justify-center">
+        <div className="relative w-full rounded-[26px] border-[3px] border-[#d4a24c] bg-gradient-to-b from-[#13203d]/92 via-[#0b1326]/95 to-[#070c1a]/96 p-2.5 sm:p-4 shadow-[0_24px_70px_rgba(0,0,0,0.88),inset_0_0_24px_rgba(212,162,76,0.22)]">
+          {/* Inner Antique-Gold Carved Trim */}
+          <div className="pointer-events-none absolute inset-[6px] rounded-[20px] border border-[#f5c869]/45" />
+
+          {/* Ornate Corner Brackets + Brass Sheriff Stars */}
+          <div className="pointer-events-none absolute -top-2 -left-2 z-20 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#f5c869] bg-gradient-to-b from-[#1d2d52] to-[#0a1224] text-[11px] text-[#f5c869] shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+            ★
+          </div>
+          <div className="pointer-events-none absolute -top-2 -right-2 z-20 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#f5c869] bg-gradient-to-b from-[#1d2d52] to-[#0a1224] text-[11px] text-[#f5c869] shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+            ★
+          </div>
+          <div className="pointer-events-none absolute -bottom-2 -left-2 z-20 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#f5c869] bg-gradient-to-b from-[#1d2d52] to-[#0a1224] text-[11px] text-[#f5c869] shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+            ★
+          </div>
+          <div className="pointer-events-none absolute -bottom-2 -right-2 z-20 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#f5c869] bg-gradient-to-b from-[#1d2d52] to-[#0a1224] text-[11px] text-[#f5c869] shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+            ★
           </div>
 
-          {/* 5x4 Grid */}
-          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-            {Array.from({ length: 4 }).map((_, r) =>
+          {/* Brass Rivets along Top & Bottom Edges */}
+          <div className="pointer-events-none absolute top-1.5 left-1/4 h-1.5 w-1.5 rounded-full bg-[#f5c869] shadow" />
+          <div className="pointer-events-none absolute top-1.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[#f5c869] shadow" />
+          <div className="pointer-events-none absolute top-1.5 right-1/4 h-1.5 w-1.5 rounded-full bg-[#f5c869] shadow" />
+          <div className="pointer-events-none absolute bottom-1.5 left-1/4 h-1.5 w-1.5 rounded-full bg-[#f5c869] shadow" />
+          <div className="pointer-events-none absolute bottom-1.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[#f5c869] shadow" />
+          <div className="pointer-events-none absolute bottom-1.5 right-1/4 h-1.5 w-1.5 rounded-full bg-[#f5c869] shadow" />
+
+          {/* 5x3 Reels Grid */}
+          <div className="relative z-10 grid grid-cols-5 gap-1.5 sm:gap-2.5 p-0.5 sm:p-1">
+            {Array.from({ length: 3 }).map((_, r) =>
               Array.from({ length: 5 }).map((__, c) => renderCell(grid[r][c], r, c))
             )}
           </div>
 
           {/* Status & Winning Lines Summary Pill */}
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/25 bg-black/60 px-3 py-1.5">
+          <div className="relative z-10 mt-2 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#d4a24c]/30 bg-black/55 px-3 py-1.5">
             <div className="flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold text-amber-200">
               <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-400" />
               <span>{statusMsg}</span>
@@ -1158,7 +1168,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
       </div>
 
       {/* Unified Bottom Control Deck: AUTO (left) | SPIN (center) | TURBO (right) + Balance / Bet / Win */}
-      <div className="mx-auto w-full max-w-[820px] space-y-2.5 pb-1 pt-1.5">
+      <div className="relative z-10 mx-auto w-full max-w-[820px] space-y-2.5 pb-1 pt-1.5">
         {/* AUTO / SPIN / TURBO — Unified GAMERU PNG Medallion Buttons */}
         <div className="flex items-center justify-center gap-6 sm:gap-9">
           {/* AUTO PNG Button */}
@@ -1643,7 +1653,7 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
                           № {idx + 1}
                         </p>
                         <div className="grid grid-cols-5 gap-[2px]">
-                          {Array.from({ length: 4 }).map((_, r) =>
+                          {Array.from({ length: 3 }).map((_, r) =>
                             Array.from({ length: 5 }).map((__, c) => {
                               const active = line[c] === r;
                               return (

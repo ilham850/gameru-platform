@@ -322,7 +322,7 @@ export const GAMES: GameItem[] = [
     heroGlyph: "🤠",
     secondaryGlyphs: ["💰", "⭐"],
     description:
-      "5×4 слот с 40 линиями выплат, множителями WILD 2x/3x/5x, залипающими WILD в FREESPIN, гарантией 10x и макс. выигрышем 10 000x.",
+      "5×3 слот с 40 линиями выплат, множителями WILD 2x/3x/5x, залипающими WILD в FREESPIN, гарантией 10x и макс. выигрышем 10 000x.",
     symbols: WILD_WEST_SYMBOLS,
   },
   {
