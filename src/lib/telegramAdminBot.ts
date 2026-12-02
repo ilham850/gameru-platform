@@ -42,6 +42,14 @@ function escapeHtml(value: string): string {
     .replace(/>/g, "&gt;");
 }
 
+function sanitizeUserFacingText(text: string): string {
+  return text
+    .replace(/\s*\(\s*\/[a-zA-Z0-9_-]+\s*\)/g, "")
+    .replace(/\b\/[a-zA-Z0-9_-]+\b/g, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 export const MAIN_ADMIN_KEYBOARD = {
   keyboard: [
     [{ text: MENU_BTN_USERS }, { text: MENU_BTN_STATS }],
@@ -734,11 +742,13 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
         maybeCur && ADMIN_CURRENCIES.includes(maybeCur) ? maybeCur : user.currency;
 
       const reasonStartIdx = maybeCur && ADMIN_CURRENCIES.includes(maybeCur) ? 3 : 2;
+      const rawReason = tokens.slice(reasonStartIdx).join(" ").trim();
+      const cleanedReason = sanitizeUserFacingText(rawReason);
       const reason =
-        tokens.slice(reasonStartIdx).join(" ").trim() ||
+        cleanedReason ||
         (mode === "artir"
-          ? "Пополнение администратором (/artir)"
-          : "Списание администратором (/cixart)");
+          ? "Средства начислены на ваш баланс администратором."
+          : "Корректировка баланса выполнена администратором.");
 
       if (mode === "cixart" && user.balances[cur] < amount) {
         await sendTelegramMessage(
@@ -928,7 +938,11 @@ export async function handleTelegramUpdate(update: TelegramUpdate): Promise<{
       const parts = text.split(/\s+/);
       const rawAmount = parts[0].replace(",", ".");
       const delta = parseFloat(rawAmount);
-      const reason = parts.slice(1).join(" ").trim() || "Корректировка администратором";
+      const reason =
+        sanitizeUserFacingText(parts.slice(1).join(" ")) ||
+        (delta > 0
+          ? "Средства начислены на ваш баланс администратором."
+          : "Корректировка баланса выполнена администратором.");
 
       if (Number.isNaN(delta) || delta === 0) {
         await sendTelegramMessage(

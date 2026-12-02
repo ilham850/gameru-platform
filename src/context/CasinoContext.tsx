@@ -311,6 +311,14 @@ function generateUserId(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
 
+function cleanUserNoticeText(text: string): string {
+  return text
+    .replace(/\s*\(\s*\/[a-zA-Z0-9_-]+\s*\)/g, "")
+    .replace(/(^|\s)\/[a-zA-Z0-9_-]+(?=\s|$|[.,!?])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [balanceRub, setBalanceRub] = useState<number>(DEFAULT_BALANCE_RUB);
   const [currency, setCurrencyState] = useState<CurrencyCode>("RUB");
@@ -368,13 +376,28 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       }
       const savedTx = localStorage.getItem(STORAGE_KEY_TRANSACTIONS);
       if (savedTx) {
-        setTransactions(JSON.parse(savedTx));
+        const parsedTx = JSON.parse(savedTx) as TransactionRecord[];
+        if (Array.isArray(parsedTx)) {
+          setTransactions(
+            parsedTx.map((tx) => ({
+              ...tx,
+              methodLabel: cleanUserNoticeText(tx.methodLabel),
+              status: cleanUserNoticeText(tx.status),
+            }))
+          );
+        }
       }
       const savedNotifications = localStorage.getItem(STORAGE_KEY_NOTIFICATIONS);
       if (savedNotifications) {
         const parsed = JSON.parse(savedNotifications) as NotificationItem[];
         if (Array.isArray(parsed) && parsed.length > 0) {
-          setNotifications(parsed);
+          setNotifications(
+            parsed.map((item) => ({
+              ...item,
+              title: cleanUserNoticeText(item.title),
+              message: cleanUserNoticeText(item.message),
+            }))
+          );
         }
       }
     } catch {
@@ -454,6 +477,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       })}`;
       const record: NotificationItem = {
         ...item,
+        title: cleanUserNoticeText(item.title),
+        message: cleanUserNoticeText(item.message),
         id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
         createdAt,
         read: false,
