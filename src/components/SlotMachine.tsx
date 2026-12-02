@@ -7,11 +7,7 @@ import {
   Info,
   Minus,
   Plus,
-  RotateCw,
   Sparkles,
-  Zap,
-  Play,
-  Square,
   Trophy,
   X,
   ChevronDown,
@@ -1272,60 +1268,82 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
         {/* Clean Bottom Control Deck */}
         <div className="mx-auto w-full max-w-[820px] space-y-3 pb-1 pt-2">
-          {/* AUTO (left) | ROUND SPIN (center) | TURBO (right) */}
-          <div className="flex items-center justify-center gap-5 sm:gap-7">
+          {/* AUTO (left) | ROUND SPIN (center) | TURBO (right) — PNG Medallion Buttons */}
+          <div className="flex items-center justify-center gap-6 sm:gap-9">
+            {/* AUTO PNG Button */}
             <button
               type="button"
               disabled={freeSpinsActive}
               onClick={() => setAutoSpin((v) => !v)}
-              title="Автоигра"
-              className={`flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border text-[9px] font-black uppercase tracking-wider transition cursor-pointer disabled:opacity-40 ${
+              aria-label="Автоигра"
+              title={autoSpin ? "Остановить автоигру" : "Автоигра"}
+              className={`relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:opacity-40 ${
                 autoSpin
-                  ? "border-rose-400 bg-rose-500/20 text-rose-300 shadow-[0_0_18px_rgba(244,63,94,0.3)]"
-                  : "border-white/15 bg-black/45 text-slate-300 hover:border-amber-400/50 hover:text-white"
+                  ? "scale-105 drop-shadow-[0_0_20px_rgba(244,63,94,0.85)]"
+                  : "opacity-90 hover:scale-105 hover:opacity-100 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
               }`}
             >
-              {autoSpin ? (
-                <Square className="h-4 w-4 mb-0.5 fill-rose-300" />
-              ) : (
-                <Play className="h-4 w-4 mb-0.5" />
+              <img
+                src="/buttons/btn_auto.png"
+                alt="AUTO"
+                className="h-full w-full object-contain pointer-events-none select-none"
+              />
+              {autoSpin && (
+                <span className="absolute -bottom-1.5 rounded-full border border-rose-300/70 bg-rose-600 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-white shadow">
+                  STOP
+                </span>
               )}
-              AUTO
             </button>
 
+            {/* MAIN SPIN PNG Button */}
             <button
               type="button"
               disabled={isSpinning || isExpanding || !!bookPicker || fsSummaryWin !== null}
               onClick={handleSpin}
               aria-label={freeSpinsActive ? "FREE SPIN" : "SPIN"}
-              className={`flex h-20 w-20 sm:h-24 sm:w-24 flex-col items-center justify-center rounded-full border-2 text-slate-950 transition hover:scale-[1.05] hover:brightness-110 active:scale-[0.96] disabled:opacity-60 cursor-pointer ${
+              title={freeSpinsActive ? `Бесплатных вращений: ${freeSpinsRemaining}` : "SPIN"}
+              className={`relative flex h-24 w-24 sm:h-28 sm:w-28 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-[0.95] disabled:opacity-65 cursor-pointer ${
                 freeSpinsActive
-                  ? "border-fuchsia-200/80 bg-gradient-to-br from-fuchsia-400 via-amber-300 to-yellow-400 shadow-[0_0_38px_rgba(217,70,239,0.6)]"
-                  : "glow-gold border-amber-200/70 bg-gradient-to-br from-amber-300 via-yellow-400 to-amber-500 shadow-[0_0_32px_rgba(251,191,36,0.45)]"
+                  ? "drop-shadow-[0_0_28px_rgba(217,70,239,0.75)] hover:scale-[1.04]"
+                  : "drop-shadow-[0_0_24px_rgba(251,191,36,0.55)] hover:scale-[1.04] hover:brightness-110"
               }`}
             >
-              <RotateCw
-                className={`h-7 w-7 sm:h-8 sm:w-8 stroke-[2.6] ${
-                  isSpinning ? "animate-spin" : ""
+              <img
+                src="/buttons/btn_spin.png"
+                alt="SPIN"
+                className={`h-full w-full object-contain pointer-events-none select-none transition-transform duration-300 ${
+                  isSpinning ? "scale-95 brightness-110" : ""
                 }`}
               />
-              <span className="mt-0.5 text-[10px] sm:text-xs font-black uppercase tracking-[0.14em]">
-                {freeSpinsActive ? `FS ${freeSpinsRemaining}` : "SPIN"}
-              </span>
+              {freeSpinsActive && (
+                <span className="absolute -bottom-1.5 rounded-full border border-amber-200/80 bg-gradient-to-r from-fuchsia-600 to-amber-500 px-2.5 py-0.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-white shadow-lg">
+                  FS {freeSpinsRemaining}
+                </span>
+              )}
             </button>
 
+            {/* TURBO PNG Button */}
             <button
               type="button"
               onClick={() => setTurboMode((v) => !v)}
-              title="Турбо-режим"
-              className={`flex h-12 w-12 sm:h-14 sm:w-14 flex-col items-center justify-center rounded-full border text-[9px] font-black uppercase tracking-wider transition cursor-pointer ${
+              aria-label="Турбо-режим"
+              title={turboMode ? "Турбо-режим включён" : "Турбо-режим"}
+              className={`relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer ${
                 turboMode
-                  ? "border-sky-400 bg-sky-500/20 text-sky-300 shadow-[0_0_18px_rgba(56,189,248,0.35)]"
-                  : "border-white/15 bg-black/45 text-slate-300 hover:border-sky-400/50 hover:text-white"
+                  ? "scale-105 drop-shadow-[0_0_20px_rgba(56,189,248,0.85)]"
+                  : "opacity-90 hover:scale-105 hover:opacity-100 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
               }`}
             >
-              <Zap className="h-4 w-4 mb-0.5" />
-              TURBO
+              <img
+                src="/buttons/btn_turbo.png"
+                alt="TURBO"
+                className="h-full w-full object-contain pointer-events-none select-none"
+              />
+              {turboMode && (
+                <span className="absolute -bottom-1.5 rounded-full border border-sky-200/70 bg-sky-500 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950 shadow">
+                  ON
+                </span>
+              )}
             </button>
           </div>
 
