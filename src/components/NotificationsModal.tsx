@@ -3,7 +3,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Bell,
   CheckCheck,
   Gift,
   Megaphone,
@@ -257,9 +256,11 @@ export default function NotificationsModal() {
         {/* Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-[#0b142c] px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/30 bg-amber-400/15 text-amber-300">
-              <Bell className="h-5 w-5" />
-            </div>
+            <img
+              src="/buttons/bell_icon.png"
+              alt="Уведомления"
+              className="h-9 w-9 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.45)]"
+            />
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-sm sm:text-base font-black uppercase tracking-wider text-white">
