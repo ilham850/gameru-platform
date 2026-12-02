@@ -114,6 +114,10 @@ function getAwardedFreeSpins(scatterCount: number): number {
   return FREE_SPINS_CONFIG.awardsByCount[scatterCount] ?? 10;
 }
 
+function round2(value: number): number {
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
 // Premium symbols expand on 2+ reels; low symbols expand on 3+ reels
 function getExpandingMinReels(sym: SlotSymbol): number {
   return sym.multiplier3 >= 2 ? 2 : 3;
@@ -126,9 +130,37 @@ function calculateExpandingPayout(sym: SlotSymbol, reelCount: number, bet: numbe
   if (reelCount >= 5) mult = sym.multiplier5;
   else if (reelCount === 4) mult = sym.multiplier4;
   else if (reelCount === 3) mult = sym.multiplier3;
-  else if (reelCount === 2) mult = Number((sym.multiplier3 * 0.5).toFixed(2));
+  else if (reelCount === 2) mult = round2(sym.multiplier3 * 0.5);
   // Classic Book-slot rule: pays across all 10 active lines (bet/5 per line * 10 lines)
-  return Number(((bet / 5) * 10 * mult).toFixed(2));
+  return round2((bet / 5) * 10 * mult);
+}
+
+interface ExpansionEvaluation {
+  matchingCols: number[];
+  expansionWin: number;
+  minReels: number;
+}
+
+function evaluateExpansionWin(
+  grid: SlotSymbol[][],
+  specialSym: SlotSymbol | null,
+  bet: number
+): ExpansionEvaluation {
+  if (!specialSym) {
+    return { matchingCols: [], expansionWin: 0, minReels: 3 };
+  }
+  const matchingCols: number[] = [];
+  for (let c = 0; c < 5; c++) {
+    if (grid[c].some((cell) => cell.id === specialSym.id)) {
+      matchingCols.push(c);
+    }
+  }
+  const minReels = getExpandingMinReels(specialSym);
+  const expansionWin =
+    matchingCols.length >= minReels
+      ? calculateExpandingPayout(specialSym, matchingCols.length, bet)
+      : 0;
+  return { matchingCols, expansionWin, minReels };
 }
 
 function pickWeightedSymbol(symbols: SlotSymbol[]): SlotSymbol {
@@ -254,7 +286,6 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     currency,
     setCurrency,
     currencyInfo,
-    convertFromRub,
     deductBalance,
     addBalance,
     recordSpinStats,
@@ -286,7 +317,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
   const [grid, setGrid] = useState<SlotSymbol[][]>(initialGrid);
   const [betIndex, setBetIndex] = useState<number>(2);
-  const [lastWinRub, setLastWinRub] = useState<number>(0);
+  // Single source of truth for current spin win (exact in active currency)
+  const [lastWin, setLastWin] = useState<number>(0);
   const [winningCells, setWinningCells] = useState<Set<string>>(new Set());
   const [scatterCells, setScatterCells] = useState<Set<string>>(new Set());
   const [bookOpeningCells, setBookOpeningCells] = useState<Set<string>>(new Set());
@@ -307,11 +339,11 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const [showPaytable, setShowPaytable] = useState<boolean>(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState<boolean>(false);
 
-  // Free Spins + Expanding Symbol state
+  // Free Spins + Expanding Symbol state (exact active-currency totals, no round-trip drift)
   const [freeSpinsActive, setFreeSpinsActive] = useState<boolean>(false);
   const [freeSpinsRemaining, setFreeSpinsRemaining] = useState<number>(0);
   const [freeSpinsTotal, setFreeSpinsTotal] = useState<number>(0);
-  const [freeSpinsWinRub, setFreeSpinsWinRub] = useState<number>(0);
+  const [freeSpinsWin, setFreeSpinsWin] = useState<number>(0);
   const [expandingSymbol, setExpandingSymbol] = useState<SlotSymbol | null>(null);
 
   // Open Book symbol-picker overlay state
@@ -325,14 +357,12 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     countdown: number;
   } | null>(null);
 
-  const [fsSummaryRub, setFsSummaryRub] = useState<number | null>(null);
+  const [fsSummaryWin, setFsSummaryWin] = useState<number | null>(null);
   const [retriggerBanner, setRetriggerBanner] = useState<string | null>(null);
 
   const betSteps = currencyInfo.betSteps;
   const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
   const bet = betSteps[safeBetIndex];
-  const lastWin = convertFromRub(lastWinRub);
-  const freeSpinsWin = convertFromRub(freeSpinsWinRub);
 
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const spinIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -342,17 +372,21 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const freeSpinsStateRef = useRef({
     active: false,
     remaining: 0,
-    winRub: 0,
+    totalWin: 0,
     expandingSymbol: null as SlotSymbol | null,
   });
   useEffect(() => {
-    freeSpinsStateRef.current = {
-      active: freeSpinsActive,
-      remaining: freeSpinsRemaining,
-      winRub: freeSpinsWinRub,
-      expandingSymbol,
-    };
-  }, [freeSpinsActive, freeSpinsRemaining, freeSpinsWinRub, expandingSymbol]);
+    freeSpinsStateRef.current.active = freeSpinsActive;
+    freeSpinsStateRef.current.remaining = freeSpinsRemaining;
+    freeSpinsStateRef.current.expandingSymbol = expandingSymbol;
+  }, [freeSpinsActive, freeSpinsRemaining, expandingSymbol]);
+
+  // Reset lastWin display cleanly when currency changes outside Free Spins
+  useEffect(() => {
+    if (!freeSpinsActive) {
+      setLastWin(0);
+    }
+  }, [currency, freeSpinsActive]);
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -412,16 +446,17 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setBookOpeningCells(new Set());
     setExpandedCols(new Set());
     setIsExpanding(false);
-    setLastWinRub(0);
+    setLastWin(0);
     setAutoSpin(false);
     setStatusMessage("");
     setFreeSpinsActive(false);
     setFreeSpinsRemaining(0);
     setFreeSpinsTotal(0);
-    setFreeSpinsWinRub(0);
+    setFreeSpinsWin(0);
+    freeSpinsStateRef.current.totalWin = 0;
     setExpandingSymbol(null);
     setBookPicker(null);
-    setFsSummaryRub(null);
+    setFsSummaryWin(null);
   }, [game.title, initialGrid]);
 
   const startFreeSpinsMode = useCallback((spinsCount: number, specialSym: SlotSymbol) => {
@@ -431,7 +466,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setFreeSpinsActive(true);
     setFreeSpinsTotal(spinsCount);
     setFreeSpinsRemaining(spinsCount);
-    setFreeSpinsWinRub(0);
+    setFreeSpinsWin(0);
+    freeSpinsStateRef.current.totalWin = 0;
     setStatusMessage(`${spinsCount} БЕСПЛАТНЫХ ВРАЩЕНИЙ • ${specialSym.label}`);
   }, []);
 
@@ -495,7 +531,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   }, [bookPicker, startFreeSpinsMode]);
 
   const handleSpin = useCallback(() => {
-    if (isSpinning || isExpanding || !splashDone || bookPicker || fsSummaryRub !== null) {
+    if (isSpinning || isExpanding || !splashDone || bookPicker || fsSummaryWin !== null) {
       return;
     }
 
@@ -520,14 +556,14 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setScatterCells(new Set());
     setBookOpeningCells(new Set());
     setExpandedCols(new Set());
-    setLastWinRub(0);
+    setLastWin(0);
     setStatusMessage("");
     setRetriggerBanner(null);
     setSpinningReels([true, true, true, true, true]);
 
     const finalGrid = generateGrid(game.symbols);
     const result = evaluateGrid(finalGrid, bet, currencyInfo.symbol);
-    const rateSnapshot = currencyInfo.rateFromRub;
+    const lineWin = round2(result.totalWin);
 
     const stoppedReels = [false, false, false, false, false];
     let revealedScattersCount = 0;
@@ -554,19 +590,19 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     timeoutsRef.current = [];
 
     const finalizeFreeSpinRound = (
-      accumulatedWinRub: number,
+      finalAccumulatedWin: number,
       retriggered: boolean,
       remainingAfterSpin: number
     ) => {
       if (!retriggered && remainingAfterSpin === 0) {
-        const totalToCredit = Number((accumulatedWinRub * rateSnapshot).toFixed(2));
-        if (totalToCredit > 0) {
-          addBalance(totalToCredit);
-          recordSpinStats(totalToCredit, game.title, game.slug);
+        const exactTotal = round2(finalAccumulatedWin);
+        if (exactTotal > 0) {
+          addBalance(exactTotal);
+          recordSpinStats(exactTotal, game.title, game.slug);
         }
         const finishTimer = setTimeout(() => {
           setFreeSpinsActive(false);
-          setFsSummaryRub(accumulatedWinRub);
+          setFsSummaryWin(exactTotal);
           if (soundEnabled) playFreeSpinsFanfare();
         }, 700);
         timeoutsRef.current.push(finishTimer);
@@ -612,19 +648,16 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           }
           setIsSpinning(false);
 
-          const baseWinRub =
-            result.totalWin > 0 ? Number((result.totalWin / rateSnapshot).toFixed(2)) : 0;
-
-          setLastWinRub(baseWinRub);
+          setLastWin(lineWin);
           setWinningCells(result.winningCells);
           setScatterCells(result.scatterCells);
-          setStatusMessage(result.totalWin > 0 ? result.summary : "");
+          setStatusMessage(lineWin > 0 ? result.summary : "");
 
           if (inFreeSpins) {
-            let updatedFsWinRub = Number(
-              (freeSpinsStateRef.current.winRub + baseWinRub).toFixed(2)
-            );
-            setFreeSpinsWinRub(updatedFsWinRub);
+            // Step A: add regular lineWin synchronously to single-source-of-truth Free Spins total
+            const totalAfterLineWin = round2(freeSpinsStateRef.current.totalWin + lineWin);
+            freeSpinsStateRef.current.totalWin = totalAfterLineWin;
+            setFreeSpinsWin(totalAfterLineWin);
 
             const remainingAfterThisSpin = Math.max(
               0,
@@ -642,92 +675,86 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               if (soundEnabled) playFreeSpinsFanfare();
             }
 
-            // Classic Book-slot Expanding Symbol check
+            // Step B: evaluate Expanding Symbol win via single source of truth
             const specialSym = freeSpinsStateRef.current.expandingSymbol;
-            if (specialSym) {
-              const matchingCols: number[] = [];
-              for (let c = 0; c < 5; c++) {
-                if (finalGrid[c].some((cell) => cell.id === specialSym.id)) {
-                  matchingCols.push(c);
-                }
-              }
+            const { matchingCols, expansionWin } = evaluateExpansionWin(
+              finalGrid,
+              specialSym,
+              bet
+            );
 
-              const minReels = getExpandingMinReels(specialSym);
-              if (matchingCols.length >= minReels) {
-                const expandWin = calculateExpandingPayout(
-                  specialSym,
-                  matchingCols.length,
-                  bet
+            if (specialSym && expansionWin > 0) {
+              const spinTotalWin = round2(lineWin + expansionWin);
+
+              setIsExpanding(true);
+              const expandDelay = setTimeout(() => {
+                const expandedGrid = finalGrid.map((colCells, cIdx) =>
+                  matchingCols.includes(cIdx)
+                    ? [specialSym, specialSym, specialSym]
+                    : colCells
                 );
-                const expandWinRub = Number((expandWin / rateSnapshot).toFixed(2));
-                const combinedSpinWinRub = Number((baseWinRub + expandWinRub).toFixed(2));
-                const combinedFsWinRub = Number(
-                  (updatedFsWinRub + expandWinRub).toFixed(2)
+                const expandWinCells = new Set<string>();
+                matchingCols.forEach((cIdx) => {
+                  expandWinCells.add(`${cIdx}-0`);
+                  expandWinCells.add(`${cIdx}-1`);
+                  expandWinCells.add(`${cIdx}-2`);
+                });
+
+                // Add ONLY expansionWin now (lineWin was already added in Step A) -> total += spinTotalWin exactly once
+                const totalAfterExpansion = round2(
+                  freeSpinsStateRef.current.totalWin + expansionWin
                 );
+                freeSpinsStateRef.current.totalWin = totalAfterExpansion;
 
-                setIsExpanding(true);
-                const expandDelay = setTimeout(() => {
-                  // Expand matching columns vertically to fill all 3 rows
-                  const expandedGrid = finalGrid.map((colCells, cIdx) =>
-                    matchingCols.includes(cIdx)
-                      ? [specialSym, specialSym, specialSym]
-                      : colCells
+                setGrid(expandedGrid);
+                setExpandedCols(new Set(matchingCols));
+                setWinningCells(expandWinCells);
+                setLastWin(spinTotalWin);
+                setFreeSpinsWin(totalAfterExpansion);
+                setStatusMessage(
+                  `РАСШИРЕНИЕ (${matchingCols.length} бар.) · +${expansionWin.toLocaleString(
+                    "ru-RU",
+                    { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+                  )} ${currencyInfo.symbol}`
+                );
+                if (soundEnabled) playExpandChime();
+
+                const doneExpandTimer = setTimeout(() => {
+                  setIsExpanding(false);
+                  finalizeFreeSpinRound(
+                    totalAfterExpansion,
+                    retriggered,
+                    remainingAfterThisSpin
                   );
-                  const expandWinCells = new Set<string>();
-                  matchingCols.forEach((cIdx) => {
-                    expandWinCells.add(`${cIdx}-0`);
-                    expandWinCells.add(`${cIdx}-1`);
-                    expandWinCells.add(`${cIdx}-2`);
-                  });
+                }, turboMode ? 750 : 1200);
+                timeoutsRef.current.push(doneExpandTimer);
+              }, turboMode ? 240 : 480);
 
-                  setGrid(expandedGrid);
-                  setExpandedCols(new Set(matchingCols));
-                  setWinningCells(expandWinCells);
-                  setLastWinRub(combinedSpinWinRub);
-                  setFreeSpinsWinRub(combinedFsWinRub);
-                  setStatusMessage(
-                    `РАСШИРЕНИЕ (${matchingCols.length} бар.) • +${expandWin.toLocaleString(
-                      "ru-RU",
-                      { minimumFractionDigits: 2, maximumFractionDigits: 2 }
-                    )} ${currencyInfo.symbol}`
-                  );
-                  if (soundEnabled) playExpandChime();
-
-                  const doneExpandTimer = setTimeout(() => {
-                    setIsExpanding(false);
-                    finalizeFreeSpinRound(
-                      combinedFsWinRub,
-                      retriggered,
-                      remainingAfterThisSpin
-                    );
-                  }, turboMode ? 750 : 1200);
-                  timeoutsRef.current.push(doneExpandTimer);
-                }, turboMode ? 240 : 480);
-
-                timeoutsRef.current.push(expandDelay);
-                return;
-              }
+              timeoutsRef.current.push(expandDelay);
+              return;
             }
 
-            finalizeFreeSpinRound(updatedFsWinRub, retriggered, remainingAfterThisSpin);
+            finalizeFreeSpinRound(
+              totalAfterLineWin,
+              retriggered,
+              remainingAfterThisSpin
+            );
           } else {
             // Normal spin mode
-            if (result.totalWin > 0) {
-              addBalance(result.totalWin);
+            if (lineWin > 0) {
+              addBalance(lineWin);
             }
-            recordSpinStats(result.totalWin, game.title, game.slug);
+            recordSpinStats(lineWin, game.title, game.slug);
 
             const awarded = getAwardedFreeSpins(result.scatterCount);
             if (awarded > 0) {
               setAutoSpin(false);
-              // Step 1: Book-opening golden flash right on the reels!
               setBookOpeningCells(result.scatterCells);
               setStatusMessage(
                 `ОТКРЫТИЕ КНИГ • ${awarded} БЕСПЛАТНЫХ ВРАЩЕНИЙ!`
               );
               if (soundEnabled) playFreeSpinsFanfare();
 
-              // Step 2: Open big royal book overlay to pick Special Expanding Symbol
               const pickerTimer = setTimeout(() => {
                 triggerBookPicker(result.scatterCount, awarded);
               }, 950);
@@ -744,7 +771,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     isExpanding,
     splashDone,
     bookPicker,
-    fsSummaryRub,
+    fsSummaryWin,
     balance,
     bet,
     deductBalance,
@@ -753,7 +780,6 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     game.title,
     game.slug,
     currencyInfo.symbol,
-    currencyInfo.rateFromRub,
     turboMode,
     soundEnabled,
     addBalance,
@@ -769,7 +795,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       !isExpanding &&
       splashDone &&
       !bookPicker &&
-      fsSummaryRub === null;
+      fsSummaryWin === null;
 
     if (!shouldAutoRun) return;
 
@@ -788,7 +814,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     isExpanding,
     splashDone,
     bookPicker,
-    fsSummaryRub,
+    fsSummaryWin,
     handleSpin,
     turboMode,
   ]);
@@ -799,7 +825,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         e.code === "Space" &&
         splashDone &&
         !bookPicker &&
-        fsSummaryRub === null &&
+        fsSummaryWin === null &&
         document.activeElement?.tagName !== "INPUT" &&
         document.activeElement?.tagName !== "TEXTAREA"
       ) {
@@ -809,7 +835,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [handleSpin, splashDone, bookPicker, fsSummaryRub]);
+  }, [handleSpin, splashDone, bookPicker, fsSummaryWin]);
 
   const isBigWin = lastWin >= bet * 6;
 
@@ -1109,7 +1135,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
             <button
               type="button"
-              disabled={isSpinning || isExpanding || !!bookPicker || fsSummaryRub !== null}
+              disabled={isSpinning || isExpanding || !!bookPicker || fsSummaryWin !== null}
               onClick={handleSpin}
               aria-label={freeSpinsActive ? "FREE SPIN" : "SPIN"}
               className={`flex h-20 w-20 sm:h-24 sm:w-24 flex-col items-center justify-center rounded-full border-2 text-slate-950 transition hover:scale-[1.05] hover:brightness-110 active:scale-[0.96] disabled:opacity-60 cursor-pointer ${
@@ -1380,7 +1406,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       )}
 
       {/* Free Spins Final Win Summary Overlay */}
-      {fsSummaryRub !== null && (
+      {fsSummaryWin !== null && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
           <div className="animate-bonus-pop flex w-full max-w-md flex-col items-center rounded-3xl border-2 border-amber-400/70 bg-gradient-to-b from-[#231442] via-[#13112b] to-[#080d1e] p-6 sm:p-8 text-center shadow-[0_0_75px_rgba(251,191,36,0.4)]">
             <Trophy className="h-14 w-14 text-amber-300 drop-shadow-[0_0_18px_rgba(251,191,36,0.7)] mb-2" />
@@ -1396,7 +1422,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
 
             <div className="mt-4 rounded-2xl border border-amber-400/40 bg-black/40 px-6 py-4 w-full">
               <p className="text-3xl sm:text-4xl font-black tabular-nums text-emerald-400">
-                +{convertFromRub(fsSummaryRub).toLocaleString("ru-RU", {
+                +{fsSummaryWin.toLocaleString("ru-RU", {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}{" "}
@@ -1411,8 +1437,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             <button
               type="button"
               onClick={() => {
-                setFsSummaryRub(null);
-                setFreeSpinsWinRub(0);
+                setFsSummaryWin(null);
+                setFreeSpinsWin(0);
+                freeSpinsStateRef.current.totalWin = 0;
                 setFreeSpinsTotal(0);
                 setFreeSpinsRemaining(0);
                 setExpandingSymbol(null);
