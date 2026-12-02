@@ -2235,7 +2235,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       {/* Granted FS Welcome Overlay in FRUIT BLAZE DELUXE ("50 FS qazandınız" + "КРУТИТЬ") */}
       {splashDone && isPromoFsSpinning && promoFs && !promoFsWelcomeDismissed && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
-          <div className="animate-bonus-pop flex w-full max-w-sm flex-col items-center rounded-3xl border-2 border-amber-400/75 bg-gradient-to-b from-[#1a1333] via-[#0e152c] to-[#080c1a] p-6 sm:p-7 text-center shadow-[0_0_70px_rgba(251,191,36,0.38)]">
+          <div className="animate-bonus-pop flex w-full max-w-sm max-h-[90dvh] overflow-y-auto flex-col items-center rounded-3xl border-2 border-amber-400/75 bg-gradient-to-b from-[#1a1333] via-[#0e152c] to-[#080c1a] p-5 sm:p-7 text-center shadow-[0_0_70px_rgba(251,191,36,0.38)]">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-amber-400/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-amber-300">
               <Sparkles className="h-3.5 w-3.5" />
               <span>FRUIT BLAZE DELUXE</span>

@@ -79,7 +79,7 @@ export default function SidebarNav() {
       )}
 
       <aside
-        className={`fixed left-0 top-20 bottom-0 z-30 flex w-60 flex-col border-r border-white/10 bg-[#090f1f]/95 backdrop-blur-xl transition-all duration-300 lg:sticky lg:top-20 lg:h-[calc(100dvh-5rem)] lg:shrink-0 ${
+        className={`fixed left-0 top-16 sm:top-20 bottom-0 z-30 flex h-[calc(100dvh-4rem)] sm:h-[calc(100dvh-5rem)] w-60 max-w-[82vw] flex-col border-r border-white/10 bg-[#090f1f]/95 backdrop-blur-xl transition-all duration-300 lg:sticky lg:top-20 lg:h-[calc(100dvh-5rem)] lg:max-w-none lg:shrink-0 ${
           sidebarOpen
             ? "translate-x-0 lg:w-60 lg:opacity-100"
             : "-translate-x-full lg:w-0 lg:overflow-hidden lg:border-r-0 lg:opacity-0"
@@ -120,7 +120,7 @@ export default function SidebarNav() {
                 draggable={false}
                 className="w-full h-auto object-contain pointer-events-none select-none drop-shadow-[0_4px_14px_rgba(251,191,36,0.32)]"
               />
-              <span className="absolute inset-0 flex items-center gap-2.5 px-5 py-3">
+              <span className="absolute inset-0 flex items-center gap-2.5 px-[11%] py-[15%]">
                 <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-amber-300/65 bg-gradient-to-br from-amber-400/20 to-sky-500/20 shadow-[0_0_10px_rgba(251,191,36,0.25)]">
                   {user.avatarUrl ? (
                     <img

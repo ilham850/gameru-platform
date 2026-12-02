@@ -44,7 +44,7 @@ export default function BonusBuyConfirmModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-sm overflow-hidden rounded-3xl border-2 border-amber-400/55 bg-gradient-to-b from-[#131d3b] via-[#0c1327] to-[#080d1b] p-5 sm:p-6 text-center shadow-[0_24px_75px_rgba(0,0,0,0.85),0_0_38px_rgba(251,191,36,0.22)]"
+        className="relative w-full max-w-sm max-h-[90dvh] overflow-y-auto rounded-3xl border-2 border-amber-400/55 bg-gradient-to-b from-[#131d3b] via-[#0c1327] to-[#080d1b] p-5 sm:p-6 text-center shadow-[0_24px_75px_rgba(0,0,0,0.85),0_0_38px_rgba(251,191,36,0.22)]"
       >
         <button
           type="button"

@@ -17,18 +17,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     <CasinoProvider>
       <RouteTransitionOverlay />
       {isGamePage ? (
-        <div className="flex min-h-[100dvh] flex-col bg-[#050812] text-slate-100">
-          <main className="flex flex-1 flex-col">{children}</main>
+        <div className="flex min-h-[100dvh] w-full flex-col overflow-x-clip bg-[#050812] text-slate-100">
+          <main className="flex flex-1 flex-col min-w-0">{children}</main>
           <CasinoModals />
         </div>
       ) : (
-        <div className="flex min-h-[100dvh] flex-col bg-[#070b14] text-slate-100">
+        <div className="flex min-h-[100dvh] w-full flex-col overflow-x-clip bg-[#070b14] text-slate-100">
           <Header />
           <div className="flex flex-1 min-w-0">
             <SidebarNav />
             <div className="flex flex-1 flex-col min-w-0">
-              <main className="flex-1 px-3 py-5 pb-10 sm:px-6 lg:px-7">
-                <div className="mx-auto max-w-[1600px]">{children}</div>
+              <main className="flex-1 min-w-0 px-3 py-4 pb-10 sm:px-6 sm:py-5 lg:px-7">
+                <div className="mx-auto w-full max-w-[1600px]">{children}</div>
               </main>
               <Footer />
             </div>

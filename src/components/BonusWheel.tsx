@@ -271,8 +271,8 @@ export default function BonusWheel() {
 
       <div className="relative z-10 flex flex-col items-center justify-center gap-5">
         {/* Centered Royal Wheel Scene + Rotating Inner Disc + Top Pointer */}
-        <div className="relative mx-auto flex items-center justify-center">
-          <div className="relative h-[280px] w-[280px] sm:h-[340px] sm:w-[340px] overflow-hidden rounded-3xl border-2 border-amber-400/45 shadow-[0_0_45px_rgba(251,191,36,0.28)]">
+        <div className="relative mx-auto flex w-full items-center justify-center">
+          <div className="relative aspect-square w-full max-w-[280px] sm:max-w-[340px] overflow-hidden rounded-3xl border-2 border-amber-400/45 shadow-[0_0_45px_rgba(251,191,36,0.28)]">
             {/* Stationary Royal Outer Rim, Pedestal & Luxury Casino Backdrop */}
             <img
               src="/bonuses/wheel-scene.webp"
@@ -352,13 +352,13 @@ export default function BonusWheel() {
               type="button"
               onClick={handleSpin}
               aria-label="Войти и крутить"
-              className="group inline-flex items-center justify-center transition-all duration-200 hover:scale-[1.03] hover:brightness-110 active:scale-[0.97] cursor-pointer"
+              className="group relative inline-flex w-full max-w-[230px] sm:max-w-[260px] aspect-[520/195] items-center justify-center bg-transparent border-0 transition-all duration-200 hover:scale-[1.03] hover:brightness-110 active:scale-[0.97] cursor-pointer"
             >
               <img
                 src="/buttons/login_spin_btn.png"
                 alt="ВОЙТИ И КРУТИТЬ"
                 draggable={false}
-                className="h-14 sm:h-16 w-auto max-w-[260px] object-contain drop-shadow-[0_6px_18px_rgba(251,191,36,0.4)] pointer-events-none select-none"
+                className="h-full w-full object-contain drop-shadow-[0_6px_18px_rgba(251,191,36,0.4)] pointer-events-none select-none"
               />
             </button>
           ) : (
@@ -367,10 +367,10 @@ export default function BonusWheel() {
               disabled={isSpinning || !canSpin}
               onClick={handleSpin}
               aria-label={canSpin ? "Крутить колесо" : "Доступно через 24 часа"}
-              className={`group relative inline-flex h-14 sm:h-16 w-[240px] sm:w-[260px] items-center justify-center transition-all duration-200 ${
+              className={`group relative inline-flex w-full max-w-[230px] sm:max-w-[260px] aspect-[520/195] items-center justify-center bg-transparent border-0 transition-all duration-200 ${
                 canSpin && !isSpinning
                   ? "hover:scale-[1.03] hover:brightness-110 active:scale-[0.97] cursor-pointer"
-                  : "opacity-90 cursor-not-allowed"
+                  : "opacity-92 cursor-not-allowed"
               }`}
             >
               <img
@@ -379,7 +379,7 @@ export default function BonusWheel() {
                 draggable={false}
                 className="h-full w-full object-contain drop-shadow-[0_6px_18px_rgba(251,191,36,0.38)] pointer-events-none select-none"
               />
-              <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 text-[#0c2364] drop-shadow-[0_1px_0_rgba(255,236,179,0.75)]">
+              <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 px-[13%] text-[#0c2364] drop-shadow-[0_1px_0_rgba(255,236,179,0.75)]">
                 {isSpinning ? (
                   <span className="text-sm sm:text-base font-black uppercase tracking-widest">
                     КРУТИТСЯ...
