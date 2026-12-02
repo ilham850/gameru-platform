@@ -26,6 +26,7 @@ interface PersistedFreeSpins {
   betIndex: number;
   betAmount: number;
   currency: CurrencyCode;
+  stickyCells?: string[];
 }
 
 // Configurable Free Spins rules
@@ -34,7 +35,9 @@ const FREE_SPINS_CONFIG = {
   maxScattersPerReel: 1,
   maxScattersPerSpin: 3,
   awardedSpins: 10,
+  cosmicAwardedSpins: 7,
   retriggerSpins: 10,
+  cosmicRetriggerSpins: 3,
   autoStartDelaySec: 4,
 };
 
@@ -322,6 +325,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   } = useCasino();
 
   const isBookGame = game.slug === "book-of-gameru";
+  const isCosmicGame = game.slug === "cosmic-cubes";
+  const hasBonusFreeSpins = isBookGame || isCosmicGame;
 
   const fsStorageKey = useMemo(() => {
     const slugKey = game.slug.replace(/-/g, "_");
@@ -399,12 +404,13 @@ export default function SlotMachine({ game }: { game: GameItem }) {
   const [showPaytable, setShowPaytable] = useState<boolean>(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState<boolean>(false);
 
-  // Free Spins + Expanding Symbol state (exact active-currency totals, no round-trip drift)
+  // Free Spins + Expanding Symbol + Sticky Cubes (Cosmic Cubes) state
   const [freeSpinsActive, setFreeSpinsActive] = useState<boolean>(false);
   const [freeSpinsRemaining, setFreeSpinsRemaining] = useState<number>(0);
   const [freeSpinsTotal, setFreeSpinsTotal] = useState<number>(0);
   const [freeSpinsWin, setFreeSpinsWin] = useState<number>(0);
   const [expandingSymbol, setExpandingSymbol] = useState<SlotSymbol | null>(null);
+  const [stickyCubeCells, setStickyCubeCells] = useState<Set<string>>(new Set());
 
   // Open Book symbol-picker overlay state
   const [bookPicker, setBookPicker] = useState<{
@@ -434,12 +440,14 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     remaining: 0,
     totalWin: 0,
     expandingSymbol: null as SlotSymbol | null,
+    stickyCells: new Set<string>(),
   });
   useEffect(() => {
     freeSpinsStateRef.current.active = freeSpinsActive;
     freeSpinsStateRef.current.remaining = freeSpinsRemaining;
     freeSpinsStateRef.current.expandingSymbol = expandingSymbol;
-  }, [freeSpinsActive, freeSpinsRemaining, expandingSymbol]);
+    freeSpinsStateRef.current.stickyCells = stickyCubeCells;
+  }, [freeSpinsActive, freeSpinsRemaining, expandingSymbol, stickyCubeCells]);
 
   // Reset lastWin display cleanly when currency changes outside Free Spins
   useEffect(() => {
@@ -515,7 +523,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setFsSummaryWin(null);
     setRetriggerBanner(null);
 
-    if (isBookGame) {
+    if (hasBonusFreeSpins) {
       try {
         const raw = localStorage.getItem(fsStorageKey);
         if (raw) {
@@ -536,16 +544,21 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               setBetIndex(saved.betIndex);
             }
             const restoredWin = round2(Number(saved.freeSpinsWin) || 0);
+            const restoredSticky = new Set<string>(
+              Array.isArray(saved.stickyCells) ? saved.stickyCells : []
+            );
             setExpandingSymbol(matchedSym);
             setFreeSpinsActive(true);
             setFreeSpinsRemaining(saved.remainingSpins);
             setFreeSpinsTotal(saved.totalSpins);
             setFreeSpinsWin(restoredWin);
+            setStickyCubeCells(restoredSticky);
             freeSpinsStateRef.current = {
               active: true,
               remaining: saved.remainingSpins,
               totalWin: restoredWin,
               expandingSymbol: matchedSym,
+              stickyCells: restoredSticky,
             };
             setStatusMessage(
               `Бонусный раунд Free Spins продолжен (${saved.remainingSpins} / ${saved.totalSpins})`
@@ -564,14 +577,16 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setFreeSpinsRemaining(0);
     setFreeSpinsTotal(0);
     setFreeSpinsWin(0);
+    setStickyCubeCells(new Set());
     freeSpinsStateRef.current = {
       active: false,
       remaining: 0,
       totalWin: 0,
       expandingSymbol: null,
+      stickyCells: new Set<string>(),
     };
     setExpandingSymbol(null);
-  }, [game.slug, game.symbols, initialGrid, fsStorageKey, setCurrency, isBookGame]);
+  }, [game.slug, game.symbols, initialGrid, fsStorageKey, setCurrency, hasBonusFreeSpins]);
 
   const startFreeSpinsMode = useCallback(
     (spinsCount: number, specialSym: SlotSymbol) => {
@@ -582,11 +597,13 @@ export default function SlotMachine({ game }: { game: GameItem }) {
       setFreeSpinsTotal(spinsCount);
       setFreeSpinsRemaining(spinsCount);
       setFreeSpinsWin(0);
+      setStickyCubeCells(new Set());
       freeSpinsStateRef.current = {
         active: true,
         remaining: spinsCount,
         totalWin: 0,
         expandingSymbol: specialSym,
+        stickyCells: new Set<string>(),
       };
       saveFreeSpinsState({
         remainingSpins: spinsCount,
@@ -596,6 +613,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         betIndex: safeBetIndex,
         betAmount: bet,
         currency,
+        stickyCells: [],
       });
       setStatusMessage(`${spinsCount} БЕСПЛАТНЫХ ВРАЩЕНИЙ • ${specialSym.label}`);
     },
@@ -673,12 +691,14 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         remaining: 0,
         totalWin: 0,
         expandingSymbol: null,
+        stickyCells: new Set<string>(),
       };
       setFreeSpinsActive(false);
       setFreeSpinsRemaining(0);
       setFreeSpinsTotal(0);
       setFreeSpinsWin(0);
       setExpandingSymbol(null);
+      setStickyCubeCells(new Set());
       clearFreeSpinsState();
     }
 
@@ -713,7 +733,35 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     setRetriggerBanner(null);
     setSpinningReels([true, true, true, true, true]);
 
-    const finalGrid = generateGrid(game.symbols, inFreeSpins);
+    const rawGrid = generateGrid(game.symbols, inFreeSpins);
+    const stickyWildCube: SlotSymbol = {
+      ...scatterSymbol,
+      isWild: true,
+      isScatter: false,
+    };
+
+    // In Cosmic Cubes Free Spins, previously locked Sticky Cubes remain pinned & act as Wild,
+    // and any newly landed Cosmic Cube also locks as a Sticky Wild until the bonus ends.
+    let updatedStickyCells = new Set<string>(freeSpinsStateRef.current.stickyCells);
+    let newlyLandedCubes = 0;
+    const finalGrid =
+      isCosmicGame && inFreeSpins
+        ? rawGrid.map((colCells, colIdx) =>
+            colCells.map((cell, rowIdx) => {
+              const key = `${colIdx}-${rowIdx}`;
+              if (updatedStickyCells.has(key)) {
+                return stickyWildCube;
+              }
+              if (cell.id === "cube") {
+                updatedStickyCells.add(key);
+                newlyLandedCubes++;
+                return stickyWildCube;
+              }
+              return cell;
+            })
+          )
+        : rawGrid;
+
     const result = evaluateGrid(finalGrid, bet, currencyInfo.symbol);
     const lineWin = round2(result.totalWin);
 
@@ -727,10 +775,16 @@ export default function SlotMachine({ game }: { game: GameItem }) {
         prev.map((col, colIdx) =>
           stoppedReels[colIdx]
             ? finalGrid[colIdx]
-            : Array.from(
-                { length: 3 },
-                () => game.symbols[Math.floor(Math.random() * game.symbols.length)]
-              )
+            : Array.from({ length: 3 }, (_, rowIdx) => {
+                if (
+                  isCosmicGame &&
+                  inFreeSpins &&
+                  freeSpinsStateRef.current.stickyCells.has(`${colIdx}-${rowIdx}`)
+                ) {
+                  return stickyWildCube;
+                }
+                return game.symbols[Math.floor(Math.random() * game.symbols.length)];
+              })
         )
       );
     }, 65);
@@ -755,12 +809,14 @@ export default function SlotMachine({ game }: { game: GameItem }) {
           remaining: 0,
           totalWin: 0,
           expandingSymbol: null,
+          stickyCells: new Set<string>(),
         };
         setFreeSpinsActive(false);
         setFreeSpinsRemaining(0);
         setFreeSpinsTotal(0);
         setFreeSpinsWin(0);
         setExpandingSymbol(null);
+        setStickyCubeCells(new Set());
         setSpecialHitCells(new Set());
         setSpecialCharged(false);
         clearFreeSpinsState();
@@ -783,6 +839,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             betIndex: safeBetIndex,
             betAmount: bet,
             currency,
+            stickyCells: Array.from(freeSpinsStateRef.current.stickyCells),
           });
         } else {
           clearFreeSpinsState();
@@ -858,8 +915,15 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             let remainingAfterThisSpin = remainingForThisSpin;
             let totalSpinsAfterThisSpin = freeSpinsTotal;
 
+            // Update Sticky Cubes state for Cosmic Cubes Free Spins
+            if (isCosmicGame && newlyLandedCubes > 0) {
+              freeSpinsStateRef.current.stickyCells = updatedStickyCells;
+              setStickyCubeCells(new Set(updatedStickyCells));
+              if (soundEnabled) playScatterChime(updatedStickyCells.size);
+            }
+
             let retriggered = false;
-            if (result.scatterCount === FREE_SPINS_CONFIG.minScatters) {
+            if (isBookGame && result.scatterCount === FREE_SPINS_CONFIG.minScatters) {
               retriggered = true;
               const extra = FREE_SPINS_CONFIG.retriggerSpins;
               remainingAfterThisSpin += extra;
@@ -869,6 +933,16 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               setFreeSpinsTotal(totalSpinsAfterThisSpin);
               setBookOpeningCells(result.scatterCells);
               setRetriggerBanner(`+${extra} БЕСПЛАТНЫХ ВРАЩЕНИЙ!`);
+              if (soundEnabled) playFreeSpinsFanfare();
+            } else if (isCosmicGame && newlyLandedCubes >= 3) {
+              retriggered = true;
+              const extra = FREE_SPINS_CONFIG.cosmicRetriggerSpins;
+              remainingAfterThisSpin += extra;
+              totalSpinsAfterThisSpin += extra;
+              freeSpinsStateRef.current.remaining = remainingAfterThisSpin;
+              setFreeSpinsRemaining(remainingAfterThisSpin);
+              setFreeSpinsTotal(totalSpinsAfterThisSpin);
+              setRetriggerBanner(`+${extra} COSMIC FREE SPINS!`);
               if (soundEnabled) playFreeSpinsFanfare();
             }
 
@@ -948,12 +1022,18 @@ export default function SlotMachine({ game }: { game: GameItem }) {
             }
             recordSpinStats(lineWin, game.title, game.slug);
 
-            const awarded = isBookGame ? getAwardedFreeSpins(result.scatterCount) : 0;
-            if (isBookGame && awarded > 0) {
+            const awarded = isBookGame
+              ? getAwardedFreeSpins(result.scatterCount)
+              : isCosmicGame && result.scatterCount >= FREE_SPINS_CONFIG.minScatters
+              ? FREE_SPINS_CONFIG.cosmicAwardedSpins
+              : 0;
+            if (hasBonusFreeSpins && awarded > 0) {
               setAutoSpin(false);
               setBookOpeningCells(result.scatterCells);
               setStatusMessage(
-                `ОТКРЫТИЕ КНИГ • ${awarded} БЕСПЛАТНЫХ ВРАЩЕНИЙ!`
+                isCosmicGame
+                  ? `КОСМИЧЕСКИЙ БОНУС • ${awarded} БЕСПЛАТНЫХ ВРАЩЕНИЙ!`
+                  : `ОТКРЫТИЕ КНИГ • ${awarded} БЕСПЛАТНЫХ ВРАЩЕНИЙ!`
               );
               if (soundEnabled) playFreeSpinsFanfare();
 
@@ -993,6 +1073,9 @@ export default function SlotMachine({ game }: { game: GameItem }) {
     recordSpinStats,
     triggerBookPicker,
     isBookGame,
+    isCosmicGame,
+    hasBonusFreeSpins,
+    scatterSymbol,
   ]);
 
   // Auto-spin (runs both in regular AUTO mode and automatically during Free Spins)
@@ -1264,6 +1347,10 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                     {column.map((sym, rowIdx) => {
                       const cellKey = `${colIdx}-${rowIdx}`;
                       const reelSpinning = spinningReels[colIdx];
+                      const isStickyCube =
+                        isCosmicGame &&
+                        freeSpinsActive &&
+                        stickyCubeCells.has(cellKey);
                       const isBookOpening = !reelSpinning && bookOpeningCells.has(cellKey);
                       const isScatterHit = !reelSpinning && scatterCells.has(cellKey);
                       const isSpecialHit = !reelSpinning && specialHitCells.has(cellKey);
@@ -1275,6 +1362,8 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                           className={`relative flex aspect-square flex-col items-center justify-center rounded-xl border p-1 sm:p-1.5 transition-all duration-200 select-none ${
                             isExpandedColumn
                               ? "animate-expand-cell border-amber-300 bg-gradient-to-br from-amber-400/40 via-yellow-300/25 to-amber-500/35 z-20"
+                              : isStickyCube
+                              ? "border-cyan-300 bg-gradient-to-br from-cyan-500/35 via-sky-500/25 to-indigo-600/35 shadow-[0_0_24px_rgba(34,211,238,0.65),inset_0_0_16px_rgba(34,211,238,0.4)] z-20"
                               : isSpecialHit && specialCharged
                               ? "animate-special-charged border-amber-200 bg-gradient-to-br from-amber-400/50 via-yellow-300/35 to-amber-500/45 z-20"
                               : isSpecialHit
@@ -1286,7 +1375,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                               : isWinning
                               ? "animate-win-cell border-amber-400 bg-gradient-to-br from-amber-500/30 via-yellow-500/15 to-sky-500/25 z-10"
                               : "border-white/5 bg-[#090f20]/85"
-                          } ${reelSpinning ? "animate-reel-spin" : ""}`}
+                          } ${reelSpinning && !isStickyCube ? "animate-reel-spin" : ""}`}
                         >
                           {sym.imageSrc ? (
                             <img
@@ -1300,7 +1389,11 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                             </span>
                           )}
 
-                          {sym.isWild && sym.isScatter ? (
+                          {isStickyCube && !isExpandedColumn ? (
+                            <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-cyan-400 to-sky-400 px-1 sm:px-1.5 py-0.5 text-[6px] sm:text-[8px] font-black uppercase tracking-wider text-slate-950 shadow whitespace-nowrap">
+                              STICKY WILD
+                            </span>
+                          ) : sym.isWild && sym.isScatter ? (
                             <span className="absolute bottom-0.5 sm:bottom-1 rounded bg-gradient-to-r from-amber-400 via-yellow-400 to-fuchsia-400 px-1 sm:px-1.5 py-0.5 text-[6px] sm:text-[8px] font-black uppercase tracking-wider text-slate-950 shadow whitespace-nowrap">
                               WILD • SCATTER
                             </span>
@@ -1546,71 +1639,105 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               СПЕЦИАЛЬНЫЙ СИМВОЛ
             </h2>
 
-            {/* Open Book PNG Background with Overlaid Left & Right Pages */}
-            <div className="relative mt-3 w-full aspect-[16/9] overflow-hidden rounded-2xl border border-amber-400/35 bg-[#090714] shadow-[0_0_70px_rgba(251,191,36,0.3)]">
-              <img
-                src="/images/open_book_bonus.png"
-                alt="Раскрытая книга бонуса"
-                className="h-full w-full object-contain"
-              />
-
-              {/* Content aligned over the two parchment pages */}
-              <div className="absolute inset-0 grid grid-cols-2 items-center px-[13%] sm:px-[14%] py-[11%]">
-                {/* Left Page: Free Spins Count & Expanding Rule */}
-                <div className="flex flex-col items-center justify-center pr-[7%] sm:pr-[8%] text-center">
-                  {scatterSymbol.imageSrc ? (
-                    <img
-                      src={scatterSymbol.imageSrc}
-                      alt="Книга"
-                      className="h-10 w-10 sm:h-16 sm:w-16 object-contain drop-shadow-[0_4px_10px_rgba(69,26,3,0.45)]"
-                    />
-                  ) : (
-                    <span className="text-3xl sm:text-5xl">{scatterSymbol.icon}</span>
-                  )}
-                  <p className="mt-1 sm:mt-2 text-[10px] sm:text-sm font-black uppercase tracking-wider text-[#451a03]">
-                    {bookPicker.spins} FREE SPINS
-                  </p>
-                  <p className="mt-0.5 sm:mt-1 text-[8px] sm:text-[11px] font-bold leading-snug text-[#5c2d0c]">
-                    Расширяется на весь барабан и платит по 10 линиям
+            {/* Bonus Picker Body: Open Book for Book of Gameru, Cosmic Panel for Cosmic Cubes */}
+            {isCosmicGame ? (
+              <div className="mt-4 flex w-full max-w-md flex-col items-center rounded-3xl border-2 border-cyan-400/55 bg-gradient-to-b from-[#0b1b3a] via-[#131238] to-[#080d1e] p-6 shadow-[0_0_65px_rgba(34,211,238,0.3)]">
+                <div
+                  key={bookPicker.flipKey}
+                  className={`flex flex-col items-center ${
+                    bookPicker.isSelecting
+                      ? "animate-page-flip"
+                      : "scale-105 transition-transform duration-300"
+                  }`}
+                >
+                  <div
+                    className={`flex h-24 w-24 sm:h-28 sm:w-28 items-center justify-center rounded-2xl border-2 transition-all ${
+                      bookPicker.isSelecting
+                        ? "border-cyan-400/40 bg-black/35"
+                        : "border-amber-300 bg-gradient-to-br from-cyan-400/30 via-sky-500/20 to-amber-400/30 shadow-[0_0_32px_rgba(34,211,238,0.7)]"
+                    }`}
+                  >
+                    <span className="text-5xl sm:text-6xl">
+                      {bookPicker.displaySymbol.icon}
+                    </span>
+                  </div>
+                  <p className="mt-2.5 text-sm font-black uppercase tracking-wider text-cyan-200">
+                    {bookPicker.displaySymbol.label}
                   </p>
                 </div>
 
-                {/* Right Page: Rapidly Flipping / Locked Special Symbol */}
-                <div className="flex flex-col items-center justify-center pl-[7%] sm:pl-[8%] text-center">
-                  <div
-                    key={bookPicker.flipKey}
-                    className={`flex flex-col items-center ${
-                      bookPicker.isSelecting
-                        ? "animate-page-flip"
-                        : "scale-105 transition-transform duration-300"
-                    }`}
-                  >
+                <div className="mt-4 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-2 text-[11px] text-cyan-100">
+                  <strong>Липкие кубы (Sticky Wild):</strong> каждый выпавший во время
+                  бонуса Космический куб фиксируется на своей ячейке до конца Free Spins и
+                  работает как Wild!
+                </div>
+              </div>
+            ) : (
+              <div className="relative mt-3 w-full aspect-[16/9] overflow-hidden rounded-2xl border border-amber-400/35 bg-[#090714] shadow-[0_0_70px_rgba(251,191,36,0.3)]">
+                <img
+                  src="/images/open_book_bonus.png"
+                  alt="Раскрытая книга бонуса"
+                  className="h-full w-full object-contain"
+                />
+
+                {/* Content aligned over the two parchment pages */}
+                <div className="absolute inset-0 grid grid-cols-2 items-center px-[13%] sm:px-[14%] py-[11%]">
+                  {/* Left Page: Free Spins Count & Expanding Rule */}
+                  <div className="flex flex-col items-center justify-center pr-[7%] sm:pr-[8%] text-center">
+                    {scatterSymbol.imageSrc ? (
+                      <img
+                        src={scatterSymbol.imageSrc}
+                        alt="Книга"
+                        className="h-10 w-10 sm:h-16 sm:w-16 object-contain drop-shadow-[0_4px_10px_rgba(69,26,3,0.45)]"
+                      />
+                    ) : (
+                      <span className="text-3xl sm:text-5xl">{scatterSymbol.icon}</span>
+                    )}
+                    <p className="mt-1 sm:mt-2 text-[10px] sm:text-sm font-black uppercase tracking-wider text-[#451a03]">
+                      {bookPicker.spins} FREE SPINS
+                    </p>
+                    <p className="mt-0.5 sm:mt-1 text-[8px] sm:text-[11px] font-bold leading-snug text-[#5c2d0c]">
+                      Расширяется на весь барабан и платит по 10 линиям
+                    </p>
+                  </div>
+
+                  {/* Right Page: Rapidly Flipping / Locked Special Symbol */}
+                  <div className="flex flex-col items-center justify-center pl-[7%] sm:pl-[8%] text-center">
                     <div
-                      className={`flex h-16 w-16 sm:h-28 sm:w-28 items-center justify-center rounded-2xl transition-all ${
+                      key={bookPicker.flipKey}
+                      className={`flex flex-col items-center ${
                         bookPicker.isSelecting
-                          ? "bg-[#451a03]/10"
-                          : "bg-amber-400/25 ring-2 ring-amber-500/80 shadow-[0_0_28px_rgba(245,158,11,0.75)]"
+                          ? "animate-page-flip"
+                          : "scale-105 transition-transform duration-300"
                       }`}
                     >
-                      {bookPicker.displaySymbol.imageSrc ? (
-                        <img
-                          src={bookPicker.displaySymbol.imageSrc}
-                          alt={bookPicker.displaySymbol.label}
-                          className="h-14 w-14 sm:h-24 sm:w-24 object-contain drop-shadow-[0_6px_12px_rgba(69,26,3,0.55)]"
-                        />
-                      ) : (
-                        <span className="text-4xl sm:text-6xl">
-                          {bookPicker.displaySymbol.icon}
-                        </span>
-                      )}
+                      <div
+                        className={`flex h-16 w-16 sm:h-28 sm:w-28 items-center justify-center rounded-2xl transition-all ${
+                          bookPicker.isSelecting
+                            ? "bg-[#451a03]/10"
+                            : "bg-amber-400/25 ring-2 ring-amber-500/80 shadow-[0_0_28px_rgba(245,158,11,0.75)]"
+                        }`}
+                      >
+                        {bookPicker.displaySymbol.imageSrc ? (
+                          <img
+                            src={bookPicker.displaySymbol.imageSrc}
+                            alt={bookPicker.displaySymbol.label}
+                            className="h-14 w-14 sm:h-24 sm:w-24 object-contain drop-shadow-[0_6px_12px_rgba(69,26,3,0.55)]"
+                          />
+                        ) : (
+                          <span className="text-4xl sm:text-6xl">
+                            {bookPicker.displaySymbol.icon}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-1 sm:mt-2 text-[9px] sm:text-xs font-black uppercase tracking-wide text-[#451a03]">
+                        {bookPicker.displaySymbol.label}
+                      </p>
                     </div>
-                    <p className="mt-1 sm:mt-2 text-[9px] sm:text-xs font-black uppercase tracking-wide text-[#451a03]">
-                      {bookPicker.displaySymbol.label}
-                    </p>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
 
             {bookPicker.isSelecting ? (
               <p className="mt-4 text-xs sm:text-sm font-extrabold uppercase tracking-[0.2em] text-amber-300 animate-pulse">
@@ -1652,7 +1779,7 @@ export default function SlotMachine({ game }: { game: GameItem }) {
               ПОЗДРАВЛЯЕМ!
             </h2>
             <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-300">
-              ОБЩИЙ ВЫИГРЫШ
+              ИТОГОВЫЙ ВЫИГРЫШ
             </p>
 
             <div className="mt-4 rounded-2xl border border-amber-400/40 bg-black/40 px-6 py-4 w-full">
@@ -1713,6 +1840,25 @@ export default function SlotMachine({ game }: { game: GameItem }) {
                 <X className="h-5 w-5" />
               </button>
             </div>
+
+            {/* Cosmic Cubes 7 Free Spins Rule Banner */}
+            {isCosmicGame && (
+              <div className="rounded-xl border border-cyan-400/35 bg-gradient-to-r from-cyan-500/15 via-indigo-900/25 to-violet-500/15 p-3 text-xs text-slate-200 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-extrabold text-cyan-300">
+                    Бонус Free Spins (3+ Космических куба):
+                  </span>
+                  <span>
+                    <strong>{FREE_SPINS_CONFIG.cosmicAwardedSpins} бесплатных вращений</strong>
+                  </span>
+                </div>
+                <p className="text-[11px] text-slate-300">
+                  Выбирается <strong>Специальный расширяющийся символ</strong>, а каждый
+                  выпавший во время бонуса <strong>Космический куб</strong> становится{" "}
+                  <strong>Sticky Wild</strong> и остаётся на своей позиции до конца раунда.
+                </p>
+              </div>
+            )}
 
             {/* Free Spins & Expanding Symbol Rule Banner (Book of Gameru only) */}
             {isBookGame && (

@@ -133,10 +133,10 @@ const DRAGON_SYMBOLS: SlotSymbol[] = [
 ];
 
 const COSMIC_SYMBOLS: SlotSymbol[] = [
-  { id: "cube", icon: "🧊", label: "Космический куб Wild", multiplier3: 6, multiplier4: 22, multiplier5: 85, isWild: true, color: "from-cyan-400 to-blue-600" },
+  { id: "cube", icon: "🧊", label: "Космический куб (SCATTER)", multiplier3: 6, multiplier4: 22, multiplier5: 85, isScatter: true, color: "from-cyan-400 to-blue-600" },
   { id: "planet", icon: "🪐", label: "Сатурн", multiplier3: 4, multiplier4: 14, multiplier5: 48, color: "from-violet-400 to-purple-700" },
   { id: "rocket", icon: "🚀", label: "Ракета", multiplier3: 3.5, multiplier4: 11, multiplier5: 36, color: "from-sky-400 to-indigo-600" },
-  { id: "comet", icon: "☄️", label: "Комета Scatter", multiplier3: 3, multiplier4: 12, multiplier5: 40, isScatter: true, color: "from-amber-400 to-orange-600" },
+  { id: "comet", icon: "☄️", label: "Комета", multiplier3: 3, multiplier4: 10, multiplier5: 32, color: "from-amber-400 to-orange-600" },
   { id: "galaxy", icon: "🌌", label: "Галактика", multiplier3: 2, multiplier4: 6, multiplier5: 20, color: "from-indigo-500 to-fuchsia-600" },
   { id: "moon", icon: "🌙", label: "Луна", multiplier3: 1.5, multiplier4: 4, multiplier5: 12, color: "from-slate-300 to-blue-500" },
   { id: "spark", icon: "✨", label: "Звёздная пыль", multiplier3: 1, multiplier4: 3, multiplier5: 8, color: "from-yellow-300 to-amber-500" },
