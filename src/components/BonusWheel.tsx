@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Clock, Gift, Sparkles, CheckCircle2, Lock } from "lucide-react";
+import { Clock, Gift, CheckCircle2, Lock } from "lucide-react";
 import { useCasino } from "@/context/CasinoContext";
 
 interface WheelSector {
@@ -264,109 +264,15 @@ export default function BonusWheel() {
   return (
     <section
       id="wheel"
-      className="relative overflow-hidden rounded-3xl border border-amber-400/35 bg-gradient-to-br from-[#121d3b] via-[#0c1428] to-[#080d1c] p-5 sm:p-7 shadow-[0_24px_65px_rgba(0,0,0,0.65)]"
+      className="relative overflow-hidden rounded-3xl border border-amber-400/35 bg-gradient-to-br from-[#121d3b] via-[#0c1428] to-[#080d1c] px-4 py-6 sm:px-6 sm:py-7 shadow-[0_24px_65px_rgba(0,0,0,0.65)]"
     >
       {/* Subtle Golden Ambient Glow */}
       <div className="pointer-events-none absolute -top-24 left-1/2 h-64 w-64 -translate-x-1/2 rounded-full bg-amber-400/15 blur-3xl" />
 
-      <div className="relative z-10 grid grid-cols-1 items-center gap-6 lg:grid-cols-[1fr_auto]">
-        {/* Left: Wheel Info, Rules & Status */}
-        <div className="space-y-4 order-2 lg:order-1">
-          <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/40 bg-amber-400/15 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-amber-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>КОЛЕСО ФОРТУНЫ • 1 СПИН В 24 ЧАСА</span>
-          </div>
-
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-            WHEEL (ЧАРХ) — Ежедневный бонус
-          </h2>
-
-          <p className="text-xs sm:text-sm leading-relaxed text-slate-300 max-w-xl">
-            Крутите королевское колесо GAMERU раз в 24 часа и выигрывайте очки{" "}
-            <b className="text-amber-300">Point</b>, бесплатные вращения{" "}
-            <b className="text-sky-300">FS</b> и денежные призы в валюте вашего
-            баланса (с учётом в 100% обороте и начислением +1 point за спин).
-          </p>
-
-          {/* 8 Sectors Legend */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
-            {WHEEL_SECTORS.map((s) => (
-              <div
-                key={s.id}
-                className="flex items-center justify-between gap-1.5 rounded-xl border border-white/10 bg-[#080e1f]/85 px-2.5 py-2"
-              >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  {s.type === "points" && (
-                    <img
-                      src="/buttons/point_icon.png"
-                      alt="Point"
-                      className="h-5 w-5 shrink-0 object-contain drop-shadow-[0_0_6px_rgba(251,191,36,0.55)]"
-                    />
-                  )}
-                  <span
-                    className="truncate text-xs font-black"
-                    style={{ color: s.textColor }}
-                  >
-                    {s.label}
-                  </span>
-                </div>
-                <span className="text-[9px] font-bold uppercase text-slate-400 shrink-0">
-                  {s.subLabel}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {/* Action / Countdown Bar */}
-          <div className="flex flex-wrap items-center gap-3 pt-2">
-            <button
-              type="button"
-              disabled={isSpinning || (user.isLoggedIn && !canSpin)}
-              onClick={handleSpin}
-              className="glow-gold inline-flex h-12 items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-6 text-xs sm:text-sm font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-45 cursor-pointer"
-            >
-              {isSpinning ? (
-                <span>КОЛЕСО КРУТИТСЯ...</span>
-              ) : !user.isLoggedIn ? (
-                <>
-                  <Lock className="h-4 w-4" />
-                  <span>ВОЙТИ И КРУТИТЬ</span>
-                </>
-              ) : canSpin ? (
-                <>
-                  <Gift className="h-4 w-4" />
-                  <span>КРУТИТЬ КОЛЕСО</span>
-                </>
-              ) : (
-                <>
-                  <Clock className="h-4 w-4" />
-                  <span>ДОСТУПНО ЧЕРЕЗ {formatCountdown(remainingMs)}</span>
-                </>
-              )}
-            </button>
-
-            {user.isLoggedIn && !canSpin && !isSpinning && (
-              <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-200 tabular-nums">
-                <Clock className="h-4 w-4 text-amber-300" />
-                <span>Следующий спин через: {formatCountdown(remainingMs)}</span>
-              </div>
-            )}
-          </div>
-
-          {resultBanner && (
-            <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-xs sm:text-sm text-emerald-100">
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400 mt-0.5" />
-              <div>
-                <p className="font-black text-emerald-300">{resultBanner.title}</p>
-                <p className="text-xs text-slate-200 mt-0.5">{resultBanner.detail}</p>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Right: Royal Wheel Scene + Rotating Inner Disc + Top Pointer */}
-        <div className="relative mx-auto flex items-center justify-center order-1 lg:order-2">
-          <div className="relative h-[300px] w-[300px] sm:h-[360px] sm:w-[360px] overflow-hidden rounded-3xl border-2 border-amber-400/45 shadow-[0_0_45px_rgba(251,191,36,0.28)]">
+      <div className="relative z-10 flex flex-col items-center justify-center gap-5">
+        {/* Centered Royal Wheel Scene + Rotating Inner Disc + Top Pointer */}
+        <div className="relative mx-auto flex items-center justify-center">
+          <div className="relative h-[280px] w-[280px] sm:h-[340px] sm:w-[340px] overflow-hidden rounded-3xl border-2 border-amber-400/45 shadow-[0_0_45px_rgba(251,191,36,0.28)]">
             {/* Stationary Royal Outer Rim, Pedestal & Luxury Casino Backdrop */}
             <img
               src="/bonuses/wheel-scene.webp"
@@ -437,6 +343,45 @@ export default function BonusWheel() {
               className="absolute z-30 rounded-full transition hover:bg-amber-300/15 active:scale-95 disabled:cursor-not-allowed cursor-pointer"
             />
           </div>
+        </div>
+
+        {/* Centered Spin CTA Button directly below Wheel */}
+        <div className="flex flex-col items-center gap-3 w-full max-w-sm">
+          <button
+            type="button"
+            disabled={isSpinning || (user.isLoggedIn && !canSpin)}
+            onClick={handleSpin}
+            className="glow-gold inline-flex h-12 min-w-[220px] items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-8 text-xs sm:text-sm font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 active:scale-[0.98] disabled:opacity-50 cursor-pointer"
+          >
+            {isSpinning ? (
+              <span>КРУТИТСЯ...</span>
+            ) : !user.isLoggedIn ? (
+              <>
+                <Lock className="h-4 w-4" />
+                <span>ВОЙТИ И КРУТИТЬ</span>
+              </>
+            ) : canSpin ? (
+              <>
+                <Gift className="h-4 w-4" />
+                <span>КРУТИТЬ</span>
+              </>
+            ) : (
+              <>
+                <Clock className="h-4 w-4" />
+                <span>{formatCountdown(remainingMs)}</span>
+              </>
+            )}
+          </button>
+
+          {resultBanner && (
+            <div className="flex w-full items-start gap-2.5 rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-left text-xs sm:text-sm text-emerald-100">
+              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400 mt-0.5" />
+              <div>
+                <p className="font-black text-emerald-300">{resultBanner.title}</p>
+                <p className="text-xs text-slate-200 mt-0.5">{resultBanner.detail}</p>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </section>

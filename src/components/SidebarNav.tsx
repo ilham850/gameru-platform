@@ -2,7 +2,7 @@
 
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X, ChevronRight, Sparkles, Send, LogIn, Disc3 } from "lucide-react";
+import { X, ChevronRight, Sparkles, Send, LogIn } from "lucide-react";
 import { useCasino, type NavSection } from "@/context/CasinoContext";
 import { GAMES } from "@/data/games";
 
@@ -228,9 +228,11 @@ export default function SidebarNav() {
             }}
             className="group flex w-full items-center gap-3 rounded-2xl border border-amber-400/45 bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-amber-600/20 px-3 py-3 text-left shadow-[0_0_18px_rgba(251,191,36,0.16)] transition-all hover:border-amber-300 hover:brightness-110 cursor-pointer"
           >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-300/70 bg-gradient-to-b from-amber-300 via-yellow-400 to-amber-600 text-slate-950 shadow transition-transform duration-200 group-hover:rotate-45">
-              <Disc3 className="h-5 w-5" />
-            </div>
+            <img
+              src="/buttons/icon_wheel.png"
+              alt="WHEEL"
+              className="h-10 w-10 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.35)] transition-transform duration-200 group-hover:scale-105"
+            />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="truncate text-xs font-black tracking-wider text-amber-300">
