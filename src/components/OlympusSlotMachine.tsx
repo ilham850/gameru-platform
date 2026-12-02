@@ -33,6 +33,7 @@ const OLYMPUS_FS_CONFIG = {
 interface OlympusSymbol {
   id: string;
   icon: string;
+  imageSrc?: string;
   label: string;
   kind: "regular" | "scatter" | "multiplier";
   pay8?: number; // 8-9 symbols
@@ -58,15 +59,15 @@ interface PersistedOlympusFS {
 }
 
 const REGULAR_SYMBOLS: OlympusSymbol[] = [
-  { id: "crown", icon: "👑", label: "Корона Зевса", kind: "regular", pay8: 10, pay10: 25, pay12: 50, gradient: "from-amber-400/25 to-yellow-600/20" },
-  { id: "hourglass", icon: "⏳", label: "Песочные часы", kind: "regular", pay8: 2.5, pay10: 10, pay12: 25, gradient: "from-sky-400/25 to-indigo-600/20" },
-  { id: "ring", icon: "💍", label: "Кольцо Олимпа", kind: "regular", pay8: 2, pay10: 5, pay12: 15, gradient: "from-amber-300/25 to-rose-600/20" },
-  { id: "chalice", icon: "🏆", label: "Золотой кубок", kind: "regular", pay8: 1.5, pay10: 2, pay12: 12, gradient: "from-yellow-400/25 to-orange-600/20" },
-  { id: "ruby", icon: "♦️", label: "Рубин", kind: "regular", pay8: 1, pay10: 1.5, pay12: 10, gradient: "from-rose-500/25 to-red-700/20" },
-  { id: "amethyst", icon: "🟣", label: "Аметист", kind: "regular", pay8: 0.8, pay10: 1.2, pay12: 8, gradient: "from-purple-500/25 to-fuchsia-700/20" },
-  { id: "topaz", icon: "🟡", label: "Топаз", kind: "regular", pay8: 0.5, pay10: 1, pay12: 5, gradient: "from-yellow-300/25 to-amber-500/20" },
-  { id: "emerald", icon: "🟢", label: "Изумруд", kind: "regular", pay8: 0.4, pay10: 0.9, pay12: 4, gradient: "from-emerald-400/25 to-green-700/20" },
-  { id: "sapphire", icon: "🔵", label: "Сапфир", kind: "regular", pay8: 0.25, pay10: 0.75, pay12: 2, gradient: "from-sky-400/25 to-blue-700/20" },
+  { id: "crown", icon: "👑", imageSrc: "/symbols/golden-olympus/zeus_crown.png", label: "Корона Зевса", kind: "regular", pay8: 10, pay10: 25, pay12: 50, gradient: "from-amber-400/25 to-yellow-600/20" },
+  { id: "hourglass", icon: "⏳", imageSrc: "/symbols/golden-olympus/hourglass.png", label: "Песочные часы", kind: "regular", pay8: 2.5, pay10: 10, pay12: 25, gradient: "from-sky-400/25 to-indigo-600/20" },
+  { id: "ring", icon: "💍", imageSrc: "/symbols/golden-olympus/olympus_ring.png", label: "Кольцо Олимпа", kind: "regular", pay8: 2, pay10: 5, pay12: 15, gradient: "from-amber-300/25 to-rose-600/20" },
+  { id: "chalice", icon: "🏆", imageSrc: "/symbols/golden-olympus/gold_chalice.png", label: "Золотой кубок", kind: "regular", pay8: 1.5, pay10: 2, pay12: 12, gradient: "from-yellow-400/25 to-orange-600/20" },
+  { id: "ruby", icon: "♦️", imageSrc: "/symbols/golden-olympus/ruby.png", label: "Рубин", kind: "regular", pay8: 1, pay10: 1.5, pay12: 10, gradient: "from-rose-500/25 to-red-700/20" },
+  { id: "amethyst", icon: "🟣", imageSrc: "/symbols/golden-olympus/amethyst.png", label: "Аметист", kind: "regular", pay8: 0.8, pay10: 1.2, pay12: 8, gradient: "from-purple-500/25 to-fuchsia-700/20" },
+  { id: "topaz", icon: "🟡", imageSrc: "/symbols/golden-olympus/topaz.png", label: "Топаз", kind: "regular", pay8: 0.5, pay10: 1, pay12: 5, gradient: "from-yellow-300/25 to-amber-500/20" },
+  { id: "emerald", icon: "🟢", imageSrc: "/symbols/golden-olympus/emerald.png", label: "Изумруд", kind: "regular", pay8: 0.4, pay10: 0.9, pay12: 4, gradient: "from-emerald-400/25 to-green-700/20" },
+  { id: "sapphire", icon: "🔵", imageSrc: "/symbols/golden-olympus/sapphire.png", label: "Сапфир", kind: "regular", pay8: 0.25, pay10: 0.75, pay12: 2, gradient: "from-sky-400/25 to-blue-700/20" },
 ];
 
 const OLYMPUS_SCATTER: OlympusSymbol = {
@@ -1042,6 +1043,8 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                             ? "animate-scatter-cell border-amber-300 bg-gradient-to-br from-amber-400/35 via-sky-500/25 to-yellow-500/35 z-10"
                             : isWin
                             ? "animate-win-cell border-amber-300 bg-gradient-to-br from-amber-400/40 via-yellow-300/25 to-sky-400/30 z-10"
+                            : sym.imageSrc
+                            ? "border-transparent bg-transparent"
                             : `border-white/5 bg-gradient-to-br ${sym.gradient}`
                         }`}
                       >
@@ -1052,6 +1055,12 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                               {sym.icon}
                             </span>
                           </div>
+                        ) : sym.imageSrc ? (
+                          <img
+                            src={sym.imageSrc}
+                            alt={sym.label}
+                            className="h-[88%] w-[88%] object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)] pointer-events-none select-none"
+                          />
                         ) : (
                           <span className="text-xl sm:text-3xl lg:text-[34px] drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">
                             {sym.icon}
@@ -1363,7 +1372,15 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                   key={sym.id}
                   className="flex flex-col items-center rounded-xl border border-white/10 bg-[#070d1d] p-3 text-center"
                 >
-                  <span className="text-3xl mb-1">{sym.icon}</span>
+                  {sym.imageSrc ? (
+                    <img
+                      src={sym.imageSrc}
+                      alt={sym.label}
+                      className="h-14 w-14 object-contain mb-1.5 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)] pointer-events-none select-none"
+                    />
+                  ) : (
+                    <span className="text-3xl mb-1">{sym.icon}</span>
+                  )}
                   <span className="text-xs font-bold text-white">{sym.label}</span>
                   <div className="mt-2 w-full space-y-0.5 text-[10px] text-slate-300">
                     <div className="flex justify-between">
