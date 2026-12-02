@@ -16,6 +16,7 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   History,
+  Lock,
 } from "lucide-react";
 import { type CurrencyCode, useCasino } from "@/context/CasinoContext";
 
@@ -95,11 +96,19 @@ function formatLimit(amount: number, cfg: PaymentChannelConfig): string {
   return `${formatted} ${cfg.unitLabel}`;
 }
 
+function getCurrencyMismatchMessage(depositCurr: CurrencyCode): string {
+  const others = (["RUB", "AZN", "USD"] as CurrencyCode[])
+    .filter((c) => c !== depositCurr)
+    .join(" или ");
+  return `Вывод доступен только в валюте пополнения (${depositCurr}). Вывод в ${others} недоступен для средств, внесённых в ${depositCurr}.`;
+}
+
 export default function CasinoModals() {
   const {
     balance,
     currency,
     setCurrency,
+    depositCurrency,
     currencyInfo,
     convertFromRub,
     addBalance,
@@ -123,6 +132,7 @@ export default function CasinoModals() {
   const [cashierSuccess, setCashierSuccess] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
   const [lastCardCurrency, setLastCardCurrency] = useState<"RUB" | "AZN">("RUB");
+  const [isSubmittingWithdraw, setIsSubmittingWithdraw] = useState<boolean>(false);
 
   const [authTab, setAuthTab] = useState<"login" | "register">("login");
   const [loginIdentifier, setLoginIdentifier] = useState("");
@@ -144,6 +154,13 @@ export default function CasinoModals() {
     }
   }, [currency]);
 
+  // Automatically align withdraw currency to depositCurrency when opening Withdraw tab
+  useEffect(() => {
+    if (depositModalOpen && cashierTab === "withdraw" && currency !== depositCurrency) {
+      setCurrency(depositCurrency);
+    }
+  }, [depositModalOpen, cashierTab, currency, depositCurrency, setCurrency]);
+
   // Keep amount field clean/empty when switching currency or tab
   useEffect(() => {
     setCashierError(null);
@@ -152,13 +169,36 @@ export default function CasinoModals() {
   }, [currency, cashierTab, depositModalOpen]);
 
   const handleSelectCardMethod = () => {
+    if (cashierTab === "withdraw" && depositCurrency === "USD") {
+      setCashierError(getCurrencyMismatchMessage(depositCurrency));
+      return;
+    }
+    setCashierError(null);
+    if (cashierTab === "withdraw") {
+      setCurrency(depositCurrency);
+      return;
+    }
     if (currency === "USD") {
       setCurrency(lastCardCurrency);
     }
   };
 
   const handleSelectQrMethod = () => {
+    if (cashierTab === "withdraw" && depositCurrency !== "USD") {
+      setCashierError(getCurrencyMismatchMessage(depositCurrency));
+      return;
+    }
+    setCashierError(null);
     setCurrency("USD");
+  };
+
+  const handleSelectWithdrawOrDepositCurrency = (targetCurrency: CurrencyCode) => {
+    if (cashierTab === "withdraw" && targetCurrency !== depositCurrency) {
+      setCashierError(getCurrencyMismatchMessage(depositCurrency));
+      return;
+    }
+    setCashierError(null);
+    setCurrency(targetCurrency);
   };
 
   const handleCopyRequisit = async () => {
@@ -229,9 +269,16 @@ export default function CasinoModals() {
     }, 1300);
   };
 
-  const handleWithdrawSubmit = (e: React.FormEvent) => {
+  const handleWithdrawSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmittingWithdraw) return;
     setCashierError(null);
+
+    // Strict client-side currency match guard
+    if (currency !== depositCurrency) {
+      setCashierError(getCurrencyMismatchMessage(depositCurrency));
+      return;
+    }
 
     const numeric = parseFloat(amountInput);
     if (Number.isNaN(numeric) || numeric <= 0) {
@@ -279,7 +326,35 @@ export default function CasinoModals() {
       return;
     }
 
+    // Server / API validation of depositCurrency === withdrawCurrency
+    setIsSubmittingWithdraw(true);
+    try {
+      const response = await fetch("/api/withdraw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: numeric,
+          withdrawCurrency: currency,
+          depositCurrency,
+          destination: cleanTarget,
+        }),
+      });
+      const result = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !result.ok) {
+        setCashierError(
+          result.error ?? getCurrencyMismatchMessage(depositCurrency)
+        );
+        setIsSubmittingWithdraw(false);
+        return;
+      }
+    } catch {
+      setCashierError("Ошибка проверки заявки на сервере. Попробуйте ещё раз.");
+      setIsSubmittingWithdraw(false);
+      return;
+    }
+
     const ok = deductBalance(numeric);
+    setIsSubmittingWithdraw(false);
     if (!ok) {
       setCashierError("Не удалось списать средства. Проверьте баланс.");
       return;
@@ -502,6 +577,19 @@ export default function CasinoModals() {
                 onSubmit={cashierTab === "deposit" ? handleDepositSubmit : handleWithdrawSubmit}
                 className="mt-4 space-y-4"
               >
+                {/* Withdraw Currency Lock Notice */}
+                {cashierTab === "withdraw" && (
+                  <div className="flex items-start gap-2 rounded-xl border border-amber-400/35 bg-amber-400/10 px-3 py-2.5 text-[11px] leading-relaxed text-amber-100">
+                    <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <div>
+                      <span className="font-extrabold text-amber-300">
+                        Валюта вывода зафиксирована: {depositCurrency}.
+                      </span>{" "}
+                      Вывод средств доступен строго в валюте пополнения ({depositCurrency}) без кросс-валютного обмена.
+                    </div>
+                  </div>
+                )}
+
                 {/* Exactly 2 Payment Method Buttons: КАРТА and QR */}
                 <div>
                   <label className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
@@ -513,8 +601,10 @@ export default function CasinoModals() {
                       type="button"
                       onClick={handleSelectCardMethod}
                       aria-label="КАРТА"
-                      className={`flex h-14 items-center justify-center rounded-xl px-2 transition cursor-pointer ${
-                        !isQrSelected
+                      className={`relative flex h-14 items-center justify-center rounded-xl px-2 transition cursor-pointer ${
+                        cashierTab === "withdraw" && depositCurrency === "USD"
+                          ? "opacity-40 grayscale"
+                          : !isQrSelected
                           ? "scale-[1.02] drop-shadow-[0_0_16px_rgba(251,191,36,0.45)]"
                           : "opacity-70 hover:opacity-100"
                       }`}
@@ -531,8 +621,10 @@ export default function CasinoModals() {
                       type="button"
                       onClick={handleSelectQrMethod}
                       aria-label="QR-КОД"
-                      className={`flex h-14 items-center justify-center rounded-xl px-2 transition cursor-pointer ${
-                        isQrSelected
+                      className={`relative flex h-14 items-center justify-center rounded-xl px-2 transition cursor-pointer ${
+                        cashierTab === "withdraw" && depositCurrency !== "USD"
+                          ? "opacity-40 grayscale"
+                          : isQrSelected
                           ? "scale-[1.02] drop-shadow-[0_0_16px_rgba(251,191,36,0.45)]"
                           : "opacity-70 hover:opacity-100"
                       }`}
@@ -550,25 +642,35 @@ export default function CasinoModals() {
                     <div className="mt-2.5 grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        onClick={() => setCurrency("RUB")}
-                        className={`rounded-xl border py-2 text-xs font-extrabold transition cursor-pointer ${
+                        onClick={() => handleSelectWithdrawOrDepositCurrency("RUB")}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-extrabold transition cursor-pointer ${
                           currency === "RUB"
                             ? "border-amber-400/70 bg-amber-400/15 text-amber-300"
+                            : cashierTab === "withdraw" && depositCurrency !== "RUB"
+                            ? "border-white/5 bg-white/[0.02] text-slate-500"
                             : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
                         }`}
                       >
-                        RUB (₽) • Альфа-Банк
+                        {cashierTab === "withdraw" && depositCurrency !== "RUB" && (
+                          <Lock className="h-3 w-3 shrink-0 text-slate-500" />
+                        )}
+                        <span>RUB (₽) • Альфа-Банк</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => setCurrency("AZN")}
-                        className={`rounded-xl border py-2 text-xs font-extrabold transition cursor-pointer ${
+                        onClick={() => handleSelectWithdrawOrDepositCurrency("AZN")}
+                        className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-extrabold transition cursor-pointer ${
                           currency === "AZN"
                             ? "border-amber-400/70 bg-amber-400/15 text-amber-300"
+                            : cashierTab === "withdraw" && depositCurrency !== "AZN"
+                            ? "border-white/5 bg-white/[0.02] text-slate-500"
                             : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25"
                         }`}
                       >
-                        AZN (₼) • Leobank
+                        {cashierTab === "withdraw" && depositCurrency !== "AZN" && (
+                          <Lock className="h-3 w-3 shrink-0 text-slate-500" />
+                        )}
+                        <span>AZN (₼) • Leobank</span>
                       </button>
                     </div>
                   )}

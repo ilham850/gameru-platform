@@ -100,6 +100,8 @@ interface UserProfile {
 interface CasinoContextValue {
   currency: CurrencyCode;
   setCurrency: (code: CurrencyCode) => void;
+  depositCurrency: CurrencyCode;
+  setDepositCurrency: (code: CurrencyCode) => void;
   currencyInfo: CurrencyMeta;
   balance: number; // Balance in currently selected currency
   formatMoney: (amountInCurrentCurrency: number) => string;
@@ -146,6 +148,7 @@ const CasinoContext = createContext<CasinoContextValue | null>(null);
 
 const STORAGE_KEY_BALANCE_RUB = "gameru_balance_rub_v3";
 const STORAGE_KEY_CURRENCY = "gameru_currency_v3";
+const STORAGE_KEY_DEPOSIT_CURRENCY = "gameru_deposit_currency_v1";
 const STORAGE_KEY_USER = "gameru_user_profile_v3";
 const STORAGE_KEY_ACCOUNTS = "gameru_registered_accounts";
 const STORAGE_KEY_TRANSACTIONS = "gameru_transactions_v1";
@@ -293,6 +296,7 @@ const DEFAULT_USER: UserProfile = {
 export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [balanceRub, setBalanceRub] = useState<number>(DEFAULT_BALANCE_RUB);
   const [currency, setCurrencyState] = useState<CurrencyCode>("RUB");
+  const [depositCurrency, setDepositCurrencyState] = useState<CurrencyCode>("RUB");
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
   const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -320,6 +324,12 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       const savedCurrency = localStorage.getItem(STORAGE_KEY_CURRENCY) as CurrencyCode | null;
       if (savedCurrency && savedCurrency in CURRENCIES) {
         setCurrencyState(savedCurrency);
+      }
+      const savedDepositCurrency = localStorage.getItem(
+        STORAGE_KEY_DEPOSIT_CURRENCY
+      ) as CurrencyCode | null;
+      if (savedDepositCurrency && savedDepositCurrency in CURRENCIES) {
+        setDepositCurrencyState(savedDepositCurrency);
       }
       const savedUser = localStorage.getItem(STORAGE_KEY_USER);
       if (savedUser) {
@@ -360,6 +370,18 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
   }, [currency]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY_DEPOSIT_CURRENCY, depositCurrency);
+    } catch {
+      // ignore
+    }
+  }, [depositCurrency]);
+
+  const setDepositCurrency = useCallback((code: CurrencyCode) => {
+    setDepositCurrencyState(code);
+  }, []);
 
   useEffect(() => {
     try {
@@ -451,6 +473,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       })} ${tx.symbol}`;
 
       if (tx.type === "deposit") {
+        setDepositCurrencyState(tx.currency);
         addNotification({
           category: "finance",
           title: `Депозит зачислен • +${formattedAmount}`,
@@ -677,6 +700,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       value={{
         currency,
         setCurrency,
+        depositCurrency,
+        setDepositCurrency,
         currencyInfo,
         balance,
         formatMoney,
