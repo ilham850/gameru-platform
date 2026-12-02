@@ -912,7 +912,7 @@ export default function CasinoModals() {
                   <form onSubmit={handleLoginSubmit} className="space-y-3.5">
                     <div>
                       <label className="text-xs font-bold text-slate-300">
-                        Имя пользователя или Email
+                        Логин / Email / Телефон
                       </label>
                       <input
                         type="text"
@@ -938,7 +938,7 @@ export default function CasinoModals() {
                       type="submit"
                       className="glow-gold h-11 w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 cursor-pointer"
                     >
-                      Войти в аккаунт
+                      Войти
                     </button>
                   </form>
                 ) : (
@@ -997,7 +997,7 @@ export default function CasinoModals() {
                       type="submit"
                       className="glow-gold mt-1 h-11 w-full rounded-xl bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 text-xs font-black uppercase tracking-widest text-slate-950 transition hover:brightness-110 cursor-pointer"
                     >
-                      Зарегистрироваться
+                      Создать аккаунт
                     </button>
                   </form>
                 )}

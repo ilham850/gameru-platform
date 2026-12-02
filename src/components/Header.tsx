@@ -191,15 +191,11 @@ export default function Header() {
             />
           </button>
 
-          {/* Auth PNG Button */}
+          {/* Auth PNG Button (RU) */}
           <button
             type="button"
             onClick={() => setAuthModalOpen(true)}
-            aria-label={
-              user.isLoggedIn
-                ? `Профиль: ${user.username}`
-                : "Вход / Регистрация"
-            }
+            aria-label="Вход / Регистрация"
             title={
               user.isLoggedIn
                 ? `Профиль (${user.username})`
@@ -208,7 +204,7 @@ export default function Header() {
             className="relative flex min-h-[44px] h-11 sm:h-12 shrink-0 items-center justify-center rounded-xl transition hover:scale-[1.03] hover:brightness-110 active:scale-[0.98] cursor-pointer"
           >
             <img
-              src="/buttons/auth_btn.png"
+              src="/buttons/auth_btn.png?v=ru2"
               alt="Вход / Регистрация"
               className="h-11 sm:h-12 w-auto object-contain drop-shadow-[0_0_14px_rgba(251,191,36,0.32)]"
             />
