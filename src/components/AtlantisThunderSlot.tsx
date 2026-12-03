@@ -654,9 +654,16 @@ export default function AtlantisThunderSlot({ game }: { game: GameItem }) {
     (!user.isLoggedIn || (balance >= minHyperCost && canUseBonusBuy(minHyperCost).ok));
 
   return (
-    <div className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-x-clip bg-[#030d1e] px-1 py-1 sm:px-3 sm:py-2 text-slate-100 select-none">
-      {/* Unified Atlantis Thunder Cabinet (1024x1012 scene + 6-reel 3x4x5x5x4x3 grid + integrated controls) */}
-      <div className="relative aspect-[1024/1012] w-full max-w-[min(96vw,96dvh)] overflow-hidden rounded-2xl sm:rounded-3xl border border-amber-400/35 shadow-[0_24px_85px_rgba(0,0,0,0.92)]">
+    <div className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-x-clip text-slate-100 select-none">
+      {/* Full-Viewport Seamless Underwater Atlantis Background (zero black bars) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat scale-105 brightness-75"
+        style={{ backgroundImage: "url('/backgrounds/atlantis-thunder-scene.webp')" }}
+      />
+
+      {/* Unified Borderless Atlantis Thunder Cabinet */}
+      <div className="relative z-10 aspect-[1024/1012] w-full max-w-[min(100vw,calc(100dvh*1024/1012))] overflow-hidden">
         {/* Clean Atlantis Underwater Frame & Integrated Bottom Panel */}
         <img
           src="/backgrounds/atlantis-thunder-scene.webp"

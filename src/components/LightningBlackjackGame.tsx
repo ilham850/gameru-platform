@@ -324,9 +324,16 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
   };
 
   return (
-    <div className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-clip bg-[#060b1a] px-2 py-2 sm:px-5 sm:py-3">
+    <div className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-clip px-2 py-2 sm:px-5 sm:py-3">
+      {/* Full-Viewport Seamless Table Blackjack Backdrop (zero black margins) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat scale-105 brightness-[0.42]"
+        style={{ backgroundImage: "url('/backgrounds/lightning-blackjack-table.webp')" }}
+      />
+
       {/* Top Bar (NO fake LIVE badge — Classic Table Blackjack) */}
-      <div className="mx-auto flex w-full max-w-[1040px] items-center justify-between gap-2">
+      <div className="relative z-20 mx-auto flex w-full max-w-[1040px] items-center justify-between gap-2">
         <Link
           href="/"
           className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/35 bg-[#0c1633]/90 px-3 text-xs font-extrabold text-amber-200 transition hover:border-amber-300"
@@ -355,8 +362,8 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
       </div>
 
       {/* Main Clean Emerald Felt Table (lightning-blackjack-table.webp + Dynamic Graphic Cards) */}
-      <div className="mx-auto my-2 flex w-full max-w-[980px] flex-1 flex-col items-center justify-center">
-        <div className="relative aspect-[1024/571] w-full overflow-hidden rounded-2xl sm:rounded-3xl border border-amber-400/35 shadow-[0_24px_75px_rgba(0,0,0,0.88)]">
+      <div className="relative z-10 mx-auto my-2 flex w-full max-w-[980px] flex-1 flex-col items-center justify-center">
+        <div className="relative aspect-[1024/571] w-full overflow-hidden">
           <img
             src="/backgrounds/lightning-blackjack-table.webp"
             alt="LIGHTNING BLACKJACK — TABLE BLACKJACK"
@@ -430,7 +437,7 @@ export default function LightningBlackjackGame({ game }: { game: GameItem }) {
       </div>
 
       {/* Action Buttons & Chips Deck */}
-      <div className="mx-auto w-full max-w-[820px] space-y-2.5 rounded-3xl border border-amber-400/25 bg-[#091124]/95 p-3 sm:p-4">
+      <div className="relative z-20 mx-auto w-full max-w-[820px] space-y-2.5 rounded-3xl border border-amber-400/25 bg-[#091124]/92 p-3 sm:p-4">
         {phase === "player_turn" ? (
           <div className="grid grid-cols-3 gap-2">
             <button

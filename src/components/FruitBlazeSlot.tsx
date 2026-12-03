@@ -347,12 +347,19 @@ export default function FruitBlazeSlot({ game }: { game: GameItem }) {
   }, [isSpinning, handleSpin, rulesOpen]);
 
   return (
-    <div className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-x-clip bg-[#0b060a] px-1.5 py-2 sm:px-4 sm:py-4 text-slate-100 select-none">
-      {/* Minimal Floating Top Bar: Back to Catalog + Optional Active FS / Win Toast */}
-      <div className="mb-2 flex w-full max-w-[1120px] items-center justify-between gap-2 px-1">
+    <div className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-x-clip text-slate-100 select-none">
+      {/* Full-Viewport Seamless Background Layer (eliminates black bars on any aspect ratio) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat scale-105 brightness-75"
+        style={{ backgroundImage: "url('/backgrounds/fruit-blaze-scene.webp')" }}
+      />
+
+      {/* Minimal Floating Top-Left "← Каталог" + Optional Active FS / Win Toast */}
+      <div className="pointer-events-none fixed inset-x-0 top-2 z-30 flex items-center justify-between gap-2 px-2.5 sm:px-4">
         <Link
           href="/"
-          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/40 bg-[#1a1019]/90 px-3 text-xs font-extrabold text-amber-200 transition hover:border-amber-300"
+          className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/45 bg-black/55 px-3 text-xs font-extrabold text-amber-200 transition hover:border-amber-300 hover:bg-black/75"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Каталог</span>
@@ -360,20 +367,20 @@ export default function FruitBlazeSlot({ game }: { game: GameItem }) {
 
         <div className="flex items-center gap-2 min-w-0">
           {isPromoFsSpinning && promoFs && (
-            <span className="truncate rounded-xl border border-amber-400/60 bg-amber-500/20 px-3 py-1 text-[11px] font-black text-amber-200">
+            <span className="truncate rounded-xl border border-amber-400/60 bg-black/70 px-3 py-1 text-[11px] font-black text-amber-200">
               FS: {promoFs.remainingSpins} • Выигрыш: ${promoFs.fsRawWinUsd.toFixed(2)}
             </span>
           )}
           {toastMsg && (
-            <span className="truncate rounded-xl border border-amber-400/55 bg-[#1b1020]/95 px-3 py-1 text-xs font-black text-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.3)]">
+            <span className="truncate rounded-xl border border-amber-400/55 bg-black/75 px-3 py-1 text-xs font-black text-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.3)]">
               {toastMsg}
             </span>
           )}
         </div>
       </div>
 
-      {/* Main Integrated FRUIT BLAZE Cabinet (1024x571 scene + 5x3 reels + exact 7 bottom controls) */}
-      <div className="relative aspect-[1024/571] w-full max-w-[1120px] overflow-hidden rounded-2xl sm:rounded-3xl border border-amber-500/35 shadow-[0_24px_80px_rgba(0,0,0,0.92)]">
+      {/* Main Borderless Integrated FRUIT BLAZE Cabinet */}
+      <div className="relative z-10 aspect-[1024/571] w-full max-w-[min(100vw,calc(100dvh*1024/571))] overflow-hidden">
         {/* Full Custom Tropical Fiery Scene & Bottom Control Panel */}
         <img
           src="/backgrounds/fruit-blaze-scene.webp"

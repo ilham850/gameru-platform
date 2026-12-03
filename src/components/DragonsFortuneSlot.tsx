@@ -436,14 +436,12 @@ export default function DragonsFortuneSlot({ game }: { game: GameItem }) {
     speed === "turbo" ? "Турбо" : speed === "fast" ? "Быстрый" : "Обычный";
 
   return (
-    <div className="relative flex min-h-[100dvh] w-full flex-col overflow-x-clip bg-[#070b1a] text-slate-100 select-none">
-      {/* Ambient Royal Navy & Antique Gold Backdrop */}
+    <div className="relative flex min-h-[100dvh] w-full flex-col overflow-x-clip text-slate-100 select-none">
+      {/* Full-Viewport Seamless Royal Dragon Background (zero black bars) */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-90"
-        style={{
-          background:
-            "radial-gradient(circle at 50% 25%, rgba(251,191,36,0.13) 0%, rgba(15,29,66,0.65) 40%, #070b1a 82%)",
-        }}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat scale-105 brightness-[0.38]"
+        style={{ backgroundImage: "url('/backgrounds/dragons-fortune-frame.webp')" }}
       />
 
       {/* Top Slim Navigation & Balance Bar */}
