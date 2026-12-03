@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { VolumeX, X, Zap, Sparkles } from "lucide-react";
+import { ArrowLeft, Info, Minus, Plus, Volume2, VolumeX, X, Zap, Sparkles } from "lucide-react";
 import { type GameItem } from "@/data/games";
 import { useCasino } from "@/context/CasinoContext";
 
@@ -654,16 +654,205 @@ export default function AtlantisThunderSlot({ game }: { game: GameItem }) {
     (!user.isLoggedIn || (balance >= minHyperCost && canUseBonusBuy(minHyperCost).ok));
 
   return (
-    <div className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-x-clip text-slate-100 select-none">
-      {/* Full-Viewport Seamless Underwater Atlantis Background (zero black bars) */}
+    <div className="relative flex h-dvh max-h-dvh w-full flex-col items-center justify-between md:justify-center overflow-hidden text-slate-100 select-none">
+      {/* Crisp Full-Viewport Underwater Atlantis Background (zero blurred/empty bands) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat scale-105 brightness-75"
+        className="pointer-events-none fixed inset-0 z-0 h-dvh w-full bg-cover bg-center bg-no-repeat brightness-90 md:brightness-75"
         style={{ backgroundImage: "url('/backgrounds/atlantis-thunder-scene.webp')" }}
       />
+      <div className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#03132b]/65 via-transparent to-[#020c1f]/85 md:hidden" />
 
-      {/* Unified Borderless Atlantis Thunder Cabinet */}
-      <div className="relative z-10 aspect-[1024/1012] w-full max-w-[min(100vw,calc(100dvh*1024/1012))] overflow-hidden">
+      {/* ================= MOBILE FULL-SCREEN PORTRAIT LAYOUT (< 768px) ================= */}
+      <div className="relative z-10 flex h-full w-full flex-col justify-between gap-2 px-2.5 pt-2.5 pb-3 md:hidden">
+        {/* Clean Single Top Bar (no duplicate headers) */}
+        <div className="shrink-0 flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-full border border-cyan-300/50 bg-[#041833]/85 px-3 py-1.5 text-xs font-black text-amber-200 shadow-lg"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Каталог</span>
+          </Link>
+
+          <span className="truncate text-sm font-black uppercase tracking-wider text-amber-300 drop-shadow">
+            ATLANTIS THUNDER
+          </span>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSoundOn((v) => !v)}
+              aria-label="Звук"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-cyan-300/45 bg-[#041833]/85 text-amber-200 cursor-pointer"
+            >
+              {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-rose-400" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRulesOpen(true)}
+              aria-label="Правила игры"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-cyan-300/45 bg-[#041833]/85 text-amber-200 cursor-pointer"
+            >
+              <Info className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Status / Free Spins Pill */}
+        {(fsActive || bannerMsg) && (
+          <div className="shrink-0 flex flex-col items-center gap-1">
+            {fsActive && (
+              <div className="inline-flex items-center gap-2 rounded-full border border-cyan-300/75 bg-[#041a38]/95 px-3 py-1 text-[11px] font-black text-cyan-200 shadow-lg">
+                <span className="text-amber-300">FS: {fsRemaining}</span>
+                <span>•</span>
+                <span className="text-emerald-300">{formatMoney(fsTotalWin)}</span>
+              </div>
+            )}
+            {bannerMsg && (
+              <div className="max-w-full truncate rounded-full border border-amber-400/70 bg-[#051833]/95 px-3 py-1 text-[11px] font-black text-amber-200 shadow-lg">
+                {bannerMsg}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Full-Width 6-Reel 3x4x5x5x4x3 Grid */}
+        <div className="flex flex-1 min-h-0 w-full items-center justify-center">
+          <div className="relative aspect-[6/4.85] max-h-full w-full overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#06224a]/92 via-[#041736]/92 to-[#030f24]/95 p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.85),inset_0_0_28px_rgba(6,182,212,0.22)]">
+            <div className="grid h-full w-full grid-cols-6 items-center gap-1">
+              {COL_HEIGHTS.map((heightCount, colIdx) => {
+                const isColSpinning = spinningCols[colIdx];
+                const isColBouncing = bouncingCols[colIdx];
+                return (
+                  <div
+                    key={`mob-at-${colIdx}`}
+                    className={`flex h-full flex-col justify-center gap-0.5 overflow-hidden rounded-lg bg-black/25 px-0.5 ${
+                      isColSpinning
+                        ? "animate-reel-spin"
+                        : isColBouncing
+                        ? "animate-reel-stop-bounce"
+                        : ""
+                    }`}
+                  >
+                    {Array.from({ length: heightCount }).map((_, rowIdx) => {
+                      const sym = grid[colIdx][rowIdx];
+                      const isWin = winningCells.has(`${colIdx}-${rowIdx}`);
+                      return (
+                        <div
+                          key={rowIdx}
+                          style={{ height: `${100 / 5}%` }}
+                          className="flex w-full items-center justify-center p-0.5"
+                        >
+                          <AtlantisSymbolGraphic id={sym} isWin={isWin} />
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Ergonomic Thumb-Friendly Bottom Dock */}
+        <div className="shrink-0 space-y-2 rounded-2xl border border-cyan-300/40 bg-gradient-to-b from-[#071f42]/95 to-[#031026]/95 p-2.5 shadow-[0_-8px_28px_rgba(0,0,0,0.75)]">
+          {/* Balance, Bet (-/+), Win */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="leading-tight">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-cyan-200/75">
+                БАЛАНС
+              </p>
+              <p className="text-sm font-black tabular-nums text-amber-300">
+                {formatMoney(balance)}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isSpinning || fsActive || betIndex <= 0}
+                onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
+                aria-label="Уменьшить ставку"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/50 bg-black/45 text-amber-200 active:scale-95 disabled:opacity-35 cursor-pointer"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <div className="min-w-[74px] text-center leading-tight">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-cyan-200/75">
+                  СТАВКА
+                </p>
+                <p className="text-sm font-black tabular-nums text-white">
+                  {formatMoney(currentBet)}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isSpinning || fsActive || betIndex >= betSteps.length - 1}
+                onClick={() => setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))}
+                aria-label="Увеличить ставку"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/50 bg-black/45 text-amber-200 active:scale-95 disabled:opacity-35 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Primary Controls: HYPER BONUS, TURBO, Large SPIN (68px), AUTO */}
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={!canOpenHyper}
+              onClick={() => setHyperBonusOpen(true)}
+              className="flex h-11 flex-1 items-center justify-center gap-1 rounded-xl border border-amber-300/70 bg-gradient-to-r from-amber-500/30 to-cyan-500/25 px-2 text-[10px] font-black uppercase tracking-wider text-amber-200 active:scale-95 disabled:opacity-40 cursor-pointer"
+            >
+              <Zap className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span className="truncate">БОНУС</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTurbo((v) => !v)}
+              className={`flex h-11 flex-1 items-center justify-center rounded-xl border text-[11px] font-black uppercase tracking-wider active:scale-95 cursor-pointer ${
+                turbo
+                  ? "border-amber-300 bg-amber-400 text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.65)]"
+                  : "border-cyan-300/40 bg-black/45 text-cyan-100"
+              }`}
+            >
+              TURBO
+            </button>
+
+            <button
+              type="button"
+              disabled={isSpinning}
+              onClick={() => runSpin()}
+              aria-label="Крутить"
+              className="relative flex h-[68px] w-[68px] min-h-[68px] min-w-[68px] shrink-0 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-65 cursor-pointer drop-shadow-[0_0_20px_rgba(251,191,36,0.65)]"
+            >
+              <img
+                src="/buttons/btn_spin.png"
+                alt="SPIN"
+                className="h-full w-full object-contain pointer-events-none select-none"
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAutoSpin((v) => !v)}
+              className={`flex h-11 flex-1 items-center justify-center rounded-xl border text-[11px] font-black uppercase tracking-wider active:scale-95 cursor-pointer ${
+                autoSpin
+                  ? "border-rose-300 bg-rose-600 text-white shadow-[0_0_16px_rgba(244,63,94,0.65)]"
+                  : "border-cyan-300/40 bg-black/45 text-cyan-100"
+              }`}
+            >
+              {autoSpin ? "СТОП" : "АВТО"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ================= DESKTOP UNIFIED CABINET (>= 768px) ================= */}
+      <div className="relative z-10 hidden md:block aspect-[1024/1012] w-full max-w-[min(100vw,calc(100dvh*1024/1012))] overflow-hidden">
         {/* Clean Atlantis Underwater Frame & Integrated Bottom Panel */}
         <img
           src="/backgrounds/atlantis-thunder-scene.webp"

@@ -6,11 +6,16 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  Info,
+  Minus,
+  Plus,
+  RotateCw,
   Sparkles,
   Trophy,
   Volume2,
   VolumeX,
   X,
+  Zap,
 } from "lucide-react";
 import type { GameItem } from "@/data/games";
 import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
@@ -969,12 +974,13 @@ export default function PharaohRichesSlot({ game }: { game: GameItem }) {
   };
 
   return (
-    <div className="relative flex h-dvh max-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-[#1a0d05] select-none">
-      {/* Seamless Full-Viewport Desert Backdrop (eliminates black margins) */}
+    <div className="relative flex h-dvh max-h-dvh w-full flex-col justify-between overflow-hidden bg-[#1a0d05] select-none">
+      {/* Crisp Full-Viewport Egyptian Desert Background (zero blurred/empty bands) */}
       <div
-        className="pointer-events-none fixed inset-0 bg-cover bg-center scale-105 blur-[6px] brightness-[0.65]"
+        className="pointer-events-none fixed inset-0 h-dvh w-full bg-cover bg-center brightness-[0.78] md:brightness-[0.72]"
         style={{ backgroundImage: "url('/backgrounds/pharaoh-riches-scene.webp')" }}
       />
+      <div className="pointer-events-none fixed inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/75 md:hidden" />
 
       {/* Top Floating Bar: Catalog + Balance / Currency / Sound (never overlaps cabinet) */}
       <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-2.5 py-2 sm:px-4">
@@ -1073,9 +1079,257 @@ export default function PharaohRichesSlot({ game }: { game: GameItem }) {
         </div>
       </div>
 
-      {/* Main Responsive 16:9 Pharaoh Riches Cabinet (strictly fits 100vw × 100dvh) */}
+      {/* ================= MOBILE FULL-SCREEN PORTRAIT LAYOUT (< 768px) ================= */}
+      <div className="relative z-10 flex h-full w-full flex-col justify-between gap-2 px-2.5 pt-12 pb-3 md:hidden">
+        {/* Live Jackpots Row (GRAND / MAJOR / MINOR / MINI) */}
+        <div className="shrink-0 grid grid-cols-4 gap-1.5">
+          {(
+            [
+              { tier: "GRAND", bg: "from-red-900/95 to-red-950/95 border-amber-400/70 text-amber-200" },
+              { tier: "MAJOR", bg: "from-purple-900/95 to-purple-950/95 border-fuchsia-400/70 text-fuchsia-200" },
+              { tier: "MINOR", bg: "from-blue-900/95 to-indigo-950/95 border-sky-400/70 text-sky-200" },
+              { tier: "MINI", bg: "from-emerald-900/95 to-teal-950/95 border-emerald-400/70 text-emerald-200" },
+            ] as { tier: JackpotTier; bg: string }[]
+          ).map(({ tier, bg }) => (
+            <div
+              key={`mob-jp-${tier}`}
+              className={`flex flex-col items-center justify-center rounded-xl border bg-gradient-to-b px-1 py-1 text-center shadow-md ${bg}`}
+            >
+              <span className="text-[8px] font-black uppercase tracking-wider opacity-90">
+                {tier}
+              </span>
+              <span className="w-full truncate text-[10px] font-black tabular-nums leading-tight">
+                {formatMoney(jackpots[tier], currencyInfo.symbol)}
+              </span>
+            </div>
+          ))}
+        </div>
+
+        {/* Active Bonus / Status Banner */}
+        {(freeGamesActive || holdSpinActive || statusBanner) && (
+          <div className="shrink-0 flex justify-center">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-amber-300/80 bg-[#2c1204]/95 px-3 py-1 text-[11px] font-black text-amber-200 shadow-lg">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span className="truncate">
+                {holdSpinActive
+                  ? `JACKPOT MANIA • РЕСПИНЫ: ${holdRespinsLeft}`
+                  : freeGamesActive
+                  ? `FREE GAMES: ${freeGamesRemaining}/${freeGamesTotal} • ${formatMoney(freeGamesWin, currencyInfo.symbol)}`
+                  : statusBanner}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {/* Center Full-Width 5x3 Reel Grid */}
+        <div className="flex flex-1 min-h-0 w-full items-center justify-center">
+          <div className="relative aspect-[5/3.35] max-h-full w-full overflow-hidden rounded-2xl border-2 border-amber-400/80 bg-gradient-to-b from-[#2a0f47]/95 via-[#1c0a33]/95 to-[#140726]/95 p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.85),inset_0_0_30px_rgba(0,0,0,0.75)]">
+            <div className="grid h-full w-full grid-cols-5 gap-1 overflow-hidden">
+              {grid.map((column, colIdx) => {
+                const isColSpinning = spinningCols[colIdx];
+                const isColBouncing = bouncingCols[colIdx];
+                const bufferSyms = spinBuffer[colIdx] ?? REGULAR_SYMS.slice(0, ROWS);
+                const stripSyms = [...bufferSyms, ...bufferSyms];
+
+                return (
+                  <div
+                    key={`mob-pr-col-${colIdx}`}
+                    className="relative h-full w-full overflow-hidden rounded-lg bg-black/25"
+                  >
+                    {isColSpinning ? (
+                      <div
+                        className={`grid h-[200%] w-full grid-rows-6 will-change-transform ${
+                          turboMode
+                            ? "animate-olympus-strip-turbo"
+                            : "animate-olympus-strip"
+                        }`}
+                      >
+                        {stripSyms.map((sym, sIdx) => (
+                          <div
+                            key={`mob-pr-strip-${colIdx}-${sIdx}`}
+                            className="flex h-full w-full items-center justify-center p-0.5"
+                          >
+                            <img
+                              src={sym.imageSrc}
+                              alt={sym.label}
+                              draggable={false}
+                              className="h-[88%] w-[88%] object-contain"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div
+                        className={`grid h-full w-full grid-rows-3 ${
+                          isColBouncing ? "animate-reel-stop-bounce" : ""
+                        }`}
+                      >
+                        {column.slice(0, ROWS).map((cell, rowIdx) => {
+                          const key = `${colIdx}-${rowIdx}`;
+                          const isWin = winningCells.has(key);
+                          const isOrb = cell.symbol.kind === "orb";
+
+                          return (
+                            <div
+                              key={`mob-${cell.uid}`}
+                              className={`relative flex h-full w-full items-center justify-center p-0.5 ${
+                                isWin ? "animate-win-cell z-10" : ""
+                              }`}
+                            >
+                              <img
+                                src={cell.symbol.imageSrc}
+                                alt={cell.symbol.label}
+                                draggable={false}
+                                className={`h-[88%] w-[88%] object-contain pointer-events-none select-none ${
+                                  isWin
+                                    ? "drop-shadow-[0_0_12px_rgba(251,191,36,0.95)]"
+                                    : isOrb
+                                    ? "drop-shadow-[0_0_10px_rgba(56,189,248,0.85)]"
+                                    : ""
+                                }`}
+                              />
+                              {isOrb && cell.orbPrize && (
+                                <span className="pointer-events-none absolute rounded bg-black/80 px-1 py-0.5 text-[9px] font-black tabular-nums text-amber-300 border border-cyan-300/60 leading-none">
+                                  {cell.orbPrize.jackpot
+                                    ? cell.orbPrize.jackpot
+                                    : formatMoney(
+                                        round2(bet * cell.orbPrize.multiplier),
+                                        currencyInfo.symbol
+                                      )}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Ergonomic Thumb-Friendly Mobile Bottom Control Dock */}
+        <div className="shrink-0 space-y-2 rounded-2xl border border-amber-400/45 bg-gradient-to-b from-[#2b1306]/95 to-[#160802]/95 p-2.5 shadow-[0_-8px_30px_rgba(0,0,0,0.75)]">
+          {/* Bet & Win Row */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isSpinning || freeGamesActive || holdSpinActive || safeBetIndex === 0}
+                onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
+                aria-label="Уменьшить ставку"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/50 bg-black/50 text-amber-200 active:scale-95 disabled:opacity-35 cursor-pointer"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <div className="min-w-[82px] text-center leading-tight">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-amber-200/75">
+                  СТАВКА
+                </p>
+                <p className="text-sm font-black tabular-nums text-white">
+                  {bet.toLocaleString("ru-RU", {
+                    minimumFractionDigits: bet < 10 ? 2 : 0,
+                    maximumFractionDigits: 2,
+                  })}{" "}
+                  {currencyInfo.symbol}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={
+                  isSpinning ||
+                  freeGamesActive ||
+                  holdSpinActive ||
+                  safeBetIndex === betSteps.length - 1
+                }
+                onClick={() => setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))}
+                aria-label="Увеличить ставку"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/50 bg-black/50 text-amber-200 active:scale-95 disabled:opacity-35 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="text-right leading-tight">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-amber-200/75">
+                ВЫИГРЫШ
+              </p>
+              <p className="text-sm font-black tabular-nums text-amber-300">
+                {lastWin.toLocaleString("ru-RU", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                {currencyInfo.symbol}
+              </p>
+            </div>
+          </div>
+
+          {/* Primary Action Buttons: i, TURBO, Large Green SPIN (68px), OTO. */}
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setShowRules(true)}
+              aria-label="Правила игры"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-400/55 bg-gradient-to-b from-amber-500/25 to-amber-900/40 text-amber-200 active:scale-95 cursor-pointer"
+            >
+              <Info className="h-5 w-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTurboMode((v) => !v)}
+              className={`flex h-11 flex-1 items-center justify-center gap-1 rounded-xl border text-xs font-black uppercase tracking-wider active:scale-95 cursor-pointer ${
+                turboMode
+                  ? "border-amber-300 bg-amber-400 text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.65)]"
+                  : "border-amber-400/45 bg-black/45 text-amber-200"
+              }`}
+            >
+              <Zap className="h-3.5 w-3.5" />
+              <span>TURBO</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={
+                (isSpinning && !autoSpin) ||
+                freeGamesPickerOpen ||
+                fgSummaryWin !== null ||
+                holdTotalWin !== null
+              }
+              onClick={handleMainSpinButton}
+              aria-label={autoSpin ? "Остановить автоигру" : "Вращать"}
+              className={`flex h-[68px] w-[68px] min-h-[68px] min-w-[68px] shrink-0 items-center justify-center rounded-full border-[3px] shadow-[0_0_24px_rgba(34,197,94,0.65)] transition active:scale-95 cursor-pointer ${
+                autoSpin
+                  ? "border-rose-300 bg-gradient-to-b from-rose-500 to-red-700 text-white"
+                  : "border-amber-300 bg-gradient-to-b from-emerald-400 via-green-500 to-emerald-700 text-white"
+              }`}
+            >
+              <RotateCw
+                className={`h-8 w-8 stroke-[2.8] ${isSpinning ? "animate-spin" : ""}`}
+              />
+            </button>
+
+            <button
+              type="button"
+              disabled={freeGamesActive || holdSpinActive}
+              onClick={() => setAutoSpin((v) => !v)}
+              className={`flex h-11 flex-1 items-center justify-center rounded-xl border text-xs font-black uppercase tracking-wider active:scale-95 disabled:opacity-40 cursor-pointer ${
+                autoSpin
+                  ? "border-rose-300 bg-rose-600 text-white shadow-[0_0_16px_rgba(244,63,94,0.65)]"
+                  : "border-amber-400/45 bg-black/45 text-amber-200"
+              }`}
+            >
+              {autoSpin ? "СТОП" : "OTO."}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ================= DESKTOP 16:9 INTEGRATED CABINET (>= 768px) ================= */}
       <div
-        className="relative z-10 flex h-full w-full items-center justify-center pt-10 sm:pt-9 pb-1 px-1 sm:px-2"
+        className="relative z-10 hidden md:flex h-full w-full items-center justify-center pt-9 pb-1 px-2"
         style={{ containerType: "size" }}
       >
         <div

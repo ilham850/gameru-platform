@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, X, VolumeX } from "lucide-react";
+import { ArrowLeft, Info, Minus, Plus, Volume2, VolumeX, X, Zap } from "lucide-react";
 import { type GameItem, type SlotSymbol } from "@/data/games";
 import { useCasino } from "@/context/CasinoContext";
 
@@ -303,16 +303,17 @@ export default function CosmicCubesSlot({ game }: { game: GameItem }) {
   }, [isSpinning, handleSpin, rulesOpen]);
 
   return (
-    <div className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-x-clip text-slate-100 select-none">
-      {/* Full-Viewport Seamless Cosmic Background Layer (zero black bars on mobile or desktop) */}
+    <div className="relative flex h-dvh max-h-dvh w-full flex-col items-center justify-between md:justify-center overflow-hidden text-slate-100 select-none">
+      {/* Crisp Full-Viewport Cosmic Background Layer (zero blurred/empty bands) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat scale-105 brightness-75"
+        className="pointer-events-none fixed inset-0 z-0 h-dvh w-full bg-cover bg-center bg-no-repeat brightness-95 md:brightness-75"
         style={{ backgroundImage: "url('/backgrounds/cosmic-cubes-scene.webp')" }}
       />
+      <div className="pointer-events-none fixed inset-0 z-0 bg-gradient-to-b from-[#04081a]/60 via-transparent to-[#040714]/85 md:hidden" />
 
-      {/* Minimal Floating Top-Left "← Каталог" + Optional Win Toast */}
-      <div className="pointer-events-none fixed inset-x-0 top-2 z-30 flex items-center justify-between gap-2 px-2.5 sm:px-4">
+      {/* Desktop Floating Top-Left "← Каталог" + Optional Win Toast */}
+      <div className="pointer-events-none fixed inset-x-0 top-2 z-30 hidden md:flex items-center justify-between gap-2 px-4">
         <Link
           href="/"
           className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/45 bg-black/55 px-3 text-xs font-extrabold text-amber-200 transition hover:border-amber-300 hover:bg-black/75"
@@ -328,8 +329,191 @@ export default function CosmicCubesSlot({ game }: { game: GameItem }) {
         )}
       </div>
 
-      {/* Main Borderless Integrated COSMIC CUBES Cabinet */}
-      <div className="relative z-10 aspect-[1024/571] w-full max-w-[min(100vw,calc(100dvh*1024/571))] overflow-hidden">
+      {/* ================= MOBILE FULL-SCREEN PORTRAIT LAYOUT (< 768px) ================= */}
+      <div className="relative z-10 flex h-full w-full flex-col justify-between gap-2 px-2.5 pt-2.5 pb-3 md:hidden">
+        {/* Clean Single Top Bar */}
+        <div className="shrink-0 flex items-center justify-between gap-2">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 rounded-full border border-indigo-300/50 bg-[#080d24]/85 px-3 py-1.5 text-xs font-black text-amber-200 shadow-lg"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Каталог</span>
+          </Link>
+
+          <span className="truncate text-sm font-black uppercase tracking-wider text-amber-300 drop-shadow">
+            COSMIC CUBES
+          </span>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSoundOn((v) => !v)}
+              aria-label="Звук"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-indigo-300/45 bg-[#080d24]/85 text-amber-200 cursor-pointer"
+            >
+              {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-rose-400" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setRulesOpen(true)}
+              aria-label="Правила игры"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-indigo-300/45 bg-[#080d24]/85 text-amber-200 cursor-pointer"
+            >
+              <Info className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Win Status Pill */}
+        {toastMsg && (
+          <div className="shrink-0 flex justify-center">
+            <span className="max-w-full truncate rounded-full border border-amber-400/70 bg-black/80 px-3.5 py-1 text-[11px] font-black text-amber-300 shadow-lg">
+              {toastMsg}
+            </span>
+          </div>
+        )}
+
+        {/* Full-Width 5x3 Cosmic Reel Grid */}
+        <div className="flex flex-1 min-h-0 w-full items-center justify-center">
+          <div className="relative aspect-[5/3.4] max-h-full w-full overflow-hidden rounded-2xl border-2 border-amber-400/75 bg-gradient-to-b from-[#070c22]/92 via-[#090f2b]/92 to-[#050817]/95 p-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.88),inset_0_0_28px_rgba(99,102,241,0.28)]">
+            <div className="grid h-full w-full grid-cols-5 gap-1">
+              {[0, 1, 2, 3, 4].map((colIdx) => {
+                const isColSpinning = spinningReels[colIdx];
+                const isColBouncing = bouncingReels[colIdx];
+                return (
+                  <div
+                    key={`mob-cc-${colIdx}`}
+                    className={`grid h-full grid-rows-3 items-center justify-items-center overflow-hidden rounded-lg bg-black/30 ${
+                      isColSpinning
+                        ? "animate-reel-spin"
+                        : isColBouncing
+                        ? "animate-reel-stop-bounce"
+                        : ""
+                    }`}
+                  >
+                    {[0, 1, 2].map((rowIdx) => {
+                      const sym = grid[colIdx][rowIdx];
+                      const isWin = winningCells.has(`${colIdx}-${rowIdx}`);
+                      return (
+                        <div
+                          key={rowIdx}
+                          className="flex h-full w-full items-center justify-center p-1"
+                        >
+                          {sym.imageSrc ? (
+                            <img
+                              src={sym.imageSrc}
+                              alt={sym.label}
+                              decoding="async"
+                              draggable={false}
+                              className={`h-[88%] w-[88%] object-contain pointer-events-none select-none transition-transform duration-200 ${
+                                isWin
+                                  ? "scale-110 drop-shadow-[0_0_16px_rgba(251,191,36,0.95)]"
+                                  : "drop-shadow-[0_3px_8px_rgba(0,0,0,0.85)]"
+                              }`}
+                            />
+                          ) : (
+                            <span className="text-2xl">{sym.icon}</span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Ergonomic Thumb-Friendly Bottom Dock */}
+        <div className="shrink-0 space-y-2 rounded-2xl border border-indigo-300/40 bg-gradient-to-b from-[#0d1433]/95 to-[#06091a]/95 p-2.5 shadow-[0_-8px_28px_rgba(0,0,0,0.78)]">
+          {/* Balance & Bet (-/+) */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="leading-tight">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-indigo-200/75">
+                БАЛАНС
+              </p>
+              <p className="text-sm font-black tabular-nums text-amber-300">
+                {formatMoney(balance)}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                disabled={isSpinning || betIndex <= 0}
+                onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
+                aria-label="Уменьшить ставку"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/50 bg-black/50 text-amber-200 active:scale-95 disabled:opacity-35 cursor-pointer"
+              >
+                <Minus className="h-4 w-4" />
+              </button>
+              <div className="min-w-[78px] text-center leading-tight">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-indigo-200/75">
+                  СТАВКА
+                </p>
+                <p className="text-sm font-black tabular-nums text-white">
+                  {formatMoney(currentBet)}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isSpinning || betIndex >= betSteps.length - 1}
+                onClick={() => setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))}
+                aria-label="Увеличить ставку"
+                className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/50 bg-black/50 text-amber-200 active:scale-95 disabled:opacity-35 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Primary Actions: TURBO, Large SPIN (68px), AUTO */}
+          <div className="flex items-center justify-between gap-2.5">
+            <button
+              type="button"
+              onClick={() => setTurbo((v) => !v)}
+              className={`flex h-11 flex-1 items-center justify-center gap-1 rounded-xl border text-xs font-black uppercase tracking-wider active:scale-95 cursor-pointer ${
+                turbo
+                  ? "border-amber-300 bg-amber-400 text-slate-950 shadow-[0_0_16px_rgba(251,191,36,0.65)]"
+                  : "border-indigo-300/40 bg-black/45 text-indigo-100"
+              }`}
+            >
+              <Zap className="h-3.5 w-3.5" />
+              <span>TURBO</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={isSpinning}
+              onClick={handleSpin}
+              aria-label="Крутить"
+              className="relative flex h-[68px] w-[68px] min-h-[68px] min-w-[68px] shrink-0 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-65 cursor-pointer drop-shadow-[0_0_20px_rgba(251,191,36,0.65)]"
+            >
+              <img
+                src="/buttons/btn_spin.png"
+                alt="SPIN"
+                className="h-full w-full object-contain pointer-events-none select-none"
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAutoSpin((v) => !v)}
+              className={`flex h-11 flex-1 items-center justify-center rounded-xl border text-xs font-black uppercase tracking-wider active:scale-95 cursor-pointer ${
+                autoSpin
+                  ? "border-rose-300 bg-rose-600 text-white shadow-[0_0_16px_rgba(244,63,94,0.65)]"
+                  : "border-indigo-300/40 bg-black/45 text-indigo-100"
+              }`}
+            >
+              {autoSpin ? "СТОП" : "АВТО"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ================= DESKTOP INTEGRATED CABINET (>= 768px) ================= */}
+      <div className="relative z-10 hidden md:block aspect-[1024/571] w-full max-w-[min(100vw,calc(100dvh*1024/571))] overflow-hidden">
         <img
           src="/backgrounds/cosmic-cubes-scene.webp"
           alt="COSMIC CUBES"
@@ -509,9 +693,9 @@ export default function CosmicCubesSlot({ game }: { game: GameItem }) {
         />
       </div>
 
-      {/* Subtle Win / Status Line below cabinet */}
+      {/* Subtle Win / Status Line below cabinet on desktop */}
       {lastWin > 0 && (
-        <p className="mt-2 text-xs sm:text-sm font-black text-amber-300">
+        <p className="hidden md:block mt-2 text-xs sm:text-sm font-black text-amber-300">
           Последний выигрыш: +{formatMoney(lastWin)}
         </p>
       )}
