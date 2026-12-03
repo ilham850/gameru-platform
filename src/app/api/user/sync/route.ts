@@ -173,6 +173,8 @@ export async function POST(request: Request) {
       currency?: AdminCurrency;
       depositCurrency?: AdminCurrency;
       balanceRub?: number;
+      balanceDeltaRub?: number;
+      lastServerUpdatedAt?: number;
       points?: number;
       wheelLastSpinTs?: number;
       confirmedDepositsCount?: number;
@@ -190,7 +192,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false, error: "Missing userId" }, { status: 400 });
     }
 
-    // Check existing persisted record first so unhydrated default state NEVER wipes a saved account
+    // Check existing persisted record first (DB is the single source of truth)
     const existingCloud = await loadPersistedUser({ userId, username, email });
 
     const store = readAdminStore();
@@ -204,6 +206,26 @@ export async function POST(request: Request) {
     const existingAdmin = buildAccountFromAdminUser(user);
     const baseline = existingCloud ?? existingAdmin;
 
+    const hasAtomicDelta =
+      typeof body.balanceDeltaRub === "number" &&
+      Number.isFinite(body.balanceDeltaRub) &&
+      body.balanceDeltaRub !== 0;
+
+    // Protect DB from stale full-snapshot overwrites by another idle device
+    if (
+      !hasAtomicDelta &&
+      typeof body.lastServerUpdatedAt === "number" &&
+      body.lastServerUpdatedAt > 0 &&
+      baseline.updatedAt > body.lastServerUpdatedAt
+    ) {
+      return NextResponse.json({
+        ok: true,
+        staleRejected: true,
+        account: baseline,
+        promoFs: baseline.promoFs,
+      });
+    }
+
     const incomingCurrency: AdminCurrency =
       body.currency === "RUB" || body.currency === "USD" || body.currency === "AZN"
         ? body.currency
@@ -216,6 +238,13 @@ export async function POST(request: Request) {
         ? body.depositCurrency
         : baseline.depositCurrency;
 
+    // Apply atomic delta directly on top of authoritative DB balance so PC & Mobile never overwrite each other
+    const nextBalanceRub = hasAtomicDelta
+      ? Math.max(0, round2(baseline.balanceRub + body.balanceDeltaRub!))
+      : typeof body.balanceRub === "number" && Number.isFinite(body.balanceRub)
+      ? Math.max(0, round2(body.balanceRub))
+      : baseline.balanceRub;
+
     const candidate: PersistedUserAccount = {
       id: existingCloud?.id || user.id || userId,
       username: username || baseline.username,
@@ -223,10 +252,7 @@ export async function POST(request: Request) {
       telegramId: baseline.telegramId,
       currency: incomingCurrency,
       depositCurrency: incomingDepositCurrency,
-      balanceRub:
-        typeof body.balanceRub === "number" && Number.isFinite(body.balanceRub)
-          ? Math.max(0, round2(body.balanceRub))
-          : baseline.balanceRub,
+      balanceRub: nextBalanceRub,
       points:
         typeof body.points === "number" && Number.isFinite(body.points)
           ? Math.max(0, Math.floor(body.points))
@@ -253,7 +279,7 @@ export async function POST(request: Request) {
             ? { ...body.promoFs, updatedAt: new Date().toISOString() }
             : null
           : baseline.promoFs,
-      updatedAt: Date.now(),
+      updatedAt: Math.max(Date.now(), (baseline.updatedAt || 0) + 1),
     };
 
     // Guard: reject accidental zero-state overwrite unless explicitly forced by real user action

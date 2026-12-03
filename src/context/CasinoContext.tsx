@@ -402,6 +402,9 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [promoFs, setPromoFs] = useState<PromoFreeSpinsState | null>(null);
   const hydratedRef = useRef<boolean>(false);
   const serverAccountLoadedRef = useRef<string | null>(null);
+  const lastServerUpdatedAtRef = useRef<number>(0);
+  const pendingBalanceDeltaRubRef = useRef<number>(0);
+  const suppressNextPostRef = useRef<boolean>(false);
   const syncPostTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastBetTsRef = React.useRef<number>(0);
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
@@ -664,32 +667,81 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    if (suppressNextPostRef.current) {
+      suppressNextPostRef.current = false;
+      return;
+    }
+
     if (syncPostTimerRef.current) {
       clearTimeout(syncPostTimerRef.current);
     }
 
-    syncPostTimerRef.current = setTimeout(() => {
-      fetch("/api/user/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        keepalive: true,
-        body: JSON.stringify({
-          userId: user.id,
-          username: user.username,
-          email: user.email,
-          currency,
-          depositCurrency,
-          balanceRub,
-          points,
-          wheelLastSpinTs,
-          confirmedDepositsCount,
-          wagerState,
-          userBonuses,
-          promoFs,
-          force: true,
-        }),
-      }).catch(() => {});
-    }, 350);
+    syncPostTimerRef.current = setTimeout(async () => {
+      const deltaToFlush = pendingBalanceDeltaRubRef.current;
+      pendingBalanceDeltaRubRef.current = 0;
+
+      try {
+        const res = await fetch("/api/user/sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify({
+            userId: user.id,
+            username: user.username,
+            email: user.email,
+            currency,
+            depositCurrency,
+            balanceRub,
+            balanceDeltaRub: deltaToFlush !== 0 ? deltaToFlush : undefined,
+            lastServerUpdatedAt: lastServerUpdatedAtRef.current,
+            points,
+            wheelLastSpinTs,
+            confirmedDepositsCount,
+            wagerState,
+            userBonuses,
+            promoFs,
+            force: deltaToFlush !== 0,
+          }),
+        });
+        if (!res.ok) {
+          // Re-queue unsent delta on network error
+          pendingBalanceDeltaRubRef.current = Number(
+            (pendingBalanceDeltaRubRef.current + deltaToFlush).toFixed(2)
+          );
+          return;
+        }
+        const json = (await res.json()) as {
+          ok?: boolean;
+          staleRejected?: boolean;
+          account?: {
+            id: string;
+            balanceRub: number;
+            updatedAt?: number;
+          } | null;
+        };
+        if (json.ok && json.account) {
+          if (json.account.updatedAt) {
+            lastServerUpdatedAtRef.current = Math.max(
+              lastServerUpdatedAtRef.current,
+              json.account.updatedAt
+            );
+          }
+          // If DB returned an authoritative merged/newer balance and no new local delta arrived, adopt it
+          if (
+            pendingBalanceDeltaRubRef.current === 0 &&
+            typeof json.account.balanceRub === "number" &&
+            Math.abs(json.account.balanceRub - balanceRub) > 0.009
+          ) {
+            suppressNextPostRef.current = true;
+            setBalanceRub(json.account.balanceRub);
+          }
+        }
+      } catch {
+        pendingBalanceDeltaRubRef.current = Number(
+          (pendingBalanceDeltaRubRef.current + deltaToFlush).toFixed(2)
+        );
+      }
+    }, 180);
 
     return () => {
       if (syncPostTimerRef.current) clearTimeout(syncPostTimerRef.current);
@@ -934,7 +986,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const addBalance = useCallback(
     (amountInCurrentCurrency: number) => {
       if (amountInCurrentCurrency <= 0) return;
-      const rubDelta = amountInCurrentCurrency / currencyInfo.rateFromRub;
+      const rubDelta = Number((amountInCurrentCurrency / currencyInfo.rateFromRub).toFixed(2));
+      pendingBalanceDeltaRubRef.current = Number(
+        (pendingBalanceDeltaRubRef.current + rubDelta).toFixed(2)
+      );
       setBalanceRub((prev) => {
         const nextRub = Number((prev + rubDelta).toFixed(2));
         // If wagering an active FS package, enforce maxTotalWinUsd ceiling ($20 for 20 FS, $30 for 50 FS)
@@ -1227,7 +1282,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     (amountInCurrentCurrency: number, source: "bet" | "withdraw" = "bet") => {
       if (isAccountBlocked) return false;
       if (amountInCurrentCurrency <= 0 || balance < amountInCurrentCurrency) return false;
-      const rubDelta = amountInCurrentCurrency / currencyInfo.rateFromRub;
+      const rubDelta = Number((amountInCurrentCurrency / currencyInfo.rateFromRub).toFixed(2));
+      pendingBalanceDeltaRubRef.current = Number(
+        (pendingBalanceDeltaRubRef.current - rubDelta).toFixed(2)
+      );
       setBalanceRub((prev) => Number(Math.max(0, prev - rubDelta).toFixed(2)));
 
       // Count real slot bets toward 100% deposit turnover AND active FS wager (15x / 30x)
@@ -1321,6 +1379,9 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         if (found.password !== password) {
           return { ok: false, error: "Неверный пароль. Попробуйте снова." };
         }
+        serverAccountLoadedRef.current = null;
+        lastServerUpdatedAtRef.current = 0;
+        pendingBalanceDeltaRubRef.current = 0;
         const resolvedId = found.id || generateUserId();
         setUser((prev) => ({
           ...prev,
@@ -1334,8 +1395,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
 
       const derivedName = cleanId.includes("@") ? cleanId.split("@")[0] : cleanId;
       const derivedEmail = cleanId.includes("@") ? cleanId : `${cleanId}@gameru.ru`;
+      serverAccountLoadedRef.current = null;
+      lastServerUpdatedAtRef.current = 0;
+      pendingBalanceDeltaRubRef.current = 0;
       const freshId = generateUserId();
-      setBalanceRub(0);
       setUser((prev) => ({
         ...prev,
         id: freshId,
@@ -1566,48 +1629,76 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         setIsAccountBlocked(Boolean(data.isBlocked));
         setAccountBlockReason(data.blockReason ?? null);
 
-        // Initial hydration from persistent server DB for this user (survives Vercel deploys & device switches)
-        if (serverAccountLoadedRef.current !== user.id) {
-          const srv = data.account;
-          if (srv) {
-            if (srv.id && srv.id !== user.id) {
-              setUser((prev) => ({ ...prev, id: srv.id }));
-              serverAccountLoadedRef.current = srv.id;
-            } else {
-              serverAccountLoadedRef.current = user.id;
-            }
+        // Real-time hydration & cross-device sync from persistent DB (PC <-> Mobile)
+        const srv = data.account;
+        const isFirstLoad = serverAccountLoadedRef.current !== user.id;
+        const srvUpdatedAt = Number(srv?.updatedAt) || 0;
+        const hasNewerServerState = srv && srvUpdatedAt > lastServerUpdatedAtRef.current;
 
-            if (typeof srv.balanceRub === "number" && Number.isFinite(srv.balanceRub)) {
-              setBalanceRub((prev) => (prev === 0 && srv.balanceRub > 0 ? srv.balanceRub : prev));
-            }
-            if (srv.currency && srv.currency in CURRENCIES) {
-              setCurrencyState(srv.currency);
-            }
-            if (srv.depositCurrency && srv.depositCurrency in CURRENCIES) {
-              setDepositCurrencyState(srv.depositCurrency);
-            }
-            if (typeof srv.points === "number" && srv.points > 0) {
-              setPoints((prev) => Math.max(prev, srv.points));
-            }
-            if (typeof srv.wheelLastSpinTs === "number" && srv.wheelLastSpinTs > 0) {
-              setWheelLastSpinTsState((prev) => Math.max(prev, srv.wheelLastSpinTs));
-            }
-            if (typeof srv.confirmedDepositsCount === "number" && srv.confirmedDepositsCount > 0) {
-              setConfirmedDepositsCount((prev) => Math.max(prev, srv.confirmedDepositsCount));
-            }
-            if (srv.wagerState && srv.wagerState.depositTotal > 0) {
-              setWagerState((prev) =>
-                prev.depositTotal <= 0 ? srv.wagerState! : prev
-              );
-            }
-            if (Array.isArray(srv.userBonuses) && srv.userBonuses.length > 0) {
-              setUserBonuses((prev) =>
-                prev.length === 0 ? srv.userBonuses! : prev
-              );
-            }
+        if (srv && (isFirstLoad || hasNewerServerState)) {
+          suppressNextPostRef.current = true;
+          lastServerUpdatedAtRef.current = Math.max(
+            lastServerUpdatedAtRef.current,
+            srvUpdatedAt || Date.now()
+          );
+
+          // Unify permanent user_id across devices (Mobile <-> PC)
+          if (srv.id && srv.id !== user.id) {
+            setUser((prev) => ({ ...prev, id: srv.id }));
+            setAccounts((prev) =>
+              prev.map((a) =>
+                a.username.toLowerCase() === user.username.toLowerCase() ||
+                (user.email && a.email.toLowerCase() === user.email.toLowerCase())
+                  ? { ...a, id: srv.id }
+                  : a
+              )
+            );
+            serverAccountLoadedRef.current = srv.id;
           } else {
             serverAccountLoadedRef.current = user.id;
           }
+
+          // Authoritative DB balance sync (skip only if a local bet/win delta is currently in flight)
+          if (
+            pendingBalanceDeltaRubRef.current === 0 &&
+            typeof srv.balanceRub === "number" &&
+            Number.isFinite(srv.balanceRub)
+          ) {
+            if (isFirstLoad) {
+              if (srv.balanceRub > 0 || srvUpdatedAt > 0) {
+                setBalanceRub(srv.balanceRub);
+              }
+            } else {
+              setBalanceRub(srv.balanceRub);
+            }
+          }
+
+          if (srv.currency && srv.currency in CURRENCIES) {
+            setCurrencyState(srv.currency);
+          }
+          if (srv.depositCurrency && srv.depositCurrency in CURRENCIES) {
+            setDepositCurrencyState(srv.depositCurrency);
+          }
+          if (typeof srv.points === "number" && Number.isFinite(srv.points)) {
+            setPoints((prev) => (isFirstLoad ? Math.max(prev, srv.points) : srv.points));
+          }
+          if (typeof srv.wheelLastSpinTs === "number" && srv.wheelLastSpinTs > 0) {
+            setWheelLastSpinTsState((prev) => Math.max(prev, srv.wheelLastSpinTs));
+          }
+          if (typeof srv.confirmedDepositsCount === "number" && srv.confirmedDepositsCount > 0) {
+            setConfirmedDepositsCount((prev) => Math.max(prev, srv.confirmedDepositsCount));
+          }
+          if (srv.wagerState && srv.wagerState.depositTotal > 0) {
+            setWagerState(srv.wagerState);
+          }
+          if (Array.isArray(srv.userBonuses) && srv.userBonuses.length > 0) {
+            setUserBonuses(srv.userBonuses);
+          }
+          if (srv.promoFs !== undefined) {
+            setPromoFs(srv.promoFs);
+          }
+        } else if (isFirstLoad) {
+          serverAccountLoadedRef.current = user.id;
         }
 
         // Restore server-persisted FS package if local state is empty (e.g. after re-login or reload)
@@ -1745,15 +1836,33 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     };
 
     syncAdminState();
-    const timer = setInterval(syncAdminState, 8000);
+    const timer = setInterval(() => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        syncAdminState();
+      }
+    }, 3000);
+
+    const handleFocusOrVisible = () => {
+      if (typeof document === "undefined" || document.visibilityState === "visible") {
+        syncAdminState();
+      }
+    };
+    window.addEventListener("focus", handleFocusOrVisible);
+    document.addEventListener("visibilitychange", handleFocusOrVisible);
+
     return () => {
       active = false;
       clearInterval(timer);
+      window.removeEventListener("focus", handleFocusOrVisible);
+      document.removeEventListener("visibilitychange", handleFocusOrVisible);
     };
-  }, [user.isLoggedIn, user.id, user.username, addNotification]);
+  }, [user.isLoggedIn, user.id, user.username, user.email, addNotification]);
 
   const logout = useCallback(() => {
     serverAccountLoadedRef.current = null;
+    lastServerUpdatedAtRef.current = 0;
+    pendingBalanceDeltaRubRef.current = 0;
+    suppressNextPostRef.current = false;
     setUser({ ...DEFAULT_USER });
     setBalanceRub(0);
     setTransactions([]);
