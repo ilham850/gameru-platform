@@ -324,6 +324,46 @@
   animation: tumbleDrop 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes olympusReelStrip {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0%, 0);
+  }
+}
+
+.animate-olympus-strip {
+  animation: olympusReelStrip 0.28s linear infinite;
+  filter: blur(1.4px);
+}
+
+.animate-olympus-strip-turbo {
+  animation: olympusReelStrip 0.16s linear infinite;
+  filter: blur(1.8px);
+}
+
+.animate-olympus-strip-slow {
+  animation: olympusReelStrip 0.52s linear infinite;
+  filter: blur(0.9px) brightness(1.12);
+}
+
+@keyframes olympusTumbleSlide {
+  0% {
+    transform: translate3d(0, -100%, 0);
+  }
+  75% {
+    transform: translate3d(0, 4%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-olympus-tumble {
+  animation: olympusTumbleSlide 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @keyframes lightningFlash {
   0% {
     opacity: 0;

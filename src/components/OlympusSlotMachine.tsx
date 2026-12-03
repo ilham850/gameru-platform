@@ -231,6 +231,15 @@ function evaluatePayAnywhere(grid: OlympusCell[][], bet: number) {
   return { winningCells, tumbleWin: round2(tumbleWin) };
 }
 
+function generateSpinBuffer(): OlympusSymbol[][] {
+  return Array.from({ length: COLS }, (_, colIdx) =>
+    Array.from({ length: ROWS }, (_, rowIdx) => {
+      const idx = (colIdx * 3 + rowIdx * 2 + Math.floor(Math.random() * REGULAR_SYMBOLS.length)) % REGULAR_SYMBOLS.length;
+      return REGULAR_SYMBOLS[idx];
+    })
+  );
+}
+
 function applyTumble(
   grid: OlympusCell[][],
   winningCells: Set<string>,
@@ -238,11 +247,12 @@ function applyTumble(
 ): OlympusCell[][] {
   return grid.map((colCells, c) => {
     const remaining = colCells
+      .slice(0, ROWS)
       .filter((_, r) => !winningCells.has(`${c}-${r}`))
       .map((cell) => ({ ...cell, isNew: false }));
 
     const colHasScatter = remaining.some((cell) => cell.symbol.kind === "scatter");
-    const missing = ROWS - remaining.length;
+    const missing = Math.max(0, ROWS - remaining.length);
     let scatterAdded = colHasScatter;
 
     const fresh: OlympusCell[] = Array.from({ length: missing }, () => {
@@ -251,7 +261,7 @@ function applyTumble(
       return { uid: nextUid(), symbol: sym, isNew: true };
     });
 
-    return [...fresh, ...remaining];
+    return [...fresh, ...remaining].slice(0, ROWS);
   });
 }
 
@@ -303,6 +313,9 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
 
   const [grid, setGrid] = useState<OlympusCell[][]>(() =>
     generateOlympusGrid(false)
+  );
+  const [spinBuffer, setSpinBuffer] = useState<OlympusSymbol[][]>(() =>
+    generateSpinBuffer()
   );
   const [betIndex, setBetIndex] = useState(2);
   const [lastWin, setLastWin] = useState(0);
@@ -549,6 +562,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
     setStatusMessage("");
 
     const initialBoard = generateOlympusGrid(inFreeSpins);
+    setSpinBuffer(generateSpinBuffer());
     setSpinningCols([true, true, true, true, true, true]);
     setBouncingCols([false, false, false, false, false, false]);
     setAnticipationCol(null);
@@ -915,6 +929,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
     setWinningCells(new Set());
     setLitOrbs(new Set());
     setAnticipationCol(null);
+    setSpinBuffer(generateSpinBuffer());
     setSpinningCols([true, true, true, true, true, true]);
     setBouncingCols([false, false, false, false, false, false]);
     setStatusMessage("ПОКУПКА БОНУСА • Выпадение SCATTER...");
@@ -1067,7 +1082,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
 
   return (
     <div
-      className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-hidden px-2.5 py-2.5 sm:px-5 sm:py-3 transition-all duration-700"
+      className="relative flex h-dvh max-h-dvh w-full flex-col justify-between overflow-hidden px-2.5 py-2 sm:px-5 sm:py-2.5 transition-all duration-700"
       style={{
         background: freeSpinsActive
           ? "radial-gradient(circle at 50% 10%, rgba(56,189,248,0.35) 0%, rgba(168,85,247,0.32) 40%, #070b1a 78%, #03050c 100%)"
@@ -1109,26 +1124,23 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
 
       {/* Main Cabinet */}
       <div
-        className={`mx-auto flex w-full max-w-[1180px] flex-1 flex-col justify-between transition-all duration-700 ${
+        className={`mx-auto flex h-full min-h-0 w-full max-w-[1180px] flex-1 flex-col justify-between gap-1.5 overflow-hidden transition-all duration-700 ${
           splashFading || splashDone ? "opacity-100 scale-100" : "opacity-0 scale-[0.97]"
         }`}
       >
         {/* Top Bar */}
-        <div className="flex items-center justify-between gap-2 py-0.5">
+        <div className="shrink-0 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <Link
               href="/"
               aria-label="На главную"
-              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-slate-200 transition hover:border-amber-400/60 hover:text-amber-300"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-white/15 bg-black/45 text-slate-200 transition hover:border-amber-400/60 hover:text-amber-300"
             >
-              <Home className="h-4 w-4 sm:h-5 sm:w-5" />
+              <Home className="h-4 w-4" />
             </Link>
-            <h1 className="text-sm sm:text-xl font-black tracking-wide text-white">
+            <h1 className="text-sm sm:text-lg font-black tracking-wide text-white">
               {game.title}
             </h1>
-            <span className="hidden sm:inline-block rounded-full border border-sky-400/35 bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-sky-300">
-              6×5 PAY ANYWHERE • TUMBLE
-            </span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -1136,7 +1148,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
               type="button"
               onClick={() => setSoundEnabled((v) => !v)}
               aria-label="Звук"
-              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-slate-200 transition hover:border-amber-400/60 cursor-pointer"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-white/15 bg-black/45 text-slate-200 transition hover:border-amber-400/60 cursor-pointer"
             >
               {soundEnabled ? (
                 <Volume2 className="h-4 w-4 text-amber-300" />
@@ -1148,16 +1160,16 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
               type="button"
               onClick={() => setShowPaytable(true)}
               aria-label="Таблица выплат"
-              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full border border-white/15 bg-black/45 text-slate-200 transition hover:border-amber-400/60 cursor-pointer"
+              className="flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-white/15 bg-black/45 text-slate-200 transition hover:border-amber-400/60 cursor-pointer"
             >
-              <Info className="h-4 w-4 sm:h-5 sm:w-5" />
+              <Info className="h-4 w-4" />
             </button>
           </div>
         </div>
 
         {/* Free Spins HUD Bar */}
         {freeSpinsActive && freeSpinsRemaining > 0 && (
-          <div className="mx-auto mt-1 flex w-full max-w-[960px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-400/50 bg-gradient-to-r from-sky-600/25 via-indigo-900/60 to-amber-500/25 px-3.5 py-2 shadow-[0_0_28px_rgba(56,189,248,0.28)] backdrop-blur-md">
+          <div className="shrink-0 mx-auto flex w-full max-w-[960px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-400/50 bg-gradient-to-r from-sky-600/25 via-indigo-900/60 to-amber-500/25 px-3.5 py-1.5 shadow-[0_0_28px_rgba(56,189,248,0.28)] backdrop-blur-md">
             <div>
               <p className="text-[9px] font-bold uppercase tracking-wider text-sky-200">
                 БЕСПЛАТНЫЕ ВРАЩЕНИЯ
@@ -1196,7 +1208,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
 
         {/* Promo FS Notice (FS are only playable in FRUIT BLAZE DELUXE) */}
         {promoFs && promoFs.status !== "completed" && (
-          <div className="mx-auto mt-1 flex w-full max-w-[960px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/45 bg-black/70 px-3.5 py-1.5 text-[11px] backdrop-blur-md">
+          <div className="shrink-0 mx-auto flex w-full max-w-[960px] flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/45 bg-black/70 px-3.5 py-1 text-[11px] backdrop-blur-md">
             {promoFs.status === "spinning" && promoFs.remainingSpins > 0 ? (
               <>
                 <span className="font-bold text-amber-200">
@@ -1218,10 +1230,10 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
         )}
 
         {/* Center Area: Zeus Top Banner + 6x5 Pay Anywhere Grid */}
-        <div className="my-auto flex w-full flex-col items-center justify-center gap-2 py-1">
-          {/* Top Zeus Banner (compact height so 6x5 grid stays large on mobile 100dvh and desktop) */}
+        <div className="flex flex-1 min-h-0 w-full flex-col items-center justify-center gap-1.5 sm:gap-2 overflow-hidden">
+          {/* Top Zeus Banner */}
           <div
-            className={`relative w-full max-w-[760px] h-[88px] sm:h-[120px] lg:h-[136px] overflow-hidden rounded-2xl border bg-gradient-to-r from-[#060a17] via-[#10183a] to-[#1a103a] transition-all duration-300 ${
+            className={`shrink-0 relative w-full max-w-[760px] h-[64px] sm:h-[82px] lg:h-[94px] overflow-hidden rounded-2xl border bg-gradient-to-r from-[#060a17] via-[#10183a] to-[#1a103a] transition-all duration-300 ${
               lightningActive
                 ? "border-sky-300 shadow-[0_0_50px_rgba(56,189,248,0.75),0_0_28px_rgba(253,224,71,0.65)]"
                 : zeusChargePulse
@@ -1240,7 +1252,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
               }`}
             />
 
-            {/* Independent Animated Zeus Character Layer (moves independently from backdrop) */}
+            {/* Independent Animated Zeus Character Layer */}
             <div
               key={`zeus-layer-${lightningActive ? "strike" : zeusChargePulse ? "charge" : "idle"}-${zeusAnimNonce}`}
               className={`pointer-events-none absolute inset-y-0 right-0 w-[64%] sm:w-[58%] origin-bottom-right will-change-transform ${
@@ -1265,7 +1277,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
             </div>
 
             {/* Smooth bottom blend into dark royal background */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-gradient-to-t from-[#060a17] to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-6 bg-gradient-to-t from-[#060a17] to-transparent" />
 
             {/* Active Multiplier Flash Badge next to Zeus on Strike */}
             {lightningActive && activeStrikeMultiplier && (
@@ -1288,7 +1300,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                       : "text-amber-300"
                   }`}
                 />
-                <span className="text-[11px] sm:text-xs font-black uppercase tracking-[0.18em] text-amber-300">
+                <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.18em] text-amber-300">
                   ЗЕВС ОЛИМПА
                 </span>
               </div>
@@ -1304,10 +1316,6 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                       maximumFractionDigits: 2,
                     })} ${currencyInfo.symbol}`
                   : "Множители молний до 100x"}
-              </p>
-
-              <p className="hidden sm:block text-[10px] text-sky-200/80">
-                4+ Scatter Олимпа запускают 15 бесплатных вращений
               </p>
             </div>
 
@@ -1340,131 +1348,187 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
             )}
           </div>
 
-          {/* 6x5 Pay Anywhere Grid */}
-          <div className="relative w-full max-w-[760px] rounded-3xl border-2 border-amber-400/45 bg-[#060a17]/90 p-2 sm:p-3.5 shadow-[0_24px_70px_rgba(0,0,0,0.75),inset_0_0_40px_rgba(0,0,0,0.85)]">
-            {/* Lightning Bolt Electric Overlay shooting from top Zeus zone down onto multipliers */}
-            {lightningActive && (
-              <div className="animate-lightning-flash pointer-events-none absolute inset-0 z-30 flex items-center justify-center overflow-hidden rounded-3xl bg-sky-400/15">
-                <svg
-                  viewBox="0 0 600 400"
-                  className="h-full w-full"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M440 0 L385 110 L425 128 L295 255 L335 270 L185 395"
-                    stroke="#7dd3fc"
-                    strokeWidth="12"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    opacity="0.75"
-                  />
-                  <path
-                    d="M440 0 L385 110 L425 128 L295 255 L335 270 L185 395"
-                    stroke="#fef08a"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-            )}
-
-            {/* Fixed-height Status / Tumble / Multiplier Banner */}
-            <div className="pointer-events-none mb-2 flex h-7 sm:h-8 items-center justify-center overflow-hidden">
-              {statusMessage && (
-                <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/70 bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 px-3.5 py-1 text-[11px] sm:text-xs font-black text-slate-950 shadow-lg whitespace-nowrap truncate max-w-full">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{statusMessage}</span>
+          {/* 6x5 Pay Anywhere Grid — responsive container-queried exact 6:5 box */}
+          <div
+            className="relative flex flex-1 min-h-0 w-full max-w-[760px] items-center justify-center overflow-hidden"
+            style={{ containerType: "size" }}
+          >
+            <div
+              className="relative overflow-hidden rounded-2xl sm:rounded-3xl border-2 border-amber-400/45 bg-[#060a17]/90 p-1.5 sm:p-2.5 shadow-[0_20px_60px_rgba(0,0,0,0.75),inset_0_0_36px_rgba(0,0,0,0.85)]"
+              style={{
+                width: "min(100cqw, calc(100cqh * 6 / 5))",
+                height: "min(100cqh, calc(100cqw * 5 / 6))",
+              }}
+            >
+              {/* Lightning Bolt Electric Overlay shooting from top Zeus zone down onto multipliers */}
+              {lightningActive && (
+                <div className="animate-lightning-flash pointer-events-none absolute inset-0 z-30 flex items-center justify-center overflow-hidden rounded-2xl sm:rounded-3xl bg-sky-400/15">
+                  <svg
+                    viewBox="0 0 600 400"
+                    className="h-full w-full"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      d="M440 0 L385 110 L425 128 L295 255 L335 270 L185 395"
+                      stroke="#7dd3fc"
+                      strokeWidth="12"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      opacity="0.75"
+                    />
+                    <path
+                      d="M440 0 L385 110 L425 128 L295 255 L335 270 L185 395"
+                      stroke="#fef08a"
+                      strokeWidth="5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </div>
               )}
-            </div>
 
-            {/* 6 Columns x 5 Rows */}
-            <div className="grid grid-cols-6 gap-1 sm:gap-2">
-              {grid.map((column, colIdx) => {
-                const isColSpinning = spinningCols[colIdx];
-                const isColAnticipating = anticipationCol === colIdx && isColSpinning;
-                const isColBouncing = bouncingCols[colIdx];
-                return (
-                <div
-                  key={`col-${colIdx}`}
-                  className={`flex flex-col gap-1 sm:gap-2 rounded-xl border p-1 sm:p-1.5 transition-all duration-300 ${
-                    isColAnticipating
-                      ? "animate-anticipation-col z-20 scale-[1.07] border-amber-300 bg-gradient-to-b from-amber-500/25 via-yellow-400/15 to-amber-600/25"
-                      : "border-white/10 bg-gradient-to-b from-[#0d1630] via-[#111e3d] to-[#0a1024]"
-                  } ${
-                    anticipationCol !== null && anticipationCol !== colIdx
-                      ? "opacity-85"
-                      : ""
-                  } ${isColBouncing ? "animate-reel-stop-bounce" : ""}`}
-                >
-                  {column.map((cell, rowIdx) => {
-                    const key = `${colIdx}-${rowIdx}`;
-                    const isWin = winningCells.has(key);
-                    const isOrbLit = litOrbs.has(key);
-                    const sym = cell.symbol;
-
-                    return (
-                      <div
-                        key={cell.uid}
-                        className={`relative flex aspect-square flex-col items-center justify-center transition-all duration-200 select-none ${
-                          isColSpinning
-                            ? isColAnticipating
-                              ? "animate-reel-spin-slow"
-                              : "animate-reel-spin"
-                            : cell.isNew
-                            ? "animate-tumble-drop"
-                            : ""
-                        } ${
-                          sym.kind === "multiplier"
-                            ? isOrbLit
-                              ? `animate-orb-strike rounded-full bg-gradient-to-br ${sym.gradient} z-20 drop-shadow-[0_0_20px_rgba(253,224,71,0.95)]`
-                              : `rounded-full bg-gradient-to-br ${sym.gradient} drop-shadow-[0_0_14px_rgba(251,191,36,0.65)]`
-                            : sym.kind === "scatter"
-                            ? "animate-scatter-cell z-10 drop-shadow-[0_0_18px_rgba(251,191,36,0.9)]"
-                            : isWin
-                            ? "animate-win-cell scale-[1.06] z-10 drop-shadow-[0_0_18px_rgba(251,191,36,0.95)]"
-                            : "bg-transparent"
-                        }`}
-                      >
-                        {sym.kind === "multiplier" ? (
-                          <div className="flex flex-col items-center justify-center leading-none">
-                            <Zap className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-yellow-200 drop-shadow" />
-                            <span className="text-xs sm:text-base font-black text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]">
-                              {sym.icon}
-                            </span>
-                          </div>
-                        ) : sym.imageSrc ? (
-                          <img
-                            src={sym.imageSrc}
-                            alt={sym.label}
-                            className="h-[92%] w-[92%] object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)] pointer-events-none select-none"
-                          />
-                        ) : (
-                          <span className="text-xl sm:text-3xl lg:text-[34px] drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">
-                            {sym.icon}
-                          </span>
-                        )}
-
-                        {sym.kind === "scatter" && (
-                          <span className="absolute bottom-0.5 rounded bg-gradient-to-r from-amber-400 to-sky-400 px-1 text-[6px] sm:text-[7px] font-black uppercase text-slate-950">
-                            SCATTER
-                          </span>
-                        )}
-                      </div>
-                    );
-                  })}
+              {/* Floating Status / Tumble / Multiplier Pill (zero layout shift) */}
+              {statusMessage && (
+                <div className="pointer-events-none absolute inset-x-2 top-1.5 z-30 flex justify-center">
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/80 bg-gradient-to-r from-amber-400 via-yellow-300 to-sky-400 px-3 py-0.5 text-[10px] sm:text-xs font-black text-slate-950 shadow-[0_4px_18px_rgba(0,0,0,0.65)] whitespace-nowrap truncate max-w-full">
+                    <Sparkles className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{statusMessage}</span>
+                  </div>
                 </div>
-                );
-              })}
+              )}
+
+              {/* 6 Columns x 5 Rows — strictly clipped inside frame */}
+              <div className="grid h-full w-full grid-cols-6 gap-1 sm:gap-1.5 overflow-hidden">
+                {grid.map((column, colIdx) => {
+                  const isColSpinning = spinningCols[colIdx];
+                  const isColAnticipating = anticipationCol === colIdx && isColSpinning;
+                  const isColBouncing = bouncingCols[colIdx];
+                  const bufferSyms = spinBuffer[colIdx] ?? REGULAR_SYMBOLS.slice(0, ROWS);
+                  const stripSyms = [...bufferSyms, ...bufferSyms];
+
+                  return (
+                    <div
+                      key={`col-${colIdx}`}
+                      className={`relative h-full w-full overflow-hidden rounded-xl border transition-colors duration-300 ${
+                        isColAnticipating
+                          ? "animate-anticipation-col z-20 border-amber-300 bg-gradient-to-b from-amber-500/25 via-yellow-400/15 to-amber-600/25"
+                          : "border-white/10 bg-gradient-to-b from-[#0d1630] via-[#111e3d] to-[#0a1024]"
+                      } ${
+                        anticipationCol !== null && anticipationCol !== colIdx
+                          ? "opacity-85"
+                          : ""
+                      }`}
+                    >
+                      {isColSpinning ? (
+                        /* Continuous 10-row seamless buffer strip (5 visible + 5 buffer, zero empty gaps) */
+                        <div
+                          className={`grid h-[200%] w-full grid-rows-10 will-change-transform ${
+                            isColAnticipating
+                              ? "animate-olympus-strip-slow"
+                              : turboMode
+                              ? "animate-olympus-strip-turbo"
+                              : "animate-olympus-strip"
+                          }`}
+                        >
+                          {stripSyms.map((sym, stripIdx) => (
+                            <div
+                              key={`strip-${colIdx}-${stripIdx}`}
+                              className="flex h-full w-full items-center justify-center overflow-hidden select-none"
+                            >
+                              {sym.imageSrc ? (
+                                <img
+                                  src={sym.imageSrc}
+                                  alt={sym.label}
+                                  className="h-[84%] w-[84%] object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)] pointer-events-none select-none"
+                                />
+                              ) : (
+                                <span className="text-xl sm:text-3xl leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">
+                                  {sym.icon}
+                                </span>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        /* Settled 5-row grid (strictly equal row heights, all 30 cells filled) */
+                        <div
+                          className={`grid h-full w-full grid-rows-5 ${
+                            isColBouncing ? "animate-reel-stop-bounce" : ""
+                          }`}
+                        >
+                          {column.slice(0, ROWS).map((cell, rowIdx) => {
+                            const key = `${colIdx}-${rowIdx}`;
+                            const isWin = winningCells.has(key);
+                            const isOrbLit = litOrbs.has(key);
+                            const sym = cell.symbol;
+
+                            return (
+                              <div
+                                key={cell.uid}
+                                className={`relative flex h-full w-full items-center justify-center overflow-hidden select-none ${
+                                  cell.isNew ? "animate-olympus-tumble" : ""
+                                } ${
+                                  isWin ? "animate-win-cell z-10" : ""
+                                }`}
+                              >
+                                {sym.kind === "multiplier" ? (
+                                  <div
+                                    className={`flex h-[84%] w-[84%] flex-col items-center justify-center rounded-full bg-gradient-to-br ${sym.gradient} leading-none ${
+                                      isOrbLit
+                                        ? "animate-orb-strike z-20 drop-shadow-[0_0_20px_rgba(253,224,71,0.95)]"
+                                        : "drop-shadow-[0_0_14px_rgba(251,191,36,0.65)]"
+                                    }`}
+                                  >
+                                    <Zap className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-yellow-200 drop-shadow" />
+                                    <span className="text-xs sm:text-base font-black text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]">
+                                      {sym.icon}
+                                    </span>
+                                  </div>
+                                ) : sym.imageSrc ? (
+                                  <img
+                                    src={sym.imageSrc}
+                                    alt={sym.label}
+                                    className={`h-[84%] w-[84%] object-contain pointer-events-none select-none ${
+                                      isWin
+                                        ? "drop-shadow-[0_0_18px_rgba(251,191,36,0.95)]"
+                                        : "drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)]"
+                                    }`}
+                                  />
+                                ) : (
+                                  <div
+                                    className={`relative flex h-[84%] w-[84%] items-center justify-center ${
+                                      sym.kind === "scatter"
+                                        ? "animate-scatter-cell z-10 drop-shadow-[0_0_18px_rgba(251,191,36,0.9)]"
+                                        : ""
+                                    }`}
+                                  >
+                                    <span className="text-2xl sm:text-3xl lg:text-4xl leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">
+                                      {sym.icon}
+                                    </span>
+                                    {sym.kind === "scatter" && (
+                                      <span className="absolute bottom-0 rounded bg-gradient-to-r from-amber-400 to-sky-400 px-1 text-[6px] sm:text-[7px] font-black uppercase text-slate-950">
+                                        SCATTER
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
 
-        {/* Bottom Control Deck (BUY BONUS 100x + PNG AUTO / SPIN / TURBO + BALANS / BET / WIN) */}
-        <div className="mx-auto w-full max-w-[820px] space-y-2 pb-0.5 pt-1">
-          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-7">
+        {/* Bottom Control Deck (shrink-0, always visible without clipping) */}
+        <div className="shrink-0 mx-auto w-full max-w-[820px] space-y-1.5 pt-1 pb-0.5">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-6">
             <button
               type="button"
               disabled={isSpinning || freeSpinsActive || !!fsIntro || fsSummaryWin !== null}
@@ -1473,16 +1537,16 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })} ${currencyInfo.symbol})`}
-              className="group flex items-center gap-2 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-[#131d42]/95 via-[#171235]/95 to-[#291a0a]/95 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-left shadow-[0_0_20px_rgba(251,191,36,0.22)] transition hover:border-amber-300 hover:brightness-110 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
+              className="group flex items-center gap-2 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-[#131d42]/95 via-[#171235]/95 to-[#291a0a]/95 px-2.5 py-1.5 sm:px-3 sm:py-1.5 text-left shadow-[0_0_20px_rgba(251,191,36,0.22)] transition hover:border-amber-300 hover:brightness-110 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
             >
               {OLYMPUS_SCATTER.imageSrc ? (
                 <img
                   src={OLYMPUS_SCATTER.imageSrc}
                   alt={OLYMPUS_SCATTER.label}
-                  className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.65)] transition-transform group-hover:scale-105"
+                  className="h-8 w-8 sm:h-9 sm:w-9 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.65)] transition-transform group-hover:scale-105"
                 />
               ) : (
-                <span className="text-2xl sm:text-3xl leading-none drop-shadow">
+                <span className="text-xl sm:text-2xl leading-none drop-shadow">
                   {OLYMPUS_SCATTER.icon}
                 </span>
               )}
@@ -1503,79 +1567,79 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
               </div>
             </button>
 
-            <div className="flex items-center justify-center gap-5 sm:gap-8">
-            <button
-              type="button"
-              disabled={freeSpinsActive}
-              onClick={() => setAutoSpin((v) => !v)}
-              aria-label="Автоигра"
-              title={autoSpin ? "Остановить автоигру" : "Автоигра"}
-              className={`relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:opacity-40 ${
-                autoSpin
-                  ? "scale-105 drop-shadow-[0_0_20px_rgba(244,63,94,0.85)]"
-                  : "opacity-90 hover:scale-105 hover:opacity-100 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
-              }`}
-            >
-              <img
-                src="/buttons/btn_auto.png"
-                alt="AUTO"
-                className="h-full w-full object-contain pointer-events-none select-none"
-              />
-              {autoSpin && (
-                <span className="absolute -bottom-1.5 rounded-full border border-rose-300/70 bg-rose-600 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-white shadow">
-                  STOP
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              disabled={isSpinning || !!fsIntro || fsSummaryWin !== null}
-              onClick={handleSpin}
-              aria-label={freeSpinsActive ? "FREE SPIN" : "SPIN"}
-              title={freeSpinsActive ? `Бесплатных вращений: ${freeSpinsRemaining}` : "SPIN"}
-              className={`relative flex h-24 w-24 sm:h-28 sm:w-28 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-[0.95] disabled:opacity-65 cursor-pointer ${
-                freeSpinsActive
-                  ? "drop-shadow-[0_0_28px_rgba(56,189,248,0.8)] hover:scale-[1.04]"
-                  : "drop-shadow-[0_0_24px_rgba(251,191,36,0.55)] hover:scale-[1.04] hover:brightness-110"
-              }`}
-            >
-              <img
-                src="/buttons/btn_spin.png"
-                alt="SPIN"
-                className={`h-full w-full object-contain pointer-events-none select-none transition-transform duration-300 ${
-                  isSpinning ? "scale-95 brightness-110" : ""
+            <div className="flex items-center justify-center gap-4 sm:gap-7">
+              <button
+                type="button"
+                disabled={freeSpinsActive}
+                onClick={() => setAutoSpin((v) => !v)}
+                aria-label="Автоигра"
+                title={autoSpin ? "Остановить автоигру" : "Автоигра"}
+                className={`relative flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:opacity-40 ${
+                  autoSpin
+                    ? "scale-105 drop-shadow-[0_0_20px_rgba(244,63,94,0.85)]"
+                    : "opacity-90 hover:scale-105 hover:opacity-100 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
                 }`}
-              />
-              {freeSpinsActive && freeSpinsRemaining > 0 && (
-                <span className="absolute -bottom-1.5 rounded-full border border-sky-200/80 bg-gradient-to-r from-sky-500 to-amber-500 px-2.5 py-0.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-slate-950 shadow-lg">
-                  FS {freeSpinsRemaining}
-                </span>
-              )}
-            </button>
+              >
+                <img
+                  src="/buttons/btn_auto.png"
+                  alt="AUTO"
+                  className="h-full w-full object-contain pointer-events-none select-none"
+                />
+                {autoSpin && (
+                  <span className="absolute -bottom-1.5 rounded-full border border-rose-300/70 bg-rose-600 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-white shadow">
+                    STOP
+                  </span>
+                )}
+              </button>
 
-            <button
-              type="button"
-              onClick={() => setTurboMode((v) => !v)}
-              aria-label="Турбо-режим"
-              title={turboMode ? "Турбо-режим включён" : "Турбо-режим"}
-              className={`relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer ${
-                turboMode
-                  ? "scale-105 drop-shadow-[0_0_20px_rgba(56,189,248,0.85)]"
-                  : "opacity-90 hover:scale-105 hover:opacity-100 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
-              }`}
-            >
-              <img
-                src="/buttons/btn_turbo.png"
-                alt="TURBO"
-                className="h-full w-full object-contain pointer-events-none select-none"
-              />
-              {turboMode && (
-                <span className="absolute -bottom-1.5 rounded-full border border-sky-200/70 bg-sky-500 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950 shadow">
-                  ON
-                </span>
-              )}
-            </button>
+              <button
+                type="button"
+                disabled={isSpinning || !!fsIntro || fsSummaryWin !== null}
+                onClick={handleSpin}
+                aria-label={freeSpinsActive ? "FREE SPIN" : "SPIN"}
+                title={freeSpinsActive ? `Бесплатных вращений: ${freeSpinsRemaining}` : "SPIN"}
+                className={`relative flex h-[74px] w-[74px] sm:h-[86px] sm:w-[86px] shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-[0.95] disabled:opacity-65 cursor-pointer ${
+                  freeSpinsActive
+                    ? "drop-shadow-[0_0_28px_rgba(56,189,248,0.8)] hover:scale-[1.04]"
+                    : "drop-shadow-[0_0_24px_rgba(251,191,36,0.55)] hover:scale-[1.04] hover:brightness-110"
+                }`}
+              >
+                <img
+                  src="/buttons/btn_spin.png"
+                  alt="SPIN"
+                  className={`h-full w-full object-contain pointer-events-none select-none transition-transform duration-300 ${
+                    isSpinning ? "scale-95 brightness-110" : ""
+                  }`}
+                />
+                {freeSpinsActive && freeSpinsRemaining > 0 && (
+                  <span className="absolute -bottom-1.5 rounded-full border border-sky-200/80 bg-gradient-to-r from-sky-500 to-amber-500 px-2.5 py-0.5 text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-slate-950 shadow-lg">
+                    FS {freeSpinsRemaining}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setTurboMode((v) => !v)}
+                aria-label="Турбо-режим"
+                title={turboMode ? "Турбо-режим включён" : "Турбо-режим"}
+                className={`relative flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer ${
+                  turboMode
+                    ? "scale-105 drop-shadow-[0_0_20px_rgba(56,189,248,0.85)]"
+                    : "opacity-90 hover:scale-105 hover:opacity-100 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.45)]"
+                }`}
+              >
+                <img
+                  src="/buttons/btn_turbo.png"
+                  alt="TURBO"
+                  className="h-full w-full object-contain pointer-events-none select-none"
+                />
+                {turboMode && (
+                  <span className="absolute -bottom-1.5 rounded-full border border-sky-200/70 bg-sky-500 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950 shadow">
+                    ON
+                  </span>
+                )}
+              </button>
             </div>
           </div>
 
