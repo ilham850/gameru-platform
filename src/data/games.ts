@@ -208,7 +208,7 @@ export const GAMES: GameItem[] = [
     title: "Neon Treasures",
     provider: "CyberPlay",
     categories: ["Популярные", "Новые", "Megaways"],
-    rtp: "97.1%",
+    rtp: "95.98%",
     volatility: "Высокая",
     tag: "NEW",
     accentFrom: "#0e7490",

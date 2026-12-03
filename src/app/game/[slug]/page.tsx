@@ -8,6 +8,7 @@ import OlympusSlotMachine from "@/components/OlympusSlotMachine";
 import LightningBlackjackGame from "@/components/LightningBlackjackGame";
 import WildWestWondersSlot from "@/components/WildWestWondersSlot";
 import DragonsFortuneSlot from "@/components/DragonsFortuneSlot";
+import NeonTreasuresSlot from "@/components/NeonTreasuresSlot";
 
 export function generateStaticParams() {
   return GAMES.map((game) => ({ slug: game.slug }));
@@ -63,6 +64,10 @@ export default async function GamePage({
 
   if (game.slug === "dragons-fortune") {
     return <DragonsFortuneSlot game={game} />;
+  }
+
+  if (game.slug === "neon-treasures") {
+    return <NeonTreasuresSlot game={game} />;
   }
 
   if (game.slug === "lightning-blackjack") {
