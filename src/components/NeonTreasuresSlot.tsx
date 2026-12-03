@@ -289,7 +289,21 @@ function playNeonTone(freq: number, dur = 0.08, vol = 0.04, type: OscillatorType
   }
 }
 
-/** Frameless Neon Symbol Renderer (custom PNGs + crisp custom vector SVGs — zero emojis) */
+const NEON_SYMBOL_IMAGES: Partial<Record<NTSymbolId, string>> = {
+  WILD: "/symbols/neon-treasures/nt_wild.png",
+  SCATTER: "/symbols/neon-treasures/bonus_scatter.png",
+  DIAMOND: "/symbols/neon-treasures/nt_diamond.png",
+  HORSESHOE: "/symbols/neon-treasures/nt_horseshoe.png",
+  BELL: "/symbols/neon-treasures/nt_bell.png",
+  CLOVER: "/symbols/neon-treasures/nt_clover.png",
+  SKYLINE: "/symbols/neon-treasures/nt_skyline.png",
+  A: "/symbols/neon-treasures/nt_a.png",
+  K: "/symbols/neon-treasures/nt_k.png",
+  Q: "/symbols/neon-treasures/nt_q.png",
+  J: "/symbols/neon-treasures/nt_j.png",
+};
+
+/** Frameless Neon Symbol Renderer (dedicated custom PNGs for WILD, DIAMOND, HORSESHOE, BELL, CLOVER, SKYLINE, A, K, Q, J + matching neon 10) */
 const NeonSymbolGraphic = React.memo(function NeonSymbolGraphic({
   cell,
   bet,
@@ -305,145 +319,23 @@ const NeonSymbolGraphic = React.memo(function NeonSymbolGraphic({
     ? "scale-110 drop-shadow-[0_0_20px_rgba(251,191,36,0.95)]"
     : "drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)]";
 
-  if (cell.id === "WILD") {
-    return (
-      <img
-        src="/symbols/neon-treasures/neon_wild.png"
-        alt="WILD"
-        decoding="async"
-        draggable={false}
-        className={`h-full w-full object-contain transition-transform duration-200 ${glowCls}`}
-      />
-    );
-  }
-  if (cell.id === "SCATTER") {
-    return (
-      <img
-        src="/symbols/neon-treasures/bonus_scatter.png"
-        alt="SCATTER"
-        decoding="async"
-        draggable={false}
-        className={`h-full w-full object-contain transition-transform duration-200 ${glowCls}`}
-      />
-    );
-  }
-  if (cell.id === "DIAMOND") {
-    return (
-      <img
-        src="/symbols/neon-treasures/cyber_diamond.png"
-        alt="Алмаз"
-        decoding="async"
-        draggable={false}
-        className={`h-full w-full object-contain transition-transform duration-200 ${glowCls}`}
-      />
-    );
-  }
-
-  if (cell.id === "HORSESHOE") {
-    return (
-      <svg viewBox="0 0 100 100" className={`h-full w-full transition-transform duration-200 ${glowCls}`}>
-        <defs>
-          <linearGradient id="ntHorseGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#fef08a" />
-            <stop offset="50%" stopColor="#f59e0b" />
-            <stop offset="100%" stopColor="#b45309" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M24 22 C16 42 18 72 34 84 C42 90 58 90 66 84 C82 72 84 42 76 22 L62 27 C67 42 66 64 56 72 C52 75 48 75 44 72 C34 64 33 42 38 27 Z"
-          fill="url(#ntHorseGrad)"
-          stroke="#fde047"
-          strokeWidth="3"
-        />
-        <circle cx="28" cy="40" r="2.8" fill="#0f172a" />
-        <circle cx="29" cy="56" r="2.8" fill="#0f172a" />
-        <circle cx="38" cy="74" r="2.8" fill="#0f172a" />
-        <circle cx="72" cy="40" r="2.8" fill="#0f172a" />
-        <circle cx="71" cy="56" r="2.8" fill="#0f172a" />
-        <circle cx="62" cy="74" r="2.8" fill="#0f172a" />
-      </svg>
-    );
-  }
-
-  if (cell.id === "BELL") {
-    return (
-      <svg viewBox="0 0 100 100" className={`h-full w-full transition-transform duration-200 ${glowCls}`}>
-        <defs>
-          <linearGradient id="ntBellGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fff7cc" />
-            <stop offset="55%" stopColor="#facc15" />
-            <stop offset="100%" stopColor="#c2410c" />
-          </linearGradient>
-        </defs>
-        <circle cx="50" cy="18" r="7" fill="#fde047" stroke="#92400e" strokeWidth="2.5" />
-        <path
-          d="M50 22 C32 22 24 38 22 58 L14 74 C13 77 15 80 19 80 L81 80 C85 80 87 77 86 74 L78 58 C76 38 68 22 50 22 Z"
-          fill="url(#ntBellGrad)"
-          stroke="#fef08a"
-          strokeWidth="2.8"
-        />
-        <circle cx="50" cy="83" r="8" fill="#f59e0b" stroke="#fef08a" strokeWidth="2" />
-      </svg>
-    );
-  }
-
-  if (cell.id === "CLOVER") {
-    return (
-      <svg viewBox="0 0 100 100" className={`h-full w-full transition-transform duration-200 ${glowCls}`}>
-        <defs>
-          <radialGradient id="ntCloverGrad" cx="40%" cy="35%" r="70%">
-            <stop offset="0%" stopColor="#86efac" />
-            <stop offset="55%" stopColor="#10b981" />
-            <stop offset="100%" stopColor="#065f46" />
-          </radialGradient>
-        </defs>
-        <g fill="url(#ntCloverGrad)" stroke="#6ee7b7" strokeWidth="2.5">
-          <circle cx="37" cy="34" r="17" />
-          <circle cx="63" cy="34" r="17" />
-          <circle cx="37" cy="58" r="17" />
-          <circle cx="63" cy="58" r="17" />
-        </g>
-        <path d="M50 56 Q52 76 62 88" fill="none" stroke="#34d399" strokeWidth="5.5" strokeLinecap="round" />
-      </svg>
-    );
-  }
-
   if (cell.id === "SKYLINE") {
     const moneyVal = cell.skylineMult ? round2(bet * cell.skylineMult) : null;
     return (
       <div className={`relative flex h-full w-full items-center justify-center transition-transform duration-200 ${glowCls}`}>
-        <svg viewBox="0 0 100 100" className="h-full w-full">
-          <defs>
-            <linearGradient id="ntSkyGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#38bdf8" />
-              <stop offset="50%" stopColor="#818cf8" />
-              <stop offset="100%" stopColor="#c026d3" />
-            </linearGradient>
-          </defs>
-          <rect x="12" y="42" width="16" height="44" rx="2" fill="#0f172a" stroke="#38bdf8" strokeWidth="2.5" />
-          <rect x="30" y="22" width="18" height="64" rx="2" fill="#0f172a" stroke="#c084fc" strokeWidth="2.5" />
-          <rect x="51" y="14" width="19" height="72" rx="2" fill="#0f172a" stroke="#f472b6" strokeWidth="2.5" />
-          <rect x="72" y="34" width="16" height="52" rx="2" fill="#0f172a" stroke="#22d3ee" strokeWidth="2.5" />
-          <path d="M8 86 L92 86" stroke="url(#ntSkyGrad)" strokeWidth="4" strokeLinecap="round" />
-          <g fill="#fde047">
-            <rect x="17" y="49" width="6" height="4" />
-            <rect x="17" y="59" width="6" height="4" />
-            <rect x="36" y="30" width="6" height="4" />
-            <rect x="36" y="42" width="6" height="4" />
-            <rect x="36" y="54" width="6" height="4" />
-            <rect x="57" y="24" width="7" height="4" />
-            <rect x="57" y="36" width="7" height="4" />
-            <rect x="57" y="48" width="7" height="4" />
-            <rect x="77" y="44" width="6" height="4" />
-            <rect x="77" y="56" width="6" height="4" />
-          </g>
-        </svg>
+        <img
+          src="/symbols/neon-treasures/nt_skyline.png"
+          alt="Skyline"
+          decoding="async"
+          draggable={false}
+          className="h-full w-full object-contain pointer-events-none select-none"
+        />
         {moneyVal !== null && (
           <span
-            className={`absolute bottom-0.5 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black tabular-nums leading-none shadow-lg ${
+            className={`absolute bottom-[10%] left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[9px] sm:text-[10px] font-black tabular-nums leading-none shadow-lg ${
               cell.highVoltage
-                ? "border-cyan-200 bg-cyan-500 text-slate-950 animate-pulse"
-                : "border-amber-200 bg-gradient-to-r from-amber-400 to-yellow-300 text-slate-950"
+                ? "border border-cyan-200 bg-cyan-400 text-slate-950 animate-pulse"
+                : "text-amber-200 drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]"
             }`}
           >
             {moneyVal >= 1000
@@ -455,22 +347,31 @@ const NeonSymbolGraphic = React.memo(function NeonSymbolGraphic({
     );
   }
 
-  // Stylized Neon Royal Card Ranks (A, K, Q, J, 10)
-  const rankColors: Record<string, string> = {
-    A: "from-rose-300 via-fuchsia-400 to-pink-600",
-    K: "from-amber-200 via-yellow-400 to-orange-500",
-    Q: "from-purple-300 via-violet-400 to-indigo-600",
-    J: "from-cyan-200 via-sky-400 to-blue-600",
-    "10": "from-emerald-200 via-teal-400 to-cyan-600",
-  };
+  const imgSrc = NEON_SYMBOL_IMAGES[cell.id];
+  if (imgSrc) {
+    return (
+      <img
+        src={imgSrc}
+        alt={PAYTABLE[cell.id].name}
+        decoding="async"
+        draggable={false}
+        className={`h-full w-full object-contain pointer-events-none select-none transition-transform duration-200 ${glowCls}`}
+      />
+    );
+  }
+
+  // Stylized matching purple-neon tube "10"
   return (
     <span
-      className={`select-none bg-gradient-to-b ${
-        rankColors[cell.id] ?? "from-amber-200 to-amber-500"
-      } bg-clip-text text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter text-transparent transition-transform duration-200 ${glowCls}`}
-      style={{ WebkitTextStroke: "1px rgba(255,255,255,0.28)" }}
+      className={`select-none bg-gradient-to-b from-fuchsia-200 via-fuchsia-400 to-purple-600 bg-clip-text text-3xl sm:text-4xl md:text-5xl font-black tracking-tighter text-transparent transition-transform duration-200 ${glowCls}`}
+      style={{
+        WebkitTextStroke: "1.5px rgba(240,171,252,0.85)",
+        filter: isWin
+          ? "drop-shadow(0 0 18px rgba(251,191,36,0.95))"
+          : "drop-shadow(0 0 10px rgba(217,70,239,0.75))",
+      }}
     >
-      {cell.id}
+      10
     </span>
   );
 });
