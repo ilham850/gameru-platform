@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
-  readAdminStore,
+  flushAdminStoreToCloud,
+  hydrateAdminStoreFromCloud,
   upsertUser,
   writeAdminStore,
   type AdminCurrency,
@@ -84,8 +85,8 @@ export async function GET(request: Request) {
     // 1. Load authoritative account from persistent cloud DB (survives Vercel deploys)
     const cloudAccount = await loadPersistedUser({ userId, username, email });
 
-    // 2. Also load local/admin store for pending Telegram admin commands
-    const store = readAdminStore();
+    // 2. Also hydrate admin store from Supabase for pending Telegram admin commands
+    const store = await hydrateAdminStoreFromCloud();
     const effectiveId = cloudAccount?.id || userId;
     const adminUser = store.users.find(
       (u) =>
@@ -135,6 +136,7 @@ export async function GET(request: Request) {
       for (const n of pendingNotices) n.consumed = true;
       for (const u of pendingTxUpdates) u.consumed = true;
       writeAdminStore(store);
+      await flushAdminStoreToCloud(false);
     }
 
     return NextResponse.json({
@@ -195,7 +197,7 @@ export async function POST(request: Request) {
     // Check existing persisted record first (DB is the single source of truth)
     const existingCloud = await loadPersistedUser({ userId, username, email });
 
-    const store = readAdminStore();
+    const store = await hydrateAdminStoreFromCloud();
     const { user } = upsertUser(store, {
       userId: existingCloud?.id || userId,
       username,
@@ -310,8 +312,9 @@ export async function POST(request: Request) {
     user.promoFs = candidate.promoFs;
     user.updatedAt = candidate.updatedAt;
     writeAdminStore(store);
+    await flushAdminStoreToCloud(false);
 
-    // Persist into permanent Cloud DB (Vercel KV / Upstash Redis)
+    // Persist into permanent Cloud DB (Supabase / Redis)
     const cloudSaved = await savePersistedUser(candidate);
 
     return NextResponse.json({

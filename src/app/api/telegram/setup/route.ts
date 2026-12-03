@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getCloudDbProvider, isSupabaseConfigured } from "@/lib/persistentDb";
 import {
   broadcastToAdmins,
   configureTelegramWebhook,
@@ -29,7 +30,7 @@ async function handleSetup(request: Request) {
   const admins = getAllowedAdminIds();
   const secret = (process.env.TELEGRAM_WEBHOOK_SECRET ?? "").trim();
   const origin = resolveDeploymentOrigin(request);
-  const webhookUrl = `${origin.replace(/\/+$/, "")}/api/telegram/webhook`;
+  const webhookUrl = `${origin.replace(/\/+$/, "")}/api/telegram-webhook`;
 
   if (!token) {
     return NextResponse.json(
@@ -85,6 +86,8 @@ async function handleSetup(request: Request) {
     botConfigured: true,
     adminsConfigured: admins.length,
     webhookSecretConfigured: Boolean(secret),
+    cloudDbProvider: getCloudDbProvider(),
+    supabaseConfigured: isSupabaseConfigured(),
     detectedWebhookUrl: webhookUrl,
     bot: diagnostics.me.result ?? null,
     webhook: diagnostics.webhook.result ?? null,

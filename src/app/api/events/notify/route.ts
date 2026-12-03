@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import {
   ADMIN_CURRENCIES,
+  flushAdminStoreToCloud,
   formatRuDateTime,
-  readAdminStore,
+  hydrateAdminStoreFromCloud,
   upsertUser,
   writeAdminStore,
   type AdminCurrency,
@@ -45,7 +46,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const store = readAdminStore();
+    const store = await hydrateAdminStoreFromCloud();
 
     // Idempotency check: never duplicate balance updates or Telegram notifications
     if (store.processedEventIds.includes(eventId)) {
@@ -68,6 +69,7 @@ export async function POST(request: Request) {
         balanceInCurrency: 0,
       });
       writeAdminStore(store);
+      await flushAdminStoreToCloud(false);
 
       const telegram = await sendRegistrationNotification({
         userId: user.id,
@@ -118,6 +120,7 @@ export async function POST(request: Request) {
         createdAt: now,
       });
       writeAdminStore(store);
+      await flushAdminStoreToCloud(false);
 
       const telegram = await sendDepositNotification({
         txId,
@@ -171,6 +174,7 @@ export async function POST(request: Request) {
         createdAt: now,
       });
       writeAdminStore(store);
+      await flushAdminStoreToCloud(false);
 
       const telegram = await sendWithdrawNotification({
         txId,

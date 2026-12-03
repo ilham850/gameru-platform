@@ -1,10 +1,13 @@
 /**
- * Persistent Cloud Key-Value Database Adapter (Vercel KV / Upstash Redis REST)
- * Survives all Vercel serverless deployments and cold starts.
+ * Persistent Cloud Key-Value Database Adapter
+ * Primary: Supabase REST API (table: gameru_kv)
+ * Fallback: Vercel KV / Upstash Redis REST API
  *
- * Supported env vars (configured automatically when connecting Vercel KV / Upstash Redis in Vercel Storage):
- * - KV_REST_API_URL + KV_REST_API_TOKEN
- * - UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN
+ * Survives all Vercel serverless deployments, cold starts, and works 24/7 with Telegram Webhook.
+ *
+ * Required Supabase env vars on Vercel:
+ * - SUPABASE_URL (or NEXT_PUBLIC_SUPABASE_URL)
+ * - SUPABASE_SERVICE_ROLE_KEY (recommended for server routes; or SUPABASE_KEY / NEXT_PUBLIC_SUPABASE_ANON_KEY)
  */
 
 export interface PersistedUserAccount {
@@ -53,21 +56,102 @@ export interface PersistedUserAccount {
   updatedAt: number;
 }
 
+const SUPABASE_TABLE = "gameru_kv";
+
+function getSupabaseConfig(): { url: string; key: string } | null {
+  const url = (
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    ""
+  ).trim();
+  const key = (
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    ""
+  ).trim();
+  if (!url || !key) return null;
+  return { url: url.replace(/\/+$/, ""), key };
+}
+
 function getRedisConfig(): { url: string; token: string } | null {
-  const url =
+  const url = (
     process.env.KV_REST_API_URL ||
     process.env.UPSTASH_REDIS_REST_URL ||
-    "";
-  const token =
+    ""
+  ).trim();
+  const token = (
     process.env.KV_REST_API_TOKEN ||
     process.env.UPSTASH_REDIS_REST_TOKEN ||
-    "";
+    ""
+  ).trim();
   if (!url || !token) return null;
   return { url: url.replace(/\/+$/, ""), token };
 }
 
+export function isSupabaseConfigured(): boolean {
+  return getSupabaseConfig() !== null;
+}
+
+export function getCloudDbProvider(): "supabase" | "redis" | "none" {
+  if (getSupabaseConfig()) return "supabase";
+  if (getRedisConfig()) return "redis";
+  return "none";
+}
+
 export function isPersistentCloudDbConfigured(): boolean {
-  return getRedisConfig() !== null;
+  return getCloudDbProvider() !== "none";
+}
+
+async function supabaseGet<T>(key: string): Promise<T | null> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null;
+  try {
+    const endpoint = `${cfg.url}/rest/v1/${SUPABASE_TABLE}?key=eq.${encodeURIComponent(
+      key
+    )}&select=value&limit=1`;
+    const res = await fetch(endpoint, {
+      method: "GET",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+    });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Array<{ value?: T }>;
+    if (!Array.isArray(rows) || rows.length === 0) return null;
+    return rows[0]?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function supabaseSet(key: string, value: unknown): Promise<boolean> {
+  const cfg = getSupabaseConfig();
+  if (!cfg) return null as unknown as boolean;
+  try {
+    const endpoint = `${cfg.url}/rest/v1/${SUPABASE_TABLE}?on_conflict=key`;
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        apikey: cfg.key,
+        Authorization: `Bearer ${cfg.key}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify({
+        key,
+        value,
+        updated_at: new Date().toISOString(),
+      }),
+      cache: "no-store",
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 async function redisCommand<T = unknown>(
@@ -95,6 +179,9 @@ async function redisCommand<T = unknown>(
 }
 
 export async function dbGetJson<T>(key: string): Promise<T | null> {
+  if (getSupabaseConfig()) {
+    return supabaseGet<T>(key);
+  }
   const raw = await redisCommand<string | null>(["GET", key]);
   if (!raw || typeof raw !== "string") return null;
   try {
@@ -105,7 +192,29 @@ export async function dbGetJson<T>(key: string): Promise<T | null> {
 }
 
 export async function dbSetJson(key: string, value: unknown): Promise<boolean> {
+  if (getSupabaseConfig()) {
+    return supabaseSet(key, value);
+  }
   const res = await redisCommand<string>(["SET", key, JSON.stringify(value)]);
+  return res === "OK";
+}
+
+async function dbGetString(key: string): Promise<string | null> {
+  if (getSupabaseConfig()) {
+    const val = await supabaseGet<string | { id?: string }>(key);
+    if (typeof val === "string") return val;
+    if (val && typeof val === "object" && typeof val.id === "string") return val.id;
+    return null;
+  }
+  const raw = await redisCommand<string | null>(["GET", key]);
+  return typeof raw === "string" ? raw : null;
+}
+
+async function dbSetString(key: string, value: string): Promise<boolean> {
+  if (getSupabaseConfig()) {
+    return supabaseSet(key, value);
+  }
+  const res = await redisCommand<string>(["SET", key, value]);
   return res === "OK";
 }
 
@@ -120,6 +229,8 @@ function usernameIndexKey(username: string) {
 function emailIndexKey(email: string) {
   return `gameru:v1:idx:email:${email.trim().toLowerCase()}`;
 }
+
+export const ADMIN_STORE_CLOUD_KEY = "gameru:v1:admin_store";
 
 export async function loadPersistedUser(query: {
   userId?: string;
@@ -140,10 +251,7 @@ export async function loadPersistedUser(query: {
 
   // 2. Lookup by email index -> immutable user_id
   if (cleanEmail && cleanEmail.includes("@")) {
-    const mappedId = await redisCommand<string | null>([
-      "GET",
-      emailIndexKey(cleanEmail),
-    ]);
+    const mappedId = await dbGetString(emailIndexKey(cleanEmail));
     if (mappedId) {
       const byEmail = await dbGetJson<PersistedUserAccount>(userKey(mappedId));
       if (byEmail) return byEmail;
@@ -152,10 +260,7 @@ export async function loadPersistedUser(query: {
 
   // 3. Lookup by username index -> immutable user_id
   if (cleanUser && cleanUser !== "Гость") {
-    const mappedId = await redisCommand<string | null>([
-      "GET",
-      usernameIndexKey(cleanUser),
-    ]);
+    const mappedId = await dbGetString(usernameIndexKey(cleanUser));
     if (mappedId) {
       const byName = await dbGetJson<PersistedUserAccount>(userKey(mappedId));
       if (byName) return byName;
@@ -177,10 +282,10 @@ export async function savePersistedUser(
 
   // Keep secondary lookup indexes pointing to the immutable user_id
   if (account.username && account.username.trim() && account.username !== "Гость") {
-    await redisCommand(["SET", usernameIndexKey(account.username), cleanId]);
+    await dbSetString(usernameIndexKey(account.username), cleanId);
   }
   if (account.email && account.email.trim().includes("@")) {
-    await redisCommand(["SET", emailIndexKey(account.email), cleanId]);
+    await dbSetString(emailIndexKey(account.email), cleanId);
   }
   return true;
 }
