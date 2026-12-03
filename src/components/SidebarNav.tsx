@@ -2,28 +2,45 @@
 
 import React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { X, ChevronRight, Sparkles, Send } from "lucide-react";
+import {
+  X,
+  ChevronRight,
+  Sparkles,
+  Send,
+  Gamepad2,
+  Spade,
+  Gift,
+  Disc3,
+} from "lucide-react";
 import { useCasino, type NavSection } from "@/context/CasinoContext";
+import { GAMES } from "@/data/games";
 
 const SIDEBAR_ITEMS: {
   key: NavSection;
   label: string;
-  buttonSrc: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: string;
 }[] = [
   {
     key: "SLOTS",
     label: "СЛОТЫ",
-    buttonSrc: "/buttons/nav_slots.png",
+    subtitle: `${GAMES.filter((g) => !g.categories.includes("Live Казино")).length}+ Видеослотов`,
+    icon: Gamepad2,
   },
   {
     key: "LIVE CASINO",
     label: "LIVE КАЗИНО",
-    buttonSrc: "/buttons/nav_live.png",
+    subtitle: "Столы с живыми дилерами",
+    icon: Spade,
+    badge: "LIVE",
   },
   {
     key: "PROMOTIONS",
     label: "АКЦИИ",
-    buttonSrc: "/buttons/nav_promo.png",
+    subtitle: "Бонусы и турниры",
+    icon: Gift,
+    badge: "VIP",
   },
 ];
 
@@ -172,6 +189,7 @@ export default function SidebarNav() {
 
         <nav className="flex-1 space-y-2.5 overflow-y-auto px-3 py-4">
           {SIDEBAR_ITEMS.map((item) => {
+            const Icon = item.icon;
             const isActive =
               (item.key === "PROMOTIONS" && pathname === "/bonuses") ||
               (pathname === "/" && activeNav === item.key && item.key !== "PROMOTIONS");
@@ -181,23 +199,54 @@ export default function SidebarNav() {
                 type="button"
                 aria-label={item.label}
                 onClick={() => handleNavClick(item.key)}
-                className={`group relative flex w-full items-center justify-center transition-all duration-200 active:scale-[0.97] cursor-pointer ${
+                className={`group flex w-full items-center gap-3 rounded-2xl border px-3 py-3 text-left transition-all cursor-pointer ${
                   isActive
-                    ? "scale-[1.02] drop-shadow-[0_0_18px_rgba(251,191,36,0.65)]"
-                    : "opacity-92 hover:scale-[1.02] hover:opacity-100 hover:brightness-110 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.4)]"
+                    ? "border-amber-400/45 bg-gradient-to-r from-amber-500/20 via-yellow-500/10 to-sky-500/15 shadow-[0_0_20px_rgba(251,191,36,0.16)]"
+                    : "border-white/5 bg-[#0e172c]/75 hover:border-amber-400/30 hover:bg-[#14203b]"
                 }`}
               >
-                <img
-                  src={item.buttonSrc}
-                  alt={item.label}
-                  draggable={false}
-                  className="w-full h-auto object-contain pointer-events-none select-none"
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-transform duration-200 group-hover:scale-105 ${
+                    isActive
+                      ? "border-amber-300/60 bg-amber-400/20 text-amber-300"
+                      : "border-white/10 bg-white/5 text-slate-300 group-hover:border-amber-400/35 group-hover:text-amber-300"
+                  }`}
+                >
+                  <Icon className="h-5 w-5" />
+                </div>
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`truncate text-xs font-black tracking-wider ${
+                        isActive ? "text-amber-300" : "text-white group-hover:text-amber-200"
+                      }`}
+                    >
+                      {item.label}
+                    </span>
+                    {item.badge && (
+                      <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-black text-amber-300">
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 truncate text-[10px] font-medium text-slate-400">
+                    {item.subtitle}
+                  </p>
+                </div>
+
+                <ChevronRight
+                  className={`h-4 w-4 shrink-0 transition ${
+                    isActive
+                      ? "text-amber-300 translate-x-0.5"
+                      : "text-slate-500 group-hover:text-slate-300"
+                  }`}
                 />
               </button>
             );
           })}
 
-          {/* WHEEL (ЧАРХ) 3D Golden PNG Button -> opens dedicated /bonuses#wheel page */}
+          {/* WHEEL (ЧАРХ) Bonus Button -> opens dedicated /bonuses#wheel page */}
           <button
             type="button"
             aria-label="WHEEL"
@@ -208,18 +257,25 @@ export default function SidebarNav() {
               setSidebarOpen(false);
               router.push("/bonuses#wheel");
             }}
-            className={`group relative flex w-full items-center justify-center transition-all duration-200 active:scale-[0.97] cursor-pointer ${
-              pathname === "/bonuses"
-                ? "scale-[1.02] drop-shadow-[0_0_18px_rgba(251,191,36,0.65)]"
-                : "opacity-92 hover:scale-[1.02] hover:opacity-100 hover:brightness-110 hover:drop-shadow-[0_0_14px_rgba(251,191,36,0.4)]"
-            }`}
+            className="group flex w-full items-center gap-3 rounded-2xl border border-amber-400/45 bg-gradient-to-r from-amber-500/20 via-yellow-500/15 to-amber-600/20 px-3 py-3 text-left shadow-[0_0_18px_rgba(251,191,36,0.16)] transition-all hover:border-amber-300 hover:brightness-110 cursor-pointer"
           >
-            <img
-              src="/buttons/nav_wheel.png"
-              alt="WHEEL"
-              draggable={false}
-              className="w-full h-auto object-contain pointer-events-none select-none"
-            />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-300/70 bg-gradient-to-b from-amber-300 via-yellow-400 to-amber-600 text-slate-950 shadow transition-transform duration-200 group-hover:rotate-45">
+              <Disc3 className="h-5 w-5" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <span className="truncate text-xs font-black tracking-wider text-amber-300">
+                  WHEEL
+                </span>
+                <span className="rounded bg-amber-400 px-1.5 py-0.5 text-[8px] font-black uppercase text-slate-950">
+                  24Ч
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-[10px] font-semibold text-slate-300">
+                Бонусы и колесо фортуны
+              </p>
+            </div>
+            <ChevronRight className="h-4 w-4 shrink-0 text-amber-300 transition group-hover:translate-x-0.5" />
           </button>
         </nav>
 
