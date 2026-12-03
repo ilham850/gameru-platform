@@ -11,7 +11,6 @@ import {
   Minus,
   Plus,
   Zap,
-  Sparkles,
   Wallet,
   ChevronDown,
   Check,
@@ -579,52 +578,65 @@ export default function DragonsFortuneSlot({ game }: { game: GameItem }) {
             </p>
           </aside>
 
-          {/* CENTER: Ornate Royal Gold 3×3 Reel Cabinet with 1 Active Center Payline */}
+          {/* CENTER: Clean Carved Golden Dragon 3×3 Frame (zero internal grid lines, zero bottom text strip) */}
           <section className="order-1 lg:order-2 flex flex-col items-center justify-center">
-            <div className="relative w-full max-w-[540px] rounded-[28px] border-[3px] border-amber-400/75 bg-gradient-to-b from-[#14224a] via-[#0c1633] to-[#070d1f] p-3 sm:p-5 shadow-[0_24px_75px_rgba(0,0,0,0.8),0_0_45px_rgba(251,191,36,0.2)]">
-              {/* Top Royal Ornament Header */}
-              <div className="mb-2.5 flex items-center justify-center gap-2">
-                <span className="h-[1px] flex-1 bg-gradient-to-r from-transparent to-amber-400/60" />
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/45 bg-[#091128] px-3 py-0.5 text-[10px] sm:text-[11px] font-black uppercase tracking-[0.18em] text-amber-300">
-                  <Sparkles className="h-3 w-3 text-amber-400" />
-                  <span>DRAGON&apos;S FORTUNE • 3×3</span>
-                </span>
-                <span className="h-[1px] flex-1 bg-gradient-to-l from-transparent to-amber-400/60" />
+            {lastWin > 0 && (
+              <div className="mb-2 w-full max-w-[540px] rounded-2xl border border-amber-400/65 bg-gradient-to-r from-amber-500/20 via-yellow-500/25 to-amber-500/20 px-4 py-1.5 text-center text-xs sm:text-sm font-black text-amber-200 shadow-[0_0_24px_rgba(251,191,36,0.35)]">
+                {statusMessage}
               </div>
+            )}
 
-              {/* 3x3 Reel Window */}
-              <div className="relative overflow-hidden rounded-2xl border-2 border-amber-500/60 bg-gradient-to-b from-[#040814] via-[#0a132c] to-[#040814] p-2 sm:p-3 shadow-[inset_0_0_32px_rgba(0,0,0,0.9)]">
+            <div className="relative aspect-square w-full max-w-[540px] overflow-hidden rounded-3xl shadow-[0_24px_75px_rgba(0,0,0,0.85)]">
+              {/* Full Royal Blue & Carved Golden Dragon 3D Frame */}
+              <img
+                src="/backgrounds/dragons-fortune-frame.webp"
+                alt="DRAGON'S FORTUNE — Игровое поле 3×3"
+                decoding="async"
+                draggable={false}
+                className="h-full w-full object-contain pointer-events-none select-none"
+              />
+
+              {/* Exact Clean 3×3 Reel Viewport strictly inside the inner royal-blue rectangle */}
+              <div
+                className="absolute z-10 overflow-hidden"
+                style={{
+                  left: "23.14%",
+                  top: "28.42%",
+                  width: "53.81%",
+                  height: "42.87%",
+                }}
+              >
                 {/* Active Center Payline Badges (Left & Right) */}
-                <div className="pointer-events-none absolute left-1 top-1/2 z-20 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full border border-amber-300 bg-gradient-to-b from-amber-300 to-amber-600 text-[10px] font-black text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.85)]">
+                <div className="pointer-events-none absolute left-0.5 top-1/2 z-20 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full border border-amber-200 bg-gradient-to-b from-amber-300 to-amber-600 text-[9px] font-black text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.85)]">
                   1
                 </div>
-                <div className="pointer-events-none absolute right-1 top-1/2 z-20 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-full border border-amber-300 bg-gradient-to-b from-amber-300 to-amber-600 text-[10px] font-black text-slate-950 shadow-[0_0_12px_rgba(251,191,36,0.85)]">
+                <div className="pointer-events-none absolute right-0.5 top-1/2 z-20 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full border border-amber-200 bg-gradient-to-b from-amber-300 to-amber-600 text-[9px] font-black text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.85)]">
                   1
                 </div>
 
-                {/* Horizontal Active Center Payline Band */}
+                {/* Subtle Center Payline Highlight Band */}
                 <div
-                  className={`pointer-events-none absolute inset-x-2 top-1/2 z-10 -translate-y-1/2 h-[33%] rounded-xl border transition-all duration-300 ${
+                  className={`pointer-events-none absolute inset-x-1 top-1/2 z-10 -translate-y-1/2 h-[33.33%] rounded-lg transition-opacity duration-300 ${
                     winningTier
-                      ? "border-amber-300 bg-amber-400/15 shadow-[0_0_30px_rgba(251,191,36,0.55),inset_0_0_20px_rgba(251,191,36,0.3)]"
-                      : "border-amber-400/30 bg-amber-400/[0.04]"
+                      ? "border border-amber-300/90 bg-amber-400/18 shadow-[0_0_26px_rgba(251,191,36,0.55),inset_0_0_16px_rgba(251,191,36,0.3)]"
+                      : "border border-amber-300/20 bg-amber-400/[0.03]"
                   }`}
                 />
 
                 {/* Winning Center Laser Line */}
                 {winningTier && (
-                  <div className="pointer-events-none absolute inset-x-4 top-1/2 z-20 h-[3px] -translate-y-1/2 rounded-full bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-300 shadow-[0_0_18px_rgba(251,191,36,1)]" />
+                  <div className="pointer-events-none absolute inset-x-2 top-1/2 z-20 h-[2.5px] -translate-y-1/2 rounded-full bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-300 shadow-[0_0_16px_rgba(251,191,36,1)]" />
                 )}
 
-                {/* 3 Reels Grid */}
-                <div className="relative z-10 grid grid-cols-3 gap-2 sm:gap-3 px-4 sm:px-5">
+                {/* 3 Frameless Reels (no internal grid borders or dividers) */}
+                <div className="relative z-10 grid h-full w-full grid-cols-3 gap-1 px-3 sm:px-4 py-1">
                   {[0, 1, 2].map((colIdx) => {
                     const isColSpinning = spinningReels[colIdx];
                     const isColBouncing = bouncingReels[colIdx];
                     return (
                       <div
                         key={colIdx}
-                        className={`relative flex flex-col justify-between overflow-hidden rounded-xl border border-amber-400/20 bg-gradient-to-b from-[#050a18] via-[#0d1938] to-[#050a18] py-1.5 ${
+                        className={`relative grid h-full grid-rows-3 items-center justify-items-center overflow-hidden ${
                           isColSpinning
                             ? "animate-reel-spin"
                             : isColBouncing
@@ -635,28 +647,28 @@ export default function DragonsFortuneSlot({ game }: { game: GameItem }) {
                         {[0, 1, 2].map((rowIdx) => {
                           const sym = reels[colIdx][rowIdx];
                           const isCenter = rowIdx === 1;
-                          const isWinCell = isCenter && winningTier !== null && sym !== "BLANK";
+                          const isWinCell =
+                            isCenter && winningTier !== null && sym !== "BLANK";
                           return (
                             <div
                               key={rowIdx}
-                              className={`flex h-20 sm:h-24 md:h-28 items-center justify-center p-1 transition-all duration-300 ${
-                                isCenter ? "opacity-100" : "opacity-45 scale-90"
+                              className={`flex h-full w-full items-center justify-center p-0.5 sm:p-1 transition-transform duration-300 ${
+                                isCenter ? "opacity-100" : "opacity-45 scale-85"
                               }`}
                             >
                               {sym !== "BLANK" ? (
                                 <img
                                   src={DRAGON_IMG[sym]}
                                   alt={DRAGON_LABEL[sym]}
+                                  decoding="async"
                                   draggable={false}
                                   className={`h-full w-full object-contain transition-transform duration-300 ${
                                     isWinCell
-                                      ? "scale-110 drop-shadow-[0_0_24px_rgba(251,191,36,0.95)]"
-                                      : "drop-shadow-[0_6px_12px_rgba(0,0,0,0.85)]"
+                                      ? "scale-110 drop-shadow-[0_0_22px_rgba(251,191,36,0.95)]"
+                                      : "drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)]"
                                   }`}
                                 />
-                              ) : (
-                                <div className="h-1.5 w-8 rounded-full bg-amber-400/15" />
-                              )}
+                              ) : null}
                             </div>
                           );
                         })}
@@ -664,17 +676,6 @@ export default function DragonsFortuneSlot({ game }: { game: GameItem }) {
                     );
                   })}
                 </div>
-              </div>
-
-              {/* Live Status / Win Strip */}
-              <div className="mt-3 flex min-h-[36px] items-center justify-center rounded-xl border border-amber-400/25 bg-[#070e21]/90 px-3 py-1.5 text-center">
-                <p
-                  className={`text-xs sm:text-sm font-extrabold ${
-                    lastWin > 0 ? "text-amber-300 animate-pulse" : "text-slate-200"
-                  }`}
-                >
-                  {statusMessage}
-                </p>
               </div>
             </div>
           </section>
