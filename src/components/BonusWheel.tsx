@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Clock, CheckCircle2 } from "lucide-react";
 import { useCasino } from "@/context/CasinoContext";
 
@@ -180,14 +180,15 @@ const WheelCountdown = React.memo(function WheelCountdown({
 });
 
 export default function BonusWheel() {
-  const { user, setAuthModalOpen, awardWheelPrize, currencyInfo } = useCasino();
+  const {
+    user,
+    setAuthModalOpen,
+    awardWheelPrize,
+    currencyInfo,
+    wheelLastSpinTs,
+    setWheelLastSpinTs,
+  } = useCasino();
 
-  const storageKey = useMemo(
-    () => `gameru_wheel_last_spin_${user.isLoggedIn ? user.id : "guest"}`,
-    [user.isLoggedIn, user.id]
-  );
-
-  const [lastSpinTs, setLastSpinTs] = useState<number>(0);
   const [cooldownDoneTick, setCooldownDoneTick] = useState<number>(0);
   const [rotation, setRotation] = useState<number>(0);
   const [isSpinning, setIsSpinning] = useState<boolean>(false);
@@ -199,23 +200,14 @@ export default function BonusWheel() {
   const spinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    try {
-      const saved = Number(localStorage.getItem(storageKey) || "0");
-      setLastSpinTs(Number.isFinite(saved) ? saved : 0);
-    } catch {
-      setLastSpinTs(0);
-    }
-  }, [storageKey]);
-
-  useEffect(() => {
     return () => {
       if (spinTimerRef.current) clearTimeout(spinTimerRef.current);
     };
   }, []);
 
-  const targetCooldownTs = lastSpinTs + COOLDOWN_MS;
+  const targetCooldownTs = wheelLastSpinTs + COOLDOWN_MS;
   const isCoolingDown =
-    lastSpinTs > 0 && targetCooldownTs > Date.now() && cooldownDoneTick >= 0;
+    wheelLastSpinTs > 0 && targetCooldownTs > Date.now() && cooldownDoneTick >= 0;
   const canSpin = !isSpinning && !isCoolingDown;
 
   const handleCooldownComplete = React.useCallback(() => {
@@ -246,12 +238,7 @@ export default function BonusWheel() {
     playWheelTone(440, 0.12, 0.055);
 
     const spinTs = Date.now();
-    setLastSpinTs(spinTs);
-    try {
-      localStorage.setItem(storageKey, String(spinTs));
-    } catch {
-      // ignore
-    }
+    setWheelLastSpinTs(spinTs);
 
     spinTimerRef.current = setTimeout(() => {
       setIsSpinning(false);

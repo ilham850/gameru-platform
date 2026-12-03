@@ -28,13 +28,35 @@ export interface AdminUserRecord {
   email: string;
   telegramId?: string;
   currency: AdminCurrency;
+  depositCurrency?: AdminCurrency;
+  balanceRub?: number;
   balances: Record<AdminCurrency, number>;
   points: number;
+  wheelLastSpinTs?: number;
+  confirmedDepositsCount?: number;
+  wagerState?: {
+    depositTotal: number;
+    requiredTurnover: number;
+    wageredAmount: number;
+    currency: AdminCurrency;
+  };
+  userBonuses?: Array<{
+    id: string;
+    title: string;
+    description: string;
+    badge: string;
+    freeSpins?: number;
+    bonusAmount?: number;
+    currency?: AdminCurrency;
+    source: "admin" | "deposit_stage" | "wheel";
+    createdAt: string;
+  }>;
   promoFs?: StoredPromoFsState | null;
   isBlocked: boolean;
   blockReason?: string;
   createdAt: string;
   lastActiveAt: string;
+  updatedAt?: number;
 }
 
 export interface AdminTransactionRecord {

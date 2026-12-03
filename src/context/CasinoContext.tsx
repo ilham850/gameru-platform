@@ -198,6 +198,8 @@ interface CasinoContextValue {
   activeDepositBonusStage: DepositBonusStage | null;
   userBonuses: UserBonusItem[];
   points: number;
+  wheelLastSpinTs: number;
+  setWheelLastSpinTs: (ts: number) => void;
   exchangePoints: () => {
     ok: boolean;
     error?: string;
@@ -396,8 +398,11 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [confirmedDepositsCount, setConfirmedDepositsCount] = useState<number>(0);
   const [userBonuses, setUserBonuses] = useState<UserBonusItem[]>([]);
   const [points, setPoints] = useState<number>(0);
+  const [wheelLastSpinTs, setWheelLastSpinTsState] = useState<number>(0);
   const [promoFs, setPromoFs] = useState<PromoFreeSpinsState | null>(null);
-  const promoFsHydratedRef = useRef<boolean>(false);
+  const hydratedRef = useRef<boolean>(false);
+  const serverAccountLoadedRef = useRef<string | null>(null);
+  const syncPostTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastBetTsRef = React.useRef<number>(0);
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
   const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
@@ -493,7 +498,16 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
           setPromoFs(parsedFs);
         }
       }
-      promoFsHydratedRef.current = true;
+      const savedWheelTs = Number(
+        localStorage.getItem(
+          `gameru_wheel_last_spin_${hydratedUserId}`
+        ) ||
+          localStorage.getItem("gameru_wheel_last_spin_guest") ||
+          "0"
+      );
+      if (Number.isFinite(savedWheelTs) && savedWheelTs > 0) {
+        setWheelLastSpinTsState(savedWheelTs);
+      }
       const savedAccounts = localStorage.getItem(STORAGE_KEY_ACCOUNTS);
       if (savedAccounts) {
         setAccounts(JSON.parse(savedAccounts));
@@ -526,10 +540,26 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {
       // ignore storage errors
+    } finally {
+      hydratedRef.current = true;
     }
   }, []);
 
+  const setWheelLastSpinTs = useCallback(
+    (ts: number) => {
+      setWheelLastSpinTsState((prev) => Math.max(prev, ts));
+      try {
+        const key = `gameru_wheel_last_spin_${user.isLoggedIn ? user.id : "guest"}`;
+        localStorage.setItem(key, String(ts));
+      } catch {
+        // ignore
+      }
+    },
+    [user.isLoggedIn, user.id]
+  );
+
   useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       localStorage.setItem(STORAGE_KEY_BALANCE_RUB, balanceRub.toFixed(2));
     } catch {
@@ -538,6 +568,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [balanceRub]);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       localStorage.setItem(STORAGE_KEY_CURRENCY, currency);
     } catch {
@@ -546,6 +577,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [currency]);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       localStorage.setItem(STORAGE_KEY_DEPOSIT_CURRENCY, depositCurrency);
     } catch {
@@ -554,6 +586,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [depositCurrency]);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       localStorage.setItem(STORAGE_KEY_WAGER, JSON.stringify(wagerState));
     } catch {
@@ -562,6 +595,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [wagerState]);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       localStorage.setItem(
         STORAGE_KEY_CONFIRMED_DEPOSITS,
@@ -573,6 +607,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [confirmedDepositsCount]);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       localStorage.setItem(STORAGE_KEY_USER_BONUSES, JSON.stringify(userBonuses));
     } catch {
@@ -581,6 +616,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [userBonuses]);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       localStorage.setItem(STORAGE_KEY_POINTS, String(points));
     } catch {
@@ -589,7 +625,19 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [points]);
 
   useEffect(() => {
-    if (!promoFsHydratedRef.current) return;
+    if (!hydratedRef.current) return;
+    try {
+      const key = `gameru_wheel_last_spin_${user.isLoggedIn ? user.id : "guest"}`;
+      if (wheelLastSpinTs > 0) {
+        localStorage.setItem(key, String(wheelLastSpinTs));
+      }
+    } catch {
+      // ignore
+    }
+  }, [wheelLastSpinTs, user.isLoggedIn, user.id]);
+
+  useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       const userFsKey = `gameru_promo_fs_user_${user.id}`;
       if (promoFs) {
@@ -603,21 +651,64 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
+  }, [promoFs, user.id]);
 
-    // Persist active FS state on server so F5 reload / re-login always restores remaining FS & wager progress
-    if (user.isLoggedIn && user.id) {
+  // Persist complete account state (balance, currency, wheel cooldown, bonuses, wager, points, FS) to server DB
+  useEffect(() => {
+    if (
+      !hydratedRef.current ||
+      !user.isLoggedIn ||
+      !user.id ||
+      serverAccountLoadedRef.current !== user.id
+    ) {
+      return;
+    }
+
+    if (syncPostTimerRef.current) {
+      clearTimeout(syncPostTimerRef.current);
+    }
+
+    syncPostTimerRef.current = setTimeout(() => {
       fetch("/api/user/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        keepalive: true,
         body: JSON.stringify({
           userId: user.id,
           username: user.username,
           email: user.email,
+          currency,
+          depositCurrency,
+          balanceRub,
+          points,
+          wheelLastSpinTs,
+          confirmedDepositsCount,
+          wagerState,
+          userBonuses,
           promoFs,
+          force: true,
         }),
       }).catch(() => {});
-    }
-  }, [promoFs, user.isLoggedIn, user.id, user.username, user.email]);
+    }, 350);
+
+    return () => {
+      if (syncPostTimerRef.current) clearTimeout(syncPostTimerRef.current);
+    };
+  }, [
+    user.isLoggedIn,
+    user.id,
+    user.username,
+    user.email,
+    currency,
+    depositCurrency,
+    balanceRub,
+    points,
+    wheelLastSpinTs,
+    confirmedDepositsCount,
+    wagerState,
+    userBonuses,
+    promoFs,
+  ]);
 
   const activeDepositBonusStage = useMemo<DepositBonusStage | null>(() => {
     if (confirmedDepositsCount === 0) return DEPOSIT_BONUS_STAGES[0]; // 1st: 100% + 70 FS
@@ -631,6 +722,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       localStorage.setItem(STORAGE_KEY_USER, JSON.stringify(user));
     } catch {
@@ -639,6 +731,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       localStorage.setItem(STORAGE_KEY_ACCOUNTS, JSON.stringify(accounts));
     } catch {
@@ -647,6 +740,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [accounts]);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       localStorage.setItem(STORAGE_KEY_TRANSACTIONS, JSON.stringify(transactions));
     } catch {
@@ -655,6 +749,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [transactions]);
 
   useEffect(() => {
+    if (!hydratedRef.current) return;
     try {
       localStorage.setItem(
         STORAGE_KEY_NOTIFICATIONS,
@@ -1418,13 +1513,31 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         const res = await fetch(
           `/api/user/sync?userId=${encodeURIComponent(
             user.id
-          )}&username=${encodeURIComponent(user.username)}`
+          )}&username=${encodeURIComponent(
+            user.username
+          )}&email=${encodeURIComponent(user.email || "")}`,
+          { cache: "no-store" }
         );
         if (!res.ok || !active) return;
         const data = (await res.json()) as {
           ok?: boolean;
           isBlocked?: boolean;
           blockReason?: string | null;
+          account?: {
+            id: string;
+            username: string;
+            email: string;
+            currency: CurrencyCode;
+            depositCurrency: CurrencyCode;
+            balanceRub: number;
+            points: number;
+            wheelLastSpinTs: number;
+            confirmedDepositsCount: number;
+            wagerState?: WagerState;
+            userBonuses?: UserBonusItem[];
+            promoFs?: PromoFreeSpinsState | null;
+            updatedAt?: number;
+          } | null;
           promoFs?: PromoFreeSpinsState | null;
           adjustments?: {
             delta: number;
@@ -1452,6 +1565,50 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
 
         setIsAccountBlocked(Boolean(data.isBlocked));
         setAccountBlockReason(data.blockReason ?? null);
+
+        // Initial hydration from persistent server DB for this user (survives Vercel deploys & device switches)
+        if (serverAccountLoadedRef.current !== user.id) {
+          const srv = data.account;
+          if (srv) {
+            if (srv.id && srv.id !== user.id) {
+              setUser((prev) => ({ ...prev, id: srv.id }));
+              serverAccountLoadedRef.current = srv.id;
+            } else {
+              serverAccountLoadedRef.current = user.id;
+            }
+
+            if (typeof srv.balanceRub === "number" && Number.isFinite(srv.balanceRub)) {
+              setBalanceRub((prev) => (prev === 0 && srv.balanceRub > 0 ? srv.balanceRub : prev));
+            }
+            if (srv.currency && srv.currency in CURRENCIES) {
+              setCurrencyState(srv.currency);
+            }
+            if (srv.depositCurrency && srv.depositCurrency in CURRENCIES) {
+              setDepositCurrencyState(srv.depositCurrency);
+            }
+            if (typeof srv.points === "number" && srv.points > 0) {
+              setPoints((prev) => Math.max(prev, srv.points));
+            }
+            if (typeof srv.wheelLastSpinTs === "number" && srv.wheelLastSpinTs > 0) {
+              setWheelLastSpinTsState((prev) => Math.max(prev, srv.wheelLastSpinTs));
+            }
+            if (typeof srv.confirmedDepositsCount === "number" && srv.confirmedDepositsCount > 0) {
+              setConfirmedDepositsCount((prev) => Math.max(prev, srv.confirmedDepositsCount));
+            }
+            if (srv.wagerState && srv.wagerState.depositTotal > 0) {
+              setWagerState((prev) =>
+                prev.depositTotal <= 0 ? srv.wagerState! : prev
+              );
+            }
+            if (Array.isArray(srv.userBonuses) && srv.userBonuses.length > 0) {
+              setUserBonuses((prev) =>
+                prev.length === 0 ? srv.userBonuses! : prev
+              );
+            }
+          } else {
+            serverAccountLoadedRef.current = user.id;
+          }
+        }
 
         // Restore server-persisted FS package if local state is empty (e.g. after re-login or reload)
         if (data.promoFs && data.promoFs.status !== "completed") {
@@ -1596,6 +1753,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   }, [user.isLoggedIn, user.id, user.username, addNotification]);
 
   const logout = useCallback(() => {
+    serverAccountLoadedRef.current = null;
     setUser({ ...DEFAULT_USER });
     setBalanceRub(0);
     setTransactions([]);
@@ -1605,6 +1763,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     setConfirmedDepositsCount(0);
     setUserBonuses([]);
     setPoints(0);
+    setWheelLastSpinTsState(0);
     setIsAccountBlocked(false);
     setAccountBlockReason(null);
     setProfileModalOpen(false);
@@ -1768,6 +1927,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         activeDepositBonusStage,
         userBonuses,
         points,
+        wheelLastSpinTs,
+        setWheelLastSpinTs,
         exchangePoints,
         awardWheelPrize,
         promoFs,
