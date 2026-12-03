@@ -26,7 +26,7 @@ export interface GameItem {
   categories: GameCategory[];
   rtp: string;
   volatility: "Высокая" | "Средняя" | "Низкая";
-  tag?: "HOT" | "NEW" | "JACKPOT" | "LIVE" | "VIP";
+  tag?: "HOT" | "NEW" | "JACKPOT" | "LIVE" | "VIP" | "CLASSIC";
   accentFrom: string;
   accentVia: string;
   accentTo: string;
@@ -395,11 +395,11 @@ export const GAMES: GameItem[] = [
   {
     slug: "lightning-blackjack",
     title: "Lightning Blackjack",
-    provider: "Gameru Live",
+    provider: "Gameru Table",
     categories: ["Live Казино"],
     rtp: "99.1%",
     volatility: "Низкая",
-    tag: "LIVE",
+    tag: "CLASSIC",
     accentFrom: "#0f172a",
     accentVia: "#1e3a8a",
     accentTo: "#0284c7",
