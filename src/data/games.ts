@@ -600,6 +600,7 @@ export const PLAYABLE_CUSTOM_SLUGS = new Set<string>([
   "golden-olympus",
   "lightning-blackjack",
   "atlantis-slots",
+  "pharaohs-riches",
 ]);
 
 export function isGameLocked(game: GameItem): boolean {
