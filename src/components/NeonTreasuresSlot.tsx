@@ -919,13 +919,26 @@ export default function NeonTreasuresSlot({ game }: { game: GameItem }) {
             <h1 className="truncate text-xs sm:text-base font-black uppercase tracking-wider bg-gradient-to-r from-amber-200 via-fuchsia-300 to-cyan-300 bg-clip-text text-transparent">
               NEON TREASURES
             </h1>
-            <p className="hidden sm:block text-[10px] font-semibold text-slate-400">
-              5×3 • 10 линий выплат • Collector &amp; High Voltage • RTP 95.98%
-            </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setSoundOn((v) => !v)}
+            aria-label={soundOn ? "Выключить звук" : "Включить звук"}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/30 bg-[#0e1938] text-amber-200 cursor-pointer"
+          >
+            {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-slate-400" />}
+          </button>
+          <button
+            type="button"
+            onClick={() => setRulesOpen(true)}
+            aria-label="Правила игры"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-amber-400/35 bg-[#0e1938] text-amber-300 cursor-pointer"
+          >
+            <Info className="h-4 w-4" />
+          </button>
           <div ref={dropdownRef} className="relative">
             <button
               type="button"
@@ -1081,146 +1094,165 @@ export default function NeonTreasuresSlot({ game }: { game: GameItem }) {
         </div>
       </main>
 
-      {/* Bottom Unified Royal Control Bar */}
-      <footer className="relative z-20 border-t border-amber-400/25 bg-[#080f24]/95 px-3 py-2.5 sm:px-6">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2.5">
-          {/* Left: Info (i), Sound, Bonus Buy, Balance & Bet */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setRulesOpen(true)}
-              aria-label="Правила игры"
-              title="Правила игры и справка"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/35 bg-[#0f1b3c] text-amber-300 transition hover:border-amber-300 cursor-pointer"
-            >
-              <Info className="h-5 w-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSoundOn((v) => !v)}
-              aria-label={soundOn ? "Выключить звук" : "Включить звук"}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/30 bg-[#0f1b3c] text-amber-200 cursor-pointer"
-            >
-              {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-slate-400" />}
-            </button>
-
-            {/* 3-Tier Bonus Buy Button (disabled in FS or insufficient funds) */}
-            <button
-              type="button"
-              disabled={!canOpenBonusBuy}
-              onClick={() => setBonusBuyOpen(true)}
-              className="inline-flex h-10 items-center gap-1.5 rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-500/25 via-fuchsia-500/20 to-amber-500/25 px-3 text-[11px] font-black uppercase tracking-wider text-amber-200 transition hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
-            >
-              <ShoppingBag className="h-3.5 w-3.5 text-amber-300" />
-              <span>КУПИТЬ БОНУС</span>
-            </button>
-
-            <div className="hidden lg:flex items-center gap-3 pl-2">
-              <div>
-                <p className="text-[9px] font-bold uppercase text-slate-400">СТАВКА</p>
-                <p className="text-sm font-black tabular-nums text-white">
-                  {formatMoney(currentBet)}
-                </p>
-              </div>
-              {lastWin > 0 && (
-                <>
-                  <div className="h-7 w-px bg-white/10" />
-                  <div>
-                    <p className="text-[9px] font-bold uppercase text-emerald-400">ВЫИГРЫШ</p>
-                    <p className="text-sm font-black tabular-nums text-emerald-300">
-                      +{formatMoney(lastWin)}
-                    </p>
-                  </div>
-                </>
-              )}
+      {/* Bottom Unified Control Deck (Wild West Wonders Reference Style) */}
+      <footer className="relative z-20 shrink-0 mx-auto w-full max-w-[820px] space-y-2 px-2.5 pb-2 pt-1.5">
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-7">
+          {/* BUY BONUS Button with SCATTER PNG */}
+          <button
+            type="button"
+            disabled={!canOpenBonusBuy}
+            onClick={() => setBonusBuyOpen(true)}
+            className="group flex items-center gap-2 rounded-2xl border border-amber-400/55 bg-gradient-to-r from-[#1e1036]/95 via-[#131838]/95 to-[#2b1708]/95 px-2.5 py-1.5 sm:px-3.5 sm:py-2 text-left shadow-[0_0_20px_rgba(251,191,36,0.22)] transition hover:border-amber-300 hover:brightness-110 active:scale-[0.97] disabled:opacity-45 cursor-pointer"
+          >
+            <img
+              src="/symbols/neon-treasures/bonus_scatter.png"
+              alt="SCATTER"
+              className="h-9 w-9 sm:h-11 sm:w-11 shrink-0 object-contain drop-shadow-[0_0_10px_rgba(251,191,36,0.65)] transition-transform group-hover:scale-105"
+            />
+            <div className="leading-tight">
+              <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300">
+                КУПИТЬ БОНУС
+              </p>
+              <p className="text-xs sm:text-sm font-black tabular-nums text-white">
+                от {formatMoney(minBuyCost)}
+              </p>
+              <p className="text-[8px] font-bold uppercase text-amber-200/75">
+                50x • 10–20 FS
+              </p>
             </div>
-          </div>
+          </button>
 
-          {/* Right: Bet - / Auto / Spin / Turbo / Bet + */}
-          <div className="flex items-center gap-2 ml-auto">
-            <div className="flex flex-col items-end mr-1 lg:hidden">
-              <span className="text-[9px] font-bold uppercase text-slate-400">СТАВКА</span>
-              <span className="text-xs font-black tabular-nums text-amber-300">
-                {formatMoney(currentBet)}
-              </span>
-            </div>
-
+          <div className="flex items-center justify-center gap-5 sm:gap-8">
             <button
               type="button"
-              disabled={isSpinning || fsActive || betIndex <= 0}
-              onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
-              aria-label="Уменьшить ставку"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-amber-400/45 bg-[#0f1b3c] text-amber-300 disabled:opacity-35 cursor-pointer"
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-
-            <button
-              type="button"
+              disabled={fsActive}
               onClick={() => setAutoSpin((v) => !v)}
-              aria-label="Автоспин"
-              title="Автоспин"
-              className={`flex h-11 w-11 items-center justify-center bg-transparent border-0 transition-transform duration-150 hover:scale-105 active:scale-95 cursor-pointer ${
-                autoSpin ? "drop-shadow-[0_0_16px_rgba(244,63,94,0.9)]" : "opacity-90"
+              aria-label="Автоигра"
+              className={`relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer disabled:opacity-40 ${
+                autoSpin
+                  ? "scale-105 drop-shadow-[0_0_20px_rgba(244,63,94,0.85)]"
+                  : "opacity-90 hover:scale-105 hover:opacity-100"
               }`}
             >
               <img
                 src="/buttons/btn_auto.png"
-                alt="Автоспин"
+                alt="AUTO"
                 draggable={false}
                 className="h-full w-full object-contain pointer-events-none select-none"
               />
+              {autoSpin && (
+                <span className="absolute -bottom-1.5 rounded-full border border-rose-300/70 bg-rose-600 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-white shadow">
+                  STOP
+                </span>
+              )}
             </button>
 
             <button
               type="button"
               disabled={isSpinning}
               onClick={() => runSpin(0, false)}
-              aria-label="Спин"
-              title="Спин (Пробел)"
-              className={`flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center bg-transparent border-0 transition-transform duration-150 ${
-                isSpinning
-                  ? "opacity-75 scale-95 cursor-wait"
-                  : "hover:scale-105 active:scale-95 cursor-pointer"
+              aria-label="SPIN"
+              className={`relative flex h-20 w-20 sm:h-24 sm:w-24 shrink-0 items-center justify-center rounded-full transition-all duration-200 active:scale-[0.95] disabled:opacity-65 cursor-pointer ${
+                fsActive
+                  ? "drop-shadow-[0_0_28px_rgba(217,70,239,0.75)] hover:scale-[1.04]"
+                  : "drop-shadow-[0_0_24px_rgba(251,191,36,0.55)] hover:scale-[1.04] hover:brightness-110"
               }`}
             >
               <img
                 src="/buttons/btn_spin.png"
-                alt="Спин"
+                alt="SPIN"
                 draggable={false}
-                className={`h-full w-full object-contain drop-shadow-[0_0_18px_rgba(251,191,36,0.55)] pointer-events-none select-none ${
-                  isSpinning ? "animate-spin" : ""
+                className={`h-full w-full object-contain pointer-events-none select-none transition-transform duration-300 ${
+                  isSpinning ? "scale-95 brightness-110" : ""
                 }`}
               />
+              {fsActive && fsRemaining > 0 && (
+                <span className="absolute -bottom-1.5 rounded-full border border-amber-200/80 bg-gradient-to-r from-fuchsia-600 to-amber-500 px-2.5 py-0.5 text-[9px] font-black uppercase tracking-wider text-white shadow-lg">
+                  FS {fsRemaining}
+                </span>
+              )}
             </button>
 
             <button
               type="button"
               onClick={() => setTurbo((v) => !v)}
-              aria-label="Турбо"
-              title="Турбо режим"
-              className={`flex h-11 w-11 items-center justify-center bg-transparent border-0 transition-transform duration-150 hover:scale-105 active:scale-95 cursor-pointer ${
-                turbo ? "drop-shadow-[0_0_16px_rgba(251,191,36,0.95)] scale-105" : "opacity-80"
+              aria-label="Турбо-режим"
+              className={`relative flex h-14 w-14 sm:h-16 sm:w-16 shrink-0 items-center justify-center rounded-full transition-all duration-200 cursor-pointer ${
+                turbo
+                  ? "scale-105 drop-shadow-[0_0_20px_rgba(56,189,248,0.85)]"
+                  : "opacity-90 hover:scale-105 hover:opacity-100"
               }`}
             >
               <img
                 src="/buttons/btn_turbo.png"
-                alt="Турбо"
+                alt="TURBO"
                 draggable={false}
                 className="h-full w-full object-contain pointer-events-none select-none"
               />
+              {turbo && (
+                <span className="absolute -bottom-1.5 rounded-full border border-sky-200/70 bg-sky-500 px-1.5 py-0.5 text-[8px] font-black uppercase tracking-wider text-slate-950 shadow">
+                  ON
+                </span>
+              )}
             </button>
+          </div>
+        </div>
 
+        {/* Bottom Info Row: БАЛАНС | СТАВКА (-/+) | ВЫИГРЫШ */}
+        <div className="grid grid-cols-3 items-end gap-2 px-1">
+          <div className="flex flex-col items-start">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              БАЛАНС
+            </p>
             <button
               type="button"
-              disabled={isSpinning || fsActive || betIndex >= betSteps.length - 1}
-              onClick={() => setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))}
-              aria-label="Увеличить ставку"
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-amber-400/45 bg-[#0f1b3c] text-amber-300 disabled:opacity-35 cursor-pointer"
+              onClick={() => setDepositModalOpen(true)}
+              className="text-left text-sm sm:text-base font-black tabular-nums text-amber-300 cursor-pointer"
             >
-              <Plus className="h-4 w-4" />
+              {formatMoney(balance)}
             </button>
+          </div>
+
+          <div className="flex flex-col items-center">
+            <p className="mb-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              {fsActive ? "FREE SPIN" : "СТАВКА"}
+            </p>
+            <div className="flex items-center gap-1.5 sm:gap-2.5">
+              <button
+                type="button"
+                disabled={isSpinning || fsActive || betIndex <= 0}
+                onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
+                aria-label="Уменьшить ставку"
+                className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white disabled:opacity-30 cursor-pointer"
+              >
+                <Minus className="h-3.5 w-3.5" />
+              </button>
+              <span className="min-w-[68px] text-center text-sm font-black tabular-nums text-white">
+                {formatMoney(currentBet)}
+              </span>
+              <button
+                type="button"
+                disabled={isSpinning || fsActive || betIndex >= betSteps.length - 1}
+                onClick={() => setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))}
+                aria-label="Увеличить ставку"
+                className="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center rounded-full border border-white/15 bg-white/5 text-white disabled:opacity-30 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          <div className="text-right">
+            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
+              ВЫИГРЫШ
+            </p>
+            <p
+              className={`text-sm sm:text-base font-black tabular-nums ${
+                lastWin > 0 ? "text-emerald-400" : "text-slate-200"
+              }`}
+            >
+              {formatMoney(lastWin)}
+            </p>
           </div>
         </div>
       </footer>
