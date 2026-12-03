@@ -915,7 +915,7 @@ export default function CasinoModals() {
                       <div className="flex flex-col items-center justify-center gap-2 py-1">
                         <div className="overflow-hidden rounded-2xl border-2 border-amber-400/45 bg-[#1b2938] p-2 shadow-[0_0_25px_rgba(251,191,36,0.18)]">
                           <img
-                            src="/buttons/usdt_ton_qr.png"
+                            src="/buttons/usdt_ton_qr.png?v=2"
                             alt="QR-код USDT (TON)"
                             className="h-44 w-44 object-contain rounded-xl"
                           />
