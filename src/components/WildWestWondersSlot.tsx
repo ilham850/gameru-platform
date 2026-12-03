@@ -1423,15 +1423,23 @@ export default function WildWestWondersSlot({ game }: { game: GameItem }) {
   };
 
   return (
-    <div
-      className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-hidden bg-cover bg-center bg-no-repeat px-2 py-2 sm:px-4 sm:py-3"
-      style={{
-        backgroundImage: "url('/backgrounds/wild-west-wonders-bg.webp')",
-      }}
-    >
+    <div className="relative isolate flex min-h-[100dvh] w-full flex-col justify-between overflow-x-hidden px-2 py-2 sm:px-4 sm:py-3">
+      {/* Full-Viewport Looping Animated Western Video Background */}
+      <video
+        autoPlay
+        loop
+        muted
+        playsInline
+        poster="/backgrounds/wild-west-wonders-bg.webp"
+        aria-hidden="true"
+        className="fixed inset-0 -z-10 h-dvh w-full object-cover scale-105 pointer-events-none select-none"
+      >
+        <source src="/videos/wild-west-wonders-bg.mp4" type="video/mp4" />
+      </video>
+
       {/* Atmospheric Western Dark-Royal Vignette Overlay */}
       <div
-        className="pointer-events-none absolute inset-0"
+        className="pointer-events-none fixed inset-0 -z-10"
         style={{
           background: isFreeSpinMode
             ? "radial-gradient(circle at 50% 42%, rgba(88,28,135,0.28) 0%, rgba(12,7,24,0.68) 72%, rgba(5,6,14,0.88) 100%)"
