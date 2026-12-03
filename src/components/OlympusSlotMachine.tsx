@@ -77,10 +77,15 @@ const OLYMPUS_SCATTER: OlympusSymbol = {
   id: "olympus_scatter",
   icon: "🏛️",
   imageSrc: "/symbols/golden-olympus/olympus_scatter.png",
-  label: "Олимп (SCATTER)",
+  label: "Храм Олимпа (SCATTER)",
   kind: "scatter",
+  pay8: 15,
+  pay10: 40,
+  pay12: 100,
   gradient: "from-amber-400/35 via-sky-500/25 to-yellow-500/35",
 };
+
+const CLUSTER_PAY_SYMBOLS: OlympusSymbol[] = [OLYMPUS_SCATTER, ...REGULAR_SYMBOLS];
 
 function getSymbolImgClass(sym: OlympusSymbol): string {
   if (sym.id === "hourglass") {
@@ -184,13 +189,13 @@ function pickOlympusSymbol(
   if (r < multChance) {
     return pickMultiplierOrb();
   }
-  // Scatter chance tuned for realistic casino rarity (~1 in 180-240 spins for 4+ scatters)
-  const scatterChance = inFreeSpins ? 0.008 : 0.012;
+  // Scatter chance balanced for 4+ Free Spins triggers and rare 8+ Cluster Pays
+  const scatterChance = inFreeSpins ? 0.012 : 0.016;
   if (allowScatter && r < multChance + scatterChance) {
     return OLYMPUS_SCATTER;
   }
 
-  // Flatter regular symbol weights reduce excessive 8+ cluster frequency in 6x5 Pay Anywhere
+  // Flatter regular symbol weights for balanced 8+ Cluster Pays frequency on 6x5
   const weights = [10, 11, 11, 11, 12, 12, 12, 12, 12];
   const total = weights.reduce((a, b) => a + b, 0);
   let pick = Math.random() * total;
@@ -202,23 +207,22 @@ function pickOlympusSymbol(
 }
 
 function generateOlympusGrid(inFreeSpins: boolean): OlympusCell[][] {
-  return Array.from({ length: COLS }, () => {
-    let colHasScatter = false;
-    return Array.from({ length: ROWS }, () => {
-      const sym = pickOlympusSymbol(!colHasScatter, inFreeSpins);
-      if (sym.kind === "scatter") colHasScatter = true;
+  return Array.from({ length: COLS }, () =>
+    Array.from({ length: ROWS }, () => {
+      const sym = pickOlympusSymbol(true, inFreeSpins);
       return { uid: nextUid(), symbol: sym, isNew: true };
-    });
-  });
+    })
+  );
 }
 
-function evaluatePayAnywhere(grid: OlympusCell[][], bet: number) {
+function evaluateClusterPays(grid: OlympusCell[][], bet: number) {
   const counts = new Map<string, { sym: OlympusSymbol; cells: string[] }>();
 
   for (let c = 0; c < COLS; c++) {
     for (let r = 0; r < ROWS; r++) {
       const sym = grid[c][r].symbol;
-      if (sym.kind !== "regular") continue;
+      // Cluster Pays (8+ anywhere) applies to all regular symbols AND the 3D Olympus Scatter
+      if (sym.kind !== "regular" && sym.kind !== "scatter") continue;
       const entry = counts.get(sym.id) ?? { sym, cells: [] };
       entry.cells.push(`${c}-${r}`);
       counts.set(sym.id, entry);
@@ -227,6 +231,7 @@ function evaluatePayAnywhere(grid: OlympusCell[][], bet: number) {
 
   const winningCells = new Set<string>();
   let tumbleWin = 0;
+  let scatterClusterPaid = false;
 
   for (const { sym, cells } of counts.values()) {
     if (cells.length >= 8) {
@@ -238,10 +243,13 @@ function evaluatePayAnywhere(grid: OlympusCell[][], bet: number) {
           : sym.pay8 ?? 0.5;
       tumbleWin = round2(tumbleWin + bet * mult);
       cells.forEach((k) => winningCells.add(k));
+      if (sym.kind === "scatter") {
+        scatterClusterPaid = true;
+      }
     }
   }
 
-  return { winningCells, tumbleWin: round2(tumbleWin) };
+  return { winningCells, tumbleWin: round2(tumbleWin), scatterClusterPaid };
 }
 
 function generateSpinBuffer(): OlympusSymbol[][] {
@@ -268,15 +276,10 @@ function applyTumble(
       }
     }
 
-    const colHasScatter = survivingWithOldRow.some(
-      ({ cell }) => cell.symbol.kind === "scatter"
-    );
     const missing = Math.max(0, ROWS - survivingWithOldRow.length);
-    let scatterAdded = colHasScatter;
 
     const fresh: OlympusCell[] = Array.from({ length: missing }, () => {
-      const sym = pickOlympusSymbol(!scatterAdded, inFreeSpins);
-      if (sym.kind === "scatter") scatterAdded = true;
+      const sym = pickOlympusSymbol(true, inFreeSpins);
       return {
         uid: nextUid(),
         symbol: sym,
@@ -637,12 +640,14 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
     let currentBoard = initialBoard;
     let accumulatedSpinBaseWin = 0;
     let tumbleIndex = 0;
+    let maxScattersInSpin = 0;
+    let scatterClusterPaidInSpin = false;
 
     const finishSpin = (settledBoard: OlympusCell[][], baseWin: number) => {
       // Gather all Multiplier Orbs and Scatters on the settled board
       const orbKeys = new Set<string>();
       let spinOrbsSum = 0;
-      let scatterCount = 0;
+      let boardScatterCount = 0;
 
       for (let c = 0; c < COLS; c++) {
         for (let r = 0; r < ROWS; r++) {
@@ -651,20 +656,23 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
             orbKeys.add(`${c}-${r}`);
             spinOrbsSum += sym.multiplierValue;
           } else if (sym.kind === "scatter") {
-            scatterCount += 1;
+            boardScatterCount += 1;
           }
         }
       }
 
-      // Scatter direct payout for 4+ anywhere
-      const scatterWin =
-        scatterCount >= 6
-          ? round2(bet * 100)
-          : scatterCount === 5
-          ? round2(bet * 5)
-          : scatterCount === 4
-          ? round2(bet * 3)
-          : 0;
+      const scatterCount = Math.max(boardScatterCount, maxScattersInSpin);
+
+      // Direct Scatter payout for 4-7 anywhere (8+ Scatters already paid & tumbled via Cluster Pays)
+      const scatterWin = scatterClusterPaidInSpin
+        ? 0
+        : scatterCount >= 6
+        ? round2(bet * 100)
+        : scatterCount === 5
+        ? round2(bet * 5)
+        : scatterCount === 4
+        ? round2(bet * 3)
+        : 0;
 
       const totalPreMultWin = round2(baseWin + scatterWin);
 
@@ -790,14 +798,28 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
     };
 
     const runTumbleStep = () => {
-      const { winningCells: winSet, tumbleWin } = evaluatePayAnywhere(
-        currentBoard,
-        bet
-      );
+      // Track max Scatters seen on board before any 8+ Scatter cluster shatters
+      let stepScatters = 0;
+      for (let c = 0; c < COLS; c++) {
+        for (let r = 0; r < ROWS; r++) {
+          if (currentBoard[c][r].symbol.kind === "scatter") stepScatters += 1;
+        }
+      }
+      if (stepScatters > maxScattersInSpin) maxScattersInSpin = stepScatters;
+
+      const {
+        winningCells: winSet,
+        tumbleWin,
+        scatterClusterPaid,
+      } = evaluateClusterPays(currentBoard, bet);
 
       if (winSet.size === 0 || tumbleWin <= 0) {
         finishSpin(currentBoard, accumulatedSpinBaseWin);
         return;
+      }
+
+      if (scatterClusterPaid) {
+        scatterClusterPaidInSpin = true;
       }
 
       tumbleIndex += 1;
@@ -1924,7 +1946,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
           >
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <h2 className="text-sm font-black uppercase tracking-wider text-white">
-                ТАБЛИЦА ВЫПЛАТ — {game.title} (6×5 PAY ANYWHERE)
+                ТАБЛИЦА ВЫПЛАТ — {game.title} (6×5 CLUSTER PAYS)
               </h2>
               <button
                 type="button"
@@ -1937,18 +1959,19 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
 
             <div className="rounded-xl border border-sky-400/30 bg-gradient-to-r from-sky-500/15 via-indigo-900/25 to-amber-500/15 p-3 text-xs text-slate-200 space-y-1">
               <p className="font-extrabold text-amber-300">
-                Pay Anywhere + Tumble + Молнии Зевса (2x – 100x)
+                Cluster Pays (8+) + Tumble + Молнии Зевса (2x – 100x)
               </p>
               <p className="text-[11px] text-slate-300">
-                Выигрыш начисляется за <strong>8+ одинаковых символов</strong> в любом месте
-                сетки 6×5 с каскадным падением (Tumble). <strong>4+ Scatter Олимпа</strong>{" "}
-                запускают <strong>15 бесплатных вращений</strong> с накопительным общим
-                множителем.
+                Выигрыш начисляется при выпадении <strong>8 и более одинаковых символов</strong>{" "}
+                в любом месте сетки 6×5 (все базовые символы, а также <strong>3D Scatter Олимпа</strong>)
+                с каскадным разрушением и падением новых символов (Tumble).{" "}
+                <strong>4+ Scatter</strong> запускают <strong>15 бесплатных вращений</strong>{" "}
+                с накопительным множителем Зевса.
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-              {REGULAR_SYMBOLS.map((sym) => (
+              {CLUSTER_PAY_SYMBOLS.map((sym) => (
                 <div
                   key={sym.id}
                   className="flex flex-col items-center p-2 text-center"
