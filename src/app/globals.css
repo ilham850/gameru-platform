@@ -364,6 +364,65 @@
   animation: olympusTumbleSlide 0.3s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes olympusShatter {
+  0% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+    filter: brightness(1.2) drop-shadow(0 0 14px rgba(251, 191, 36, 0.9));
+  }
+  35% {
+    transform: scale(1.22) rotate(4deg);
+    opacity: 1;
+    filter: brightness(2.2) drop-shadow(0 0 28px rgba(254, 240, 138, 1))
+      drop-shadow(0 0 18px rgba(56, 189, 248, 0.95));
+  }
+  72% {
+    transform: scale(0.6) rotate(-6deg);
+    opacity: 0.45;
+    filter: brightness(2.5) blur(1.5px);
+  }
+  100% {
+    transform: scale(0.12) rotate(-10deg);
+    opacity: 0;
+    filter: brightness(3) blur(3px);
+  }
+}
+
+.animate-olympus-shatter {
+  animation: olympusShatter 0.32s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes olympusBurstRing {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.animate-olympus-burst-ring {
+  animation: olympusBurstRing 0.32s ease-out forwards;
+}
+
+@keyframes olympusFall {
+  0% {
+    transform: translate3d(0, calc(var(--fall-rows, 1) * -100%), 0);
+  }
+  82% {
+    transform: translate3d(0, 5%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-olympus-fall {
+  animation: olympusFall 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @keyframes lightningFlash {
   0% {
     opacity: 0;

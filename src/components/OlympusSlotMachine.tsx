@@ -48,6 +48,8 @@ interface OlympusCell {
   uid: string;
   symbol: OlympusSymbol;
   isNew?: boolean;
+  fallRows?: number;
+  fallKey?: number;
 }
 
 interface PersistedOlympusFS {
@@ -74,10 +76,21 @@ const REGULAR_SYMBOLS: OlympusSymbol[] = [
 const OLYMPUS_SCATTER: OlympusSymbol = {
   id: "olympus_scatter",
   icon: "🏛️",
+  imageSrc: "/symbols/golden-olympus/olympus_scatter.png",
   label: "Олимп (SCATTER)",
   kind: "scatter",
   gradient: "from-amber-400/35 via-sky-500/25 to-yellow-500/35",
 };
+
+function getSymbolImgClass(sym: OlympusSymbol): string {
+  if (sym.id === "hourglass") {
+    return "max-w-[74%] max-h-[76%] h-[76%] w-[74%] object-contain pointer-events-none select-none";
+  }
+  if (sym.kind === "scatter") {
+    return "h-[88%] w-[88%] object-contain pointer-events-none select-none";
+  }
+  return "h-[82%] w-[82%] object-contain pointer-events-none select-none";
+}
 
 const MULTIPLIER_ORBS: { value: number; weight: number; gradient: string }[] = [
   { value: 2, weight: 32, gradient: "from-emerald-400 to-teal-600" },
@@ -243,25 +256,50 @@ function generateSpinBuffer(): OlympusSymbol[][] {
 function applyTumble(
   grid: OlympusCell[][],
   winningCells: Set<string>,
-  inFreeSpins: boolean
+  inFreeSpins: boolean,
+  tumbleNonce: number
 ): OlympusCell[][] {
   return grid.map((colCells, c) => {
-    const remaining = colCells
-      .slice(0, ROWS)
-      .filter((_, r) => !winningCells.has(`${c}-${r}`))
-      .map((cell) => ({ ...cell, isNew: false }));
+    const survivingWithOldRow: { cell: OlympusCell; oldRow: number }[] = [];
+    const safeCol = colCells.slice(0, ROWS);
+    for (let r = 0; r < safeCol.length; r++) {
+      if (!winningCells.has(`${c}-${r}`)) {
+        survivingWithOldRow.push({ cell: safeCol[r], oldRow: r });
+      }
+    }
 
-    const colHasScatter = remaining.some((cell) => cell.symbol.kind === "scatter");
-    const missing = Math.max(0, ROWS - remaining.length);
+    const colHasScatter = survivingWithOldRow.some(
+      ({ cell }) => cell.symbol.kind === "scatter"
+    );
+    const missing = Math.max(0, ROWS - survivingWithOldRow.length);
     let scatterAdded = colHasScatter;
 
     const fresh: OlympusCell[] = Array.from({ length: missing }, () => {
       const sym = pickOlympusSymbol(!scatterAdded, inFreeSpins);
       if (sym.kind === "scatter") scatterAdded = true;
-      return { uid: nextUid(), symbol: sym, isNew: true };
+      return {
+        uid: nextUid(),
+        symbol: sym,
+        isNew: true,
+        fallRows: Math.max(1, missing),
+        fallKey: tumbleNonce,
+      };
     });
 
-    return [...fresh, ...remaining].slice(0, ROWS);
+    const settledSurviving: OlympusCell[] = survivingWithOldRow.map(
+      ({ cell, oldRow }, idx) => {
+        const newRow = missing + idx;
+        const dropDist = Math.max(0, newRow - oldRow);
+        return {
+          ...cell,
+          isNew: false,
+          fallRows: dropDist,
+          fallKey: dropDist > 0 ? tumbleNonce : cell.fallKey,
+        };
+      }
+    );
+
+    return [...fresh, ...settledSurviving].slice(0, ROWS);
   });
 }
 
@@ -321,6 +359,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
   const [lastWin, setLastWin] = useState(0);
   const [tumbleStepWin, setTumbleStepWin] = useState(0);
   const [winningCells, setWinningCells] = useState<Set<string>>(new Set());
+  const [explodingCells, setExplodingCells] = useState<Set<string>>(new Set());
   const [litOrbs, setLitOrbs] = useState<Set<string>>(new Set());
   const [lightningActive, setLightningActive] = useState(false);
   const [zeusChargePulse, setZeusChargePulse] = useState(false);
@@ -553,6 +592,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
 
     setIsSpinning(true);
     setWinningCells(new Set());
+    setExplodingCells(new Set());
     setLitOrbs(new Set());
     setLightningActive(false);
     setZeusChargePulse(false);
@@ -590,8 +630,9 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
       }
     };
 
-    const stepDelay = turboMode ? 320 : 620;
-    const dropDelay = turboMode ? 220 : 420;
+    const highlightDelay = turboMode ? 210 : 360;
+    const shatterDelay = turboMode ? 240 : 340;
+    const dropDelay = turboMode ? 260 : 410;
 
     let currentBoard = initialBoard;
     let accumulatedSpinBaseWin = 0;
@@ -761,7 +802,9 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
 
       tumbleIndex += 1;
       accumulatedSpinBaseWin = round2(accumulatedSpinBaseWin + tumbleWin);
+      // Phase 1: Highlight winning cluster
       setWinningCells(winSet);
+      setExplodingCells(new Set());
       setTumbleStepWin(accumulatedSpinBaseWin);
       setLastWin(accumulatedSpinBaseWin);
       setStatusMessage(
@@ -772,19 +815,30 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
       );
       if (soundEnabled) playTumbleChime(tumbleIndex);
 
-      const t1 = setTimeout(() => {
-        setWinningCells(new Set());
-        currentBoard = applyTumble(currentBoard, winSet, inFreeSpins);
-        setGrid(currentBoard);
-        triggerOrbLandPulse(currentBoard, true);
+      // Phase 2: Shatter / burn burst of winning cells
+      const tShatter = setTimeout(() => {
+        setExplodingCells(winSet);
+        if (soundEnabled) playTone(660 + tumbleIndex * 45, 0.14, "sawtooth", 0.05);
 
-        const t2 = setTimeout(() => {
-          runTumbleStep();
-        }, dropDelay);
-        timeoutsRef.current.push(t2);
-      }, stepDelay);
+        // Phase 3: Remove destroyed cells, drop surviving cells down, fill top with new symbols
+        const tDrop = setTimeout(() => {
+          setWinningCells(new Set());
+          setExplodingCells(new Set());
+          currentBoard = applyTumble(currentBoard, winSet, inFreeSpins, tumbleIndex);
+          setGrid(currentBoard);
+          triggerOrbLandPulse(currentBoard, true);
 
-      timeoutsRef.current.push(t1);
+          // Re-check for next cascade
+          const tNext = setTimeout(() => {
+            runTumbleStep();
+          }, dropDelay);
+          timeoutsRef.current.push(tNext);
+        }, shatterDelay);
+
+        timeoutsRef.current.push(tDrop);
+      }, highlightDelay);
+
+      timeoutsRef.current.push(tShatter);
     };
 
     // Sequential 1-by-1 column reveal (cols 0 -> 5) with 2+/3+ SCATTER anticipation zoom
@@ -927,6 +981,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
     setAutoSpin(false);
     setIsSpinning(true);
     setWinningCells(new Set());
+    setExplodingCells(new Set());
     setLitOrbs(new Set());
     setAnticipationCol(null);
     setSpinBuffer(generateSpinBuffer());
@@ -1440,7 +1495,7 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                                 <img
                                   src={sym.imageSrc}
                                   alt={sym.label}
-                                  className="h-[84%] w-[84%] object-contain drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)] pointer-events-none select-none"
+                                  className={`${getSymbolImgClass(sym)} drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)]`}
                                 />
                               ) : (
                                 <span className="text-xl sm:text-3xl leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">
@@ -1460,21 +1515,38 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                           {column.slice(0, ROWS).map((cell, rowIdx) => {
                             const key = `${colIdx}-${rowIdx}`;
                             const isWin = winningCells.has(key);
+                            const isExploding = explodingCells.has(key);
                             const isOrbLit = litOrbs.has(key);
                             const sym = cell.symbol;
+                            const fallRows = cell.fallRows ?? 0;
 
                             return (
                               <div
-                                key={cell.uid}
-                                className={`relative flex h-full w-full items-center justify-center overflow-hidden select-none ${
-                                  cell.isNew ? "animate-olympus-tumble" : ""
-                                } ${
-                                  isWin ? "animate-win-cell z-10" : ""
+                                key={`${cell.uid}-${cell.fallKey ?? 0}`}
+                                style={
+                                  fallRows > 0
+                                    ? ({
+                                        "--fall-rows": fallRows,
+                                      } as React.CSSProperties)
+                                    : undefined
+                                }
+                                className={`relative flex h-full w-full items-center justify-center select-none ${
+                                  isExploding
+                                    ? "animate-olympus-shatter z-20"
+                                    : fallRows > 0
+                                    ? "animate-olympus-fall"
+                                    : isWin
+                                    ? "animate-win-cell z-10"
+                                    : ""
                                 }`}
                               >
+                                {isExploding && (
+                                  <span className="animate-olympus-burst-ring pointer-events-none absolute h-[86%] w-[86%] rounded-full border-2 border-amber-200 bg-radial from-yellow-200/75 via-sky-300/35 to-transparent shadow-[0_0_24px_rgba(253,224,71,0.95)]" />
+                                )}
+
                                 {sym.kind === "multiplier" ? (
                                   <div
-                                    className={`flex h-[84%] w-[84%] flex-col items-center justify-center rounded-full bg-gradient-to-br ${sym.gradient} leading-none ${
+                                    className={`flex h-[82%] w-[82%] flex-col items-center justify-center rounded-full bg-gradient-to-br ${sym.gradient} leading-none ${
                                       isOrbLit
                                         ? "animate-orb-strike z-20 drop-shadow-[0_0_20px_rgba(253,224,71,0.95)]"
                                         : "drop-shadow-[0_0_14px_rgba(251,191,36,0.65)]"
@@ -1489,29 +1561,18 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
                                   <img
                                     src={sym.imageSrc}
                                     alt={sym.label}
-                                    className={`h-[84%] w-[84%] object-contain pointer-events-none select-none ${
-                                      isWin
+                                    className={`${getSymbolImgClass(sym)} ${
+                                      sym.kind === "scatter"
+                                        ? "animate-scatter-cell z-10 drop-shadow-[0_0_18px_rgba(56,189,248,0.85)]"
+                                        : isWin
                                         ? "drop-shadow-[0_0_18px_rgba(251,191,36,0.95)]"
                                         : "drop-shadow-[0_4px_10px_rgba(0,0,0,0.7)]"
                                     }`}
                                   />
                                 ) : (
-                                  <div
-                                    className={`relative flex h-[84%] w-[84%] items-center justify-center ${
-                                      sym.kind === "scatter"
-                                        ? "animate-scatter-cell z-10 drop-shadow-[0_0_18px_rgba(251,191,36,0.9)]"
-                                        : ""
-                                    }`}
-                                  >
-                                    <span className="text-2xl sm:text-3xl lg:text-4xl leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">
-                                      {sym.icon}
-                                    </span>
-                                    {sym.kind === "scatter" && (
-                                      <span className="absolute bottom-0 rounded bg-gradient-to-r from-amber-400 to-sky-400 px-1 text-[6px] sm:text-[7px] font-black uppercase text-slate-950">
-                                        SCATTER
-                                      </span>
-                                    )}
-                                  </div>
+                                  <span className="text-2xl sm:text-3xl lg:text-4xl leading-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.65)]">
+                                    {sym.icon}
+                                  </span>
                                 )}
                               </div>
                             );
@@ -1764,7 +1825,15 @@ export default function OlympusSlotMachine({ game }: { game: GameItem }) {
       {fsIntro && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4 backdrop-blur-md">
           <div className="animate-bonus-pop flex w-full max-w-md flex-col items-center rounded-3xl border-2 border-amber-400/70 bg-gradient-to-b from-[#172554] via-[#1e1b4b] to-[#070b1a] p-6 sm:p-8 text-center shadow-[0_0_75px_rgba(56,189,248,0.45)]">
-            <span className="text-6xl mb-2">🏛️</span>
+            {OLYMPUS_SCATTER.imageSrc ? (
+              <img
+                src={OLYMPUS_SCATTER.imageSrc}
+                alt={OLYMPUS_SCATTER.label}
+                className="h-24 w-24 object-contain mb-2 drop-shadow-[0_0_24px_rgba(56,189,248,0.85)]"
+              />
+            ) : (
+              <span className="text-6xl mb-2">{OLYMPUS_SCATTER.icon}</span>
+            )}
             <span className="rounded-full border border-sky-400/45 bg-sky-500/20 px-3.5 py-1 text-[11px] font-black uppercase tracking-[0.2em] text-sky-200">
               ПОЙМАНО {fsIntro.scatters} SCATTER ОЛИМПА
             </span>
