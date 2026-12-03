@@ -1,0 +1,592 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowLeft, X, VolumeX } from "lucide-react";
+import { type GameItem, type SlotSymbol } from "@/data/games";
+import { useCasino } from "@/context/CasinoContext";
+
+// 10 Classic Paylines (5 reels x 3 rows)
+const PAYLINES: number[][] = [
+  [1, 1, 1, 1, 1],
+  [0, 0, 0, 0, 0],
+  [2, 2, 2, 2, 2],
+  [0, 1, 2, 1, 0],
+  [2, 1, 0, 1, 2],
+  [1, 0, 0, 0, 1],
+  [1, 2, 2, 2, 1],
+  [0, 0, 1, 2, 2],
+  [2, 2, 1, 0, 0],
+  [1, 2, 1, 0, 1],
+];
+
+const BET_STEPS_BY_CURRENCY: Record<string, number[]> = {
+  USD: [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100],
+  AZN: [0.35, 0.85, 1.7, 3.4, 8.5, 17, 34, 85, 170],
+  RUB: [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000],
+};
+
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
+// Balanced symbol roller (no built-in Scatter/FS in Cosmic Cubes)
+function rollCosmicSymbol(symbols: SlotSymbol[]): SlotSymbol {
+  const weights = symbols.map((s, idx) => {
+    if (s.isWild) return 5;
+    if (idx <= 1) return 9;
+    if (idx <= 3) return 14;
+    return 24;
+  });
+  const total = weights.reduce((a, b) => a + b, 0);
+  let r = Math.random() * total;
+  for (let i = 0; i < symbols.length; i++) {
+    r -= weights[i];
+    if (r <= 0) return symbols[i];
+  }
+  return symbols[symbols.length - 1];
+}
+
+function generateCosmicGrid(symbols: SlotSymbol[]): SlotSymbol[][] {
+  return [0, 1, 2, 3, 4].map(() => [
+    rollCosmicSymbol(symbols),
+    rollCosmicSymbol(symbols),
+    rollCosmicSymbol(symbols),
+  ]);
+}
+
+function evaluateCosmicLines(
+  grid: SlotSymbol[][],
+  bet: number
+): { totalWin: number; winningCells: Set<string> } {
+  let totalWin = 0;
+  const winningCells = new Set<string>();
+
+  for (const line of PAYLINES) {
+    const syms = line.map((row, col) => grid[col][row]);
+    const target = syms.find((s) => !s.isWild) ?? syms[0];
+    let count = 0;
+    for (let c = 0; c < 5; c++) {
+      if (syms[c].id === target.id || syms[c].isWild) count++;
+      else break;
+    }
+    if (count >= 3) {
+      const mult =
+        count === 5
+          ? target.multiplier5
+          : count === 4
+          ? target.multiplier4
+          : target.multiplier3;
+      const lineWin = round2((bet / PAYLINES.length) * mult);
+      if (lineWin > 0) {
+        totalWin = round2(totalWin + lineWin);
+        for (let c = 0; c < count; c++) {
+          winningCells.add(`${c}-${line[c]}`);
+        }
+      }
+    }
+  }
+
+  return { totalWin, winningCells };
+}
+
+function playCosmicTone(freq: number, dur = 0.08, vol = 0.04, type: OscillatorType = "triangle") {
+  if (typeof window === "undefined") return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + dur);
+    setTimeout(() => ctx.close().catch(() => {}), dur * 1000 + 80);
+  } catch {
+    // ignore
+  }
+}
+
+export default function CosmicCubesSlot({ game }: { game: GameItem }) {
+  const {
+    balance,
+    currency,
+    currencyInfo,
+    user,
+    deductBalance,
+    addBalance,
+    recordSpinStats,
+    setDepositModalOpen,
+    setAuthModalOpen,
+  } = useCasino();
+
+  const symbols = game.symbols;
+  const betSteps = useMemo(
+    () => BET_STEPS_BY_CURRENCY[currency] ?? BET_STEPS_BY_CURRENCY.USD,
+    [currency]
+  );
+  const [betIndex, setBetIndex] = useState(2);
+  const currentBet = betSteps[Math.min(betIndex, betSteps.length - 1)] ?? betSteps[0];
+
+  const [grid, setGrid] = useState<SlotSymbol[][]>(() => generateCosmicGrid(symbols));
+  const [spinningReels, setSpinningReels] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const [bouncingReels, setBouncingReels] = useState<boolean[]>([
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+  const [isSpinning, setIsSpinning] = useState(false);
+  const [winningCells, setWinningCells] = useState<Set<string>>(new Set());
+  const [lastWin, setLastWin] = useState(0);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const [soundOn, setSoundOn] = useState(true);
+  const [turbo, setTurbo] = useState(false);
+  const [autoSpin, setAutoSpin] = useState(false);
+  const [rulesOpen, setRulesOpen] = useState(false);
+
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    return () => {
+      timersRef.current.forEach(clearTimeout);
+      timersRef.current = [];
+    };
+  }, []);
+
+  const formatMoney = useCallback(
+    (amount: number) =>
+      `${amount.toLocaleString("ru-RU", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })} ${currencyInfo.symbol}`,
+    [currencyInfo.symbol]
+  );
+
+  const handleSpin = useCallback(() => {
+    if (isSpinning) return;
+
+    if (!user.isLoggedIn) {
+      setAutoSpin(false);
+      setAuthModalOpen(true);
+      return;
+    }
+
+    const ok = deductBalance(currentBet, "bet");
+    if (!ok) {
+      setAutoSpin(false);
+      setToastMsg("Недостаточно средств на балансе");
+      setDepositModalOpen(true);
+      return;
+    }
+
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+
+    setIsSpinning(true);
+    setWinningCells(new Set());
+    setLastWin(0);
+    setToastMsg(null);
+    setSpinningReels([true, true, true, true, true]);
+    setBouncingReels([false, false, false, false, false]);
+    if (soundOn) playCosmicTone(260, 0.08, 0.04, "sine");
+
+    const finalGrid = generateCosmicGrid(symbols);
+    const stepMs = turbo ? 85 : 175;
+    const firstMs = turbo ? 130 : 300;
+    const delays = [0, 1, 2, 3, 4].map((i) => firstMs + i * stepMs);
+
+    [0, 1, 2, 3, 4].forEach((colIdx) => {
+      const t = setTimeout(() => {
+        setGrid((prev) => {
+          const next = [...prev];
+          next[colIdx] = finalGrid[colIdx];
+          return next;
+        });
+        setSpinningReels((prev) => {
+          const next = [...prev];
+          next[colIdx] = false;
+          return next;
+        });
+        setBouncingReels((prev) => {
+          const next = [...prev];
+          next[colIdx] = true;
+          return next;
+        });
+        if (soundOn) playCosmicTone(210 + colIdx * 52, 0.06, 0.045, "triangle");
+
+        const clr = setTimeout(() => {
+          setBouncingReels((prev) => {
+            const next = [...prev];
+            next[colIdx] = false;
+            return next;
+          });
+        }, 250);
+        timersRef.current.push(clr);
+
+        if (colIdx === 4) {
+          const evalRes = evaluateCosmicLines(finalGrid, currentBet);
+          const winAmt = evalRes.totalWin;
+
+          if (winAmt > 0) {
+            addBalance(winAmt);
+            setLastWin(winAmt);
+            setWinningCells(evalRes.winningCells);
+            setToastMsg(`ВЫИГРЫШ +${formatMoney(winAmt)}`);
+            if (soundOn) {
+              playCosmicTone(523, 0.13, 0.055, "triangle");
+              const t2 = setTimeout(() => playCosmicTone(659, 0.18, 0.06, "triangle"), 110);
+              timersRef.current.push(t2);
+            }
+          }
+          recordSpinStats(winAmt, game.title, game.slug);
+          setIsSpinning(false);
+        }
+      }, delays[colIdx]);
+      timersRef.current.push(t);
+    });
+  }, [
+    isSpinning,
+    user.isLoggedIn,
+    currentBet,
+    symbols,
+    turbo,
+    soundOn,
+    deductBalance,
+    addBalance,
+    recordSpinStats,
+    game.title,
+    game.slug,
+    formatMoney,
+    setAuthModalOpen,
+    setDepositModalOpen,
+  ]);
+
+  // Auto-spin loop
+  useEffect(() => {
+    if (!autoSpin || isSpinning) return;
+    const t = setTimeout(() => handleSpin(), turbo ? 320 : 750);
+    return () => clearTimeout(t);
+  }, [autoSpin, isSpinning, turbo, handleSpin]);
+
+  // Space / Enter shortcut
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (rulesOpen) {
+        if (e.key === "Escape") setRulesOpen(false);
+        return;
+      }
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.code === "Space" || e.code === "Enter") {
+        e.preventDefault();
+        if (!isSpinning) handleSpin();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isSpinning, handleSpin, rulesOpen]);
+
+  return (
+    <div className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center overflow-x-clip bg-[#050814] px-1.5 py-2 sm:px-4 sm:py-4 text-slate-100 select-none">
+      {/* Minimal Top Bar: Back to Catalog + Live Win Toast */}
+      <div className="mb-2 flex w-full max-w-[1120px] items-center justify-between gap-2 px-1">
+        <Link
+          href="/"
+          className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/40 bg-[#0d142c]/90 px-3 text-xs font-extrabold text-amber-200 transition hover:border-amber-300"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Каталог</span>
+        </Link>
+
+        {toastMsg && (
+          <span className="truncate rounded-xl border border-amber-400/55 bg-[#0f1736]/95 px-3 py-1 text-xs font-black text-amber-300 shadow-[0_0_16px_rgba(251,191,36,0.3)]">
+            {toastMsg}
+          </span>
+        )}
+      </div>
+
+      {/* Main Integrated COSMIC CUBES Cabinet (1024x571 scene + clean 5x3 field + bottom panel) */}
+      <div className="relative aspect-[1024/571] w-full max-w-[1120px] overflow-hidden rounded-2xl sm:rounded-3xl border border-amber-500/35 shadow-[0_24px_80px_rgba(0,0,0,0.92)]">
+        <img
+          src="/backgrounds/cosmic-cubes-scene.webp"
+          alt="COSMIC CUBES"
+          decoding="async"
+          draggable={false}
+          className="h-full w-full object-fill pointer-events-none select-none"
+        />
+
+        {/* Clean Frameless 5×3 Reel Window inside the golden celestial frame */}
+        <div
+          className="absolute z-10 overflow-hidden"
+          style={{
+            left: "26.95%",
+            top: "29.07%",
+            width: "45.70%",
+            height: "37.65%",
+          }}
+        >
+          <div className="grid h-full w-full grid-cols-5">
+            {[0, 1, 2, 3, 4].map((colIdx) => {
+              const isColSpinning = spinningReels[colIdx];
+              const isColBouncing = bouncingReels[colIdx];
+              return (
+                <div
+                  key={colIdx}
+                  className={`grid h-full grid-rows-3 items-center justify-items-center overflow-hidden ${
+                    isColSpinning
+                      ? "animate-reel-spin"
+                      : isColBouncing
+                      ? "animate-reel-stop-bounce"
+                      : ""
+                  }`}
+                >
+                  {[0, 1, 2].map((rowIdx) => {
+                    const sym = grid[colIdx][rowIdx];
+                    const isWin = winningCells.has(`${colIdx}-${rowIdx}`);
+                    return (
+                      <div
+                        key={rowIdx}
+                        className="flex h-full w-full items-center justify-center p-0.5 sm:p-1.5"
+                      >
+                        {sym.imageSrc ? (
+                          <img
+                            src={sym.imageSrc}
+                            alt={sym.label}
+                            decoding="async"
+                            draggable={false}
+                            className={`h-full w-full object-contain pointer-events-none select-none transition-transform duration-200 ${
+                              isWin
+                                ? "scale-110 drop-shadow-[0_0_18px_rgba(251,191,36,0.95)]"
+                                : "drop-shadow-[0_3px_8px_rgba(0,0,0,0.85)]"
+                            }`}
+                          />
+                        ) : (
+                          <span className="text-xl sm:text-3xl">{sym.icon}</span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* === 7 BOTTOM PANEL CONTROLS + LIVE BALANCE & BET OVERLAYS === */}
+
+        {/* 1. Info / Rules Button (i) */}
+        <button
+          type="button"
+          onClick={() => setRulesOpen(true)}
+          aria-label="Правила игры"
+          title="Правила игры и таблица выплат"
+          style={{ left: "12.2%", top: "83.2%", width: "6.2%", height: "11.4%" }}
+          className="absolute z-20 rounded-full transition hover:bg-amber-400/15 active:scale-95 cursor-pointer"
+        />
+
+        {/* 2. Sound Toggle Button */}
+        <button
+          type="button"
+          onClick={() => setSoundOn((v) => !v)}
+          aria-label={soundOn ? "Выключить звук" : "Включить звук"}
+          title={soundOn ? "Выключить звук" : "Включить звук"}
+          style={{ left: "19.6%", top: "83.2%", width: "6.2%", height: "11.4%" }}
+          className="absolute z-20 flex items-center justify-center rounded-full transition hover:bg-amber-400/15 active:scale-95 cursor-pointer"
+        >
+          {!soundOn && (
+            <span className="flex h-full w-full items-center justify-center rounded-full bg-black/65 text-rose-400">
+              <VolumeX className="h-4 w-4 sm:h-5 sm:w-5" />
+            </span>
+          )}
+        </button>
+
+        {/* Live BALANCE Display inside cleaned top-left dark panel */}
+        <div
+          style={{ left: "26.8%", top: "81.2%", width: "15.2%", height: "4.6%" }}
+          className="pointer-events-none absolute z-20 flex items-center justify-center px-1 text-center"
+        >
+          <span className="truncate max-w-full text-[clamp(8px,1.2vw,13px)] font-black tabular-nums text-amber-300 drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+            {formatMoney(balance)}
+          </span>
+        </div>
+
+        {/* 3. TURBO Toggle Button */}
+        <button
+          type="button"
+          onClick={() => setTurbo((v) => !v)}
+          aria-label="Турбо режим"
+          title="Турбо режим"
+          style={{ left: "26.4%", top: "85.8%", width: "16.0%", height: "9.8%" }}
+          className={`absolute z-20 rounded-full transition active:scale-95 cursor-pointer ${
+            turbo
+              ? "ring-2 ring-amber-300 bg-amber-400/20 shadow-[0_0_18px_rgba(251,191,36,0.75)]"
+              : "hover:bg-amber-400/10"
+          }`}
+        />
+
+        {/* 4. SPIN Medallion Button */}
+        <button
+          type="button"
+          disabled={isSpinning}
+          onClick={handleSpin}
+          aria-label="Крутить"
+          title="SPIN (Пробел / Enter)"
+          style={{ left: "43.8%", top: "76.5%", width: "12.2%", height: "21.5%" }}
+          className={`absolute z-20 rounded-full transition-transform duration-150 ${
+            isSpinning
+              ? "scale-95 opacity-80 cursor-wait"
+              : "hover:scale-105 hover:bg-amber-300/10 active:scale-95 cursor-pointer"
+          }`}
+        />
+
+        {/* Live BET Display inside cleaned top-right dark panel */}
+        <div
+          style={{ left: "58.0%", top: "81.2%", width: "15.2%", height: "4.6%" }}
+          className="pointer-events-none absolute z-20 flex items-center justify-center px-1 text-center"
+        >
+          <span className="truncate max-w-full text-[clamp(8px,1.2vw,13px)] font-black tabular-nums text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]">
+            {formatMoney(currentBet)}
+          </span>
+        </div>
+
+        {/* 5. Decrease Bet (-) */}
+        <button
+          type="button"
+          disabled={isSpinning || betIndex <= 0}
+          onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
+          aria-label="Уменьшить ставку"
+          title="Уменьшить ставку"
+          style={{ left: "57.7%", top: "85.8%", width: "5.0%", height: "9.4%" }}
+          className="absolute z-20 rounded-full transition hover:bg-amber-400/15 active:scale-95 disabled:opacity-40 cursor-pointer"
+        />
+
+        {/* 6. Increase Bet (+) */}
+        <button
+          type="button"
+          disabled={isSpinning || betIndex >= betSteps.length - 1}
+          onClick={() => setBetIndex((i) => Math.min(betSteps.length - 1, i + 1))}
+          aria-label="Увеличить ставку"
+          title="Увеличить ставку"
+          style={{ left: "69.0%", top: "85.8%", width: "5.0%", height: "9.4%" }}
+          className="absolute z-20 rounded-full transition hover:bg-amber-400/15 active:scale-95 disabled:opacity-40 cursor-pointer"
+        />
+
+        {/* 7. AUTO Toggle Button */}
+        <button
+          type="button"
+          onClick={() => setAutoSpin((v) => !v)}
+          aria-label="Автоигра"
+          title={autoSpin ? "Остановить автоигру" : "Запустить автоигру"}
+          style={{ left: "76.9%", top: "81.8%", width: "7.4%", height: "13.8%" }}
+          className={`absolute z-20 rounded-full transition active:scale-95 cursor-pointer ${
+            autoSpin
+              ? "ring-2 ring-rose-400 bg-rose-500/25 shadow-[0_0_18px_rgba(244,63,94,0.8)]"
+              : "hover:bg-amber-400/10"
+          }`}
+        />
+      </div>
+
+      {/* Subtle Win / Status Line below cabinet */}
+      {lastWin > 0 && (
+        <p className="mt-2 text-xs sm:text-sm font-black text-amber-300">
+          Последний выигрыш: +{formatMoney(lastWin)}
+        </p>
+      )}
+
+      {/* Rules & Paytable Modal (opened via "i" button, strictly Russian) */}
+      {rulesOpen && (
+        <div
+          onClick={() => setRulesOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 sm:p-5"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl border-2 border-amber-400/55 bg-gradient-to-b from-[#131a3a] via-[#0c122a] to-[#070b1a] shadow-[0_24px_80px_rgba(0,0,0,0.92)]"
+          >
+            <div className="flex items-center justify-between border-b border-amber-400/20 px-5 py-4">
+              <div>
+                <h2 className="text-base font-black uppercase tracking-wider text-amber-300">
+                  ПРАВИЛА ИГРЫ • COSMIC CUBES
+                </h2>
+                <p className="text-[11px] text-slate-400">
+                  5 барабанов × 3 ряда • 10 линий выплат • RTP {game.rtp}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRulesOpen(false)}
+                aria-label="Закрыть правила"
+                className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/15 bg-white/5 text-slate-300 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5 text-xs text-slate-200">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {symbols.map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex items-center justify-between gap-2.5 rounded-2xl border border-amber-400/20 bg-black/35 px-3 py-2"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {s.imageSrc ? (
+                        <img
+                          src={s.imageSrc}
+                          alt={s.label}
+                          className="h-9 w-9 shrink-0 object-contain"
+                        />
+                      ) : (
+                        <span className="text-xl">{s.icon}</span>
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate font-black text-white">{s.label}</p>
+                        <p className="text-[10px] text-slate-400">
+                          3×:{s.multiplier3} • 4×:{s.multiplier4} • 5×:{s.multiplier5}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-2xl border border-amber-400/25 bg-black/35 p-3.5 space-y-1.5 text-slate-300 leading-relaxed">
+                <p>
+                  Выигрышные комбинации формируются слева направо по{" "}
+                  <strong>10 активным линиям</strong>. Символ <strong>Wild</strong> заменяет любые
+                  обычные символы для составления комбинаций.
+                </p>
+                <p>
+                  Управление нижней панелью: <strong>i</strong> — правила, <strong>звук</strong> —
+                  вкл/выкл аудио, <strong>TURBO</strong> — ускоренные вращения,{" "}
+                  <strong>SPIN</strong> (или <strong>Пробел</strong>) — вращение,{" "}
+                  <strong>− / +</strong> — изменение ставки, <strong>AUTO</strong> — автоигра.
+                </p>
+                <p>
+                  Все ставки засчитываются в 100% оборот платформы GAMERU, а каждый выигрышный спин
+                  дополнительно приносит <strong>+1 point</strong>.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
