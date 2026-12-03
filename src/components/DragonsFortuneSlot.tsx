@@ -10,11 +10,9 @@ import {
   X,
   Minus,
   Plus,
-  Zap,
   Wallet,
   ChevronDown,
   Check,
-  RotateCcw,
 } from "lucide-react";
 import { type GameItem } from "@/data/games";
 import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
@@ -432,267 +430,177 @@ export default function DragonsFortuneSlot({ game }: { game: GameItem }) {
     );
   };
 
-  const speedLabel =
-    speed === "turbo" ? "Турбо" : speed === "fast" ? "Быстрый" : "Обычный";
-
   return (
-    <div className="relative flex min-h-[100dvh] w-full flex-col overflow-x-clip text-slate-100 select-none">
+    <div className="relative flex min-h-[100dvh] w-full flex-col justify-between overflow-x-clip text-slate-100 select-none">
       {/* Full-Viewport Seamless Royal Dragon Background (zero black bars) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat scale-105 brightness-[0.38]"
+        className="pointer-events-none fixed inset-0 z-0 bg-cover bg-center bg-no-repeat scale-105 brightness-75"
         style={{ backgroundImage: "url('/backgrounds/dragons-fortune-frame.webp')" }}
       />
 
-      {/* Top Slim Navigation & Balance Bar */}
-      <header className="relative z-20 flex h-14 sm:h-16 w-full items-center justify-between gap-2 border-b border-amber-400/20 bg-[#080e22]/90 px-3 sm:px-5 backdrop-blur-xl">
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
-          <Link
-            href="/"
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/30 bg-[#0e1938] px-3 text-xs font-extrabold text-amber-200 transition hover:border-amber-300 hover:bg-amber-400/15"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            <span className="hidden sm:inline">Каталог</span>
-          </Link>
-          <div className="min-w-0">
-            <h1 className="truncate text-xs sm:text-base font-black uppercase tracking-wider bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent">
-              DRAGON&apos;S FORTUNE
-            </h1>
-            <p className="hidden sm:block text-[10px] font-semibold text-slate-400">
-              Классический слот 3×3 • 1 линия выплат • RTP {game.rtp}
-            </p>
-          </div>
-        </div>
+      {/* Minimal Floating Top-Left "← Каталог" & Top-Right Balance/Currency Pill (no black header bar, no RTP text) */}
+      <div className="pointer-events-none fixed inset-x-0 top-2 z-30 flex items-center justify-between gap-2 px-2.5 sm:px-4">
+        <Link
+          href="/"
+          className="pointer-events-auto inline-flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/45 bg-black/55 px-3 text-xs font-extrabold text-amber-200 transition hover:border-amber-300 hover:bg-black/75"
+        >
+          <ArrowLeft className="h-4 w-4" />
+          <span>Каталог</span>
+        </Link>
 
-        <div className="flex items-center gap-2">
-          {/* Currency Switcher */}
-          <div ref={dropdownRef} className="relative">
-            <button
-              type="button"
-              onClick={() => setCurrencyMenuOpen((v) => !v)}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/30 bg-[#0e1938] px-2.5 text-xs font-black text-amber-300 transition hover:border-amber-300 cursor-pointer"
-            >
-              <Wallet className="h-3.5 w-3.5 text-amber-400" />
-              <span className="tabular-nums">{formatMoney(balance)}</span>
-              <ChevronDown className="h-3.5 w-3.5 text-amber-400" />
-            </button>
-            {currencyMenuOpen && (
-              <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-44 rounded-2xl border border-amber-400/35 bg-[#0b132a]/95 p-1.5 shadow-2xl backdrop-blur-xl">
-                {CURRENCY_LIST.map((item) => (
-                  <button
-                    key={item.code}
-                    type="button"
-                    onClick={() => {
-                      setCurrency(item.code);
-                      setCurrencyMenuOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
-                      item.code === currency
-                        ? "bg-amber-400/15 text-amber-300"
-                        : "text-slate-200 hover:bg-white/5"
-                    }`}
-                  >
-                    <span>
-                      {item.code} ({item.symbol})
-                    </span>
-                    {item.code === currency && <Check className="h-3.5 w-3.5 text-amber-400" />}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
+        <div ref={dropdownRef} className="pointer-events-auto relative">
           <button
             type="button"
-            onClick={() => setDepositModalOpen(true)}
-            className="hidden sm:inline-flex h-9 items-center justify-center rounded-xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 px-3.5 text-[11px] font-black uppercase tracking-wider text-slate-950 transition hover:brightness-110 cursor-pointer"
+            onClick={() => setCurrencyMenuOpen((v) => !v)}
+            className="flex h-9 items-center gap-1.5 rounded-xl border border-amber-400/45 bg-black/60 px-2.5 text-xs font-black text-amber-300 transition hover:border-amber-300 cursor-pointer"
           >
-            Депозит
+            <Wallet className="h-3.5 w-3.5 text-amber-400" />
+            <span className="tabular-nums">{formatMoney(balance)}</span>
+            <ChevronDown className="h-3.5 w-3.5 text-amber-400" />
           </button>
+          {currencyMenuOpen && (
+            <div className="absolute right-0 top-[calc(100%+6px)] z-50 w-44 rounded-2xl border border-amber-400/35 bg-[#0b132a] p-1.5 shadow-2xl">
+              {CURRENCY_LIST.map((item) => (
+                <button
+                  key={item.code}
+                  type="button"
+                  onClick={() => {
+                    setCurrency(item.code);
+                    setCurrencyMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                    item.code === currency
+                      ? "bg-amber-400/15 text-amber-300"
+                      : "text-slate-200 hover:bg-white/5"
+                  }`}
+                >
+                  <span>
+                    {item.code} ({item.symbol})
+                  </span>
+                  {item.code === currency && <Check className="h-3.5 w-3.5 text-amber-400" />}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      </header>
+      </div>
 
-      {/* Center Stage: Left Paytable + Center 3x3 Reels */}
-      <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center gap-3 sm:gap-5 px-3 py-3 sm:px-5 sm:py-5">
-        <div className="grid w-full grid-cols-1 items-stretch gap-3 sm:gap-5 lg:grid-cols-[260px_1fr]">
-          {/* LEFT: Compact Vertical Dragon Paytable (4 tiers dynamically scaled by bet) */}
-          <aside className="order-2 lg:order-1 flex flex-col justify-between rounded-3xl border-2 border-amber-500/45 bg-gradient-to-b from-[#101c3d]/95 via-[#0b132b]/95 to-[#080d1f]/95 p-3 sm:p-4 shadow-[0_18px_50px_rgba(0,0,0,0.65),inset_0_0_24px_rgba(251,191,36,0.08)]">
-            <div className="mb-2 flex items-center justify-between border-b border-amber-400/20 pb-2">
-              <span className="text-[11px] font-black uppercase tracking-widest text-amber-300">
-                Таблица выплат
-              </span>
-              <span className="rounded-md bg-amber-400/15 px-2 py-0.5 text-[10px] font-extrabold text-amber-200">
-                1 линия
-              </span>
+      {/* Center Stage: Zoomed-in Borderless 3×3 Dragon Frame (NO bulky paytable block) */}
+      <main className="relative z-10 flex w-full flex-1 flex-col items-center justify-center pt-10 pb-1">
+        {lastWin > 0 && (
+          <div className="mb-1.5 rounded-full border border-amber-400/75 bg-black/75 px-4 py-1 text-center text-xs sm:text-sm font-black text-amber-300 shadow-[0_0_24px_rgba(251,191,36,0.45)]">
+            {statusMessage}
+          </div>
+        )}
+
+        <div className="relative aspect-square w-full max-w-[min(100vw,calc(100dvh-108px))] overflow-hidden">
+          {/* Full Royal Blue & Carved Golden Dragon 3D Frame (zoomed slightly to maximize 3x3 reel readability) */}
+          <img
+            src="/backgrounds/dragons-fortune-frame.webp"
+            alt="DRAGON'S FORTUNE"
+            decoding="async"
+            draggable={false}
+            className="h-full w-full object-contain pointer-events-none select-none"
+          />
+
+          {/* Exact Clean 3×3 Reel Viewport strictly inside the inner royal-blue rectangle */}
+          <div
+            className="absolute z-10 overflow-hidden"
+            style={{
+              left: "23.14%",
+              top: "28.42%",
+              width: "53.81%",
+              height: "42.87%",
+            }}
+          >
+            {/* Active Center Payline Badges (Left & Right) */}
+            <div className="pointer-events-none absolute left-0.5 top-1/2 z-20 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full border border-amber-200 bg-gradient-to-b from-amber-300 to-amber-600 text-[9px] font-black text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.85)]">
+              1
+            </div>
+            <div className="pointer-events-none absolute right-0.5 top-1/2 z-20 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full border border-amber-200 bg-gradient-to-b from-amber-300 to-amber-600 text-[9px] font-black text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.85)]">
+              1
             </div>
 
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-1 lg:gap-2.5 flex-1">
-              {DRAGON_TIERS.map((tier) => {
-                const isWinner = winningTier === tier.id;
-                const payout = currentBet * tier.multiplier;
+            {/* Subtle Center Payline Highlight Band */}
+            <div
+              className={`pointer-events-none absolute inset-x-1 top-1/2 z-10 -translate-y-1/2 h-[33.33%] rounded-lg transition-opacity duration-300 ${
+                winningTier
+                  ? "border border-amber-300/90 bg-amber-400/18 shadow-[0_0_26px_rgba(251,191,36,0.55),inset_0_0_16px_rgba(251,191,36,0.3)]"
+                  : "border border-amber-300/20 bg-amber-400/[0.03]"
+              }`}
+            />
+
+            {/* Winning Center Laser Line */}
+            {winningTier && (
+              <div className="pointer-events-none absolute inset-x-2 top-1/2 z-20 h-[2.5px] -translate-y-1/2 rounded-full bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-300 shadow-[0_0_16px_rgba(251,191,36,1)]" />
+            )}
+
+            {/* 3 Enlarged Frameless Reels */}
+            <div className="relative z-10 grid h-full w-full grid-cols-3 gap-0.5 px-2.5 sm:px-3.5 py-0.5">
+              {[0, 1, 2].map((colIdx) => {
+                const isColSpinning = spinningReels[colIdx];
+                const isColBouncing = bouncingReels[colIdx];
                 return (
                   <div
-                    key={tier.id}
-                    className={`flex items-center justify-between gap-2 rounded-2xl border px-2.5 py-2 transition-all duration-300 ${
-                      isWinner
-                        ? `${tier.borderGlow} scale-[1.03]`
-                        : "border-amber-400/20 bg-[#070e22]/85"
+                    key={colIdx}
+                    className={`relative grid h-full grid-rows-3 items-center justify-items-center overflow-hidden ${
+                      isColSpinning
+                        ? "animate-reel-spin"
+                        : isColBouncing
+                        ? "animate-reel-stop-bounce"
+                        : ""
                     }`}
                   >
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <div className="flex items-center -space-x-2 shrink-0">
-                        {[0, 1, 2].map((i) => (
-                          <img
-                            key={i}
-                            src={tier.image}
-                            alt={tier.name}
-                            draggable={false}
-                            className={`h-7 w-7 sm:h-8 sm:w-8 object-contain ${tier.accentGlow}`}
-                          />
-                        ))}
-                      </div>
-                      <div className="min-w-0 pl-1">
-                        <p
-                          className={`truncate text-[10px] sm:text-[11px] font-black uppercase leading-tight ${tier.accentText}`}
+                    {[0, 1, 2].map((rowIdx) => {
+                      const sym = reels[colIdx][rowIdx];
+                      const isCenter = rowIdx === 1;
+                      const isWinCell =
+                        isCenter && winningTier !== null && sym !== "BLANK";
+                      return (
+                        <div
+                          key={rowIdx}
+                          className={`flex h-full w-full items-center justify-center p-0.5 transition-transform duration-300 ${
+                            isCenter ? "opacity-100 scale-105" : "opacity-45 scale-85"
+                          }`}
                         >
-                          {tier.id === "ANY" ? "ЛЮБОЙ ДРАКОН" : tier.shortName}
-                        </p>
-                        <p className="text-[9px] font-bold text-slate-400">
-                          {tier.multiplier}× от ставки
-                        </p>
-                      </div>
-                    </div>
-
-                    <span className="shrink-0 text-right text-xs sm:text-sm font-black tabular-nums text-amber-300 drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]">
-                      {formatMoney(payout)}
-                    </span>
+                          {sym !== "BLANK" ? (
+                            <img
+                              src={DRAGON_IMG[sym]}
+                              alt={DRAGON_LABEL[sym]}
+                              decoding="async"
+                              draggable={false}
+                              className={`h-full w-full object-contain transition-transform duration-300 ${
+                                isWinCell
+                                  ? "scale-110 drop-shadow-[0_0_22px_rgba(251,191,36,0.95)]"
+                                  : "drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)]"
+                              }`}
+                            />
+                          ) : null}
+                        </div>
+                      );
+                    })}
                   </div>
                 );
               })}
             </div>
-
-            <p className="mt-2.5 hidden lg:block text-center text-[10px] font-semibold text-amber-200/65">
-              Выплаты пересчитываются автоматически по текущей ставке
-            </p>
-          </aside>
-
-          {/* CENTER: Clean Carved Golden Dragon 3×3 Frame (zero internal grid lines, zero bottom text strip) */}
-          <section className="order-1 lg:order-2 flex flex-col items-center justify-center">
-            {lastWin > 0 && (
-              <div className="mb-2 w-full max-w-[540px] rounded-2xl border border-amber-400/65 bg-gradient-to-r from-amber-500/20 via-yellow-500/25 to-amber-500/20 px-4 py-1.5 text-center text-xs sm:text-sm font-black text-amber-200 shadow-[0_0_24px_rgba(251,191,36,0.35)]">
-                {statusMessage}
-              </div>
-            )}
-
-            <div className="relative aspect-square w-full max-w-[540px] overflow-hidden rounded-3xl shadow-[0_24px_75px_rgba(0,0,0,0.85)]">
-              {/* Full Royal Blue & Carved Golden Dragon 3D Frame */}
-              <img
-                src="/backgrounds/dragons-fortune-frame.webp"
-                alt="DRAGON'S FORTUNE — Игровое поле 3×3"
-                decoding="async"
-                draggable={false}
-                className="h-full w-full object-contain pointer-events-none select-none"
-              />
-
-              {/* Exact Clean 3×3 Reel Viewport strictly inside the inner royal-blue rectangle */}
-              <div
-                className="absolute z-10 overflow-hidden"
-                style={{
-                  left: "23.14%",
-                  top: "28.42%",
-                  width: "53.81%",
-                  height: "42.87%",
-                }}
-              >
-                {/* Active Center Payline Badges (Left & Right) */}
-                <div className="pointer-events-none absolute left-0.5 top-1/2 z-20 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full border border-amber-200 bg-gradient-to-b from-amber-300 to-amber-600 text-[9px] font-black text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.85)]">
-                  1
-                </div>
-                <div className="pointer-events-none absolute right-0.5 top-1/2 z-20 -translate-y-1/2 flex h-5 w-5 items-center justify-center rounded-full border border-amber-200 bg-gradient-to-b from-amber-300 to-amber-600 text-[9px] font-black text-slate-950 shadow-[0_0_10px_rgba(251,191,36,0.85)]">
-                  1
-                </div>
-
-                {/* Subtle Center Payline Highlight Band */}
-                <div
-                  className={`pointer-events-none absolute inset-x-1 top-1/2 z-10 -translate-y-1/2 h-[33.33%] rounded-lg transition-opacity duration-300 ${
-                    winningTier
-                      ? "border border-amber-300/90 bg-amber-400/18 shadow-[0_0_26px_rgba(251,191,36,0.55),inset_0_0_16px_rgba(251,191,36,0.3)]"
-                      : "border border-amber-300/20 bg-amber-400/[0.03]"
-                  }`}
-                />
-
-                {/* Winning Center Laser Line */}
-                {winningTier && (
-                  <div className="pointer-events-none absolute inset-x-2 top-1/2 z-20 h-[2.5px] -translate-y-1/2 rounded-full bg-gradient-to-r from-amber-300 via-yellow-100 to-amber-300 shadow-[0_0_16px_rgba(251,191,36,1)]" />
-                )}
-
-                {/* 3 Frameless Reels (no internal grid borders or dividers) */}
-                <div className="relative z-10 grid h-full w-full grid-cols-3 gap-1 px-3 sm:px-4 py-1">
-                  {[0, 1, 2].map((colIdx) => {
-                    const isColSpinning = spinningReels[colIdx];
-                    const isColBouncing = bouncingReels[colIdx];
-                    return (
-                      <div
-                        key={colIdx}
-                        className={`relative grid h-full grid-rows-3 items-center justify-items-center overflow-hidden ${
-                          isColSpinning
-                            ? "animate-reel-spin"
-                            : isColBouncing
-                            ? "animate-reel-stop-bounce"
-                            : ""
-                        }`}
-                      >
-                        {[0, 1, 2].map((rowIdx) => {
-                          const sym = reels[colIdx][rowIdx];
-                          const isCenter = rowIdx === 1;
-                          const isWinCell =
-                            isCenter && winningTier !== null && sym !== "BLANK";
-                          return (
-                            <div
-                              key={rowIdx}
-                              className={`flex h-full w-full items-center justify-center p-0.5 sm:p-1 transition-transform duration-300 ${
-                                isCenter ? "opacity-100" : "opacity-45 scale-85"
-                              }`}
-                            >
-                              {sym !== "BLANK" ? (
-                                <img
-                                  src={DRAGON_IMG[sym]}
-                                  alt={DRAGON_LABEL[sym]}
-                                  decoding="async"
-                                  draggable={false}
-                                  className={`h-full w-full object-contain transition-transform duration-300 ${
-                                    isWinCell
-                                      ? "scale-110 drop-shadow-[0_0_22px_rgba(251,191,36,0.95)]"
-                                      : "drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)]"
-                                  }`}
-                                />
-                              ) : null}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </section>
+          </div>
         </div>
       </main>
 
-      {/* Bottom Royal Control Bar */}
-      <footer className="relative z-20 border-t border-amber-400/25 bg-[#080f24]/95 px-3 py-3 sm:px-6 backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3">
-          {/* Left: Info (i), Sound, Speed, Balance & Bet */}
-          <div className="flex items-center gap-2 sm:gap-3">
+      {/* Bottom Compact Control Bar with Custom Graphic AUTO / SPIN / TURBO PNG Buttons */}
+      <footer className="relative z-20 border-t border-amber-400/25 bg-[#070d1f]/90 px-2.5 py-2 sm:px-5">
+        <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-2">
+          {/* Left: Info (i), Sound, Balance & Bet */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5">
             <button
               type="button"
               onClick={() => setRulesOpen(true)}
               aria-label="Правила игры"
-              title="Как играть / Правила игры"
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/35 bg-[#0f1b3c] text-amber-300 transition hover:border-amber-300 hover:bg-amber-400/15 cursor-pointer"
+              title="Правила игры и таблица выплат"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-amber-400/35 bg-[#0f1b3c] text-amber-300 transition hover:border-amber-300 cursor-pointer"
             >
-              <Info className="h-5 w-5" />
+              <Info className="h-4 w-4 sm:h-5 sm:w-5" />
             </button>
 
             <button
@@ -700,65 +608,37 @@ export default function DragonsFortuneSlot({ game }: { game: GameItem }) {
               onClick={() => setSoundOn((v) => !v)}
               aria-label={soundOn ? "Выключить звук" : "Включить звук"}
               title={soundOn ? "Выключить звук" : "Включить звук"}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-400/30 bg-[#0f1b3c] text-amber-200 transition hover:border-amber-300 cursor-pointer"
+              className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-amber-400/30 bg-[#0f1b3c] text-amber-200 transition hover:border-amber-300 cursor-pointer"
             >
               {soundOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4 text-slate-400" />}
             </button>
 
-            <button
-              type="button"
-              onClick={cycleSpeed}
-              title="Скорость вращения"
-              className={`inline-flex h-10 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-black uppercase transition cursor-pointer ${
-                speed === "turbo"
-                  ? "border-amber-300 bg-amber-400/20 text-amber-300"
-                  : speed === "fast"
-                  ? "border-sky-400/50 bg-sky-500/15 text-sky-200"
-                  : "border-white/15 bg-[#0f1b3c] text-slate-300 hover:border-amber-400/40"
-              }`}
-            >
-              <Zap className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{speedLabel}</span>
-            </button>
-
-            <div className="hidden md:flex items-center gap-4 pl-2">
+            <div className="hidden sm:flex items-center gap-3 pl-1">
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
                   БАЛАНС
                 </p>
-                <p className="text-sm font-black tabular-nums text-amber-300">
+                <p className="text-xs md:text-sm font-black tabular-nums text-amber-300">
                   {formatMoney(balance)}
                 </p>
               </div>
-              <div className="h-7 w-[1px] bg-white/10" />
+              <div className="h-6 w-px bg-white/10" />
               <div>
                 <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
                   СТАВКА
                 </p>
-                <p className="text-sm font-black tabular-nums text-white">
+                <p className="text-xs md:text-sm font-black tabular-nums text-white">
                   {formatMoney(currentBet)}
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Center Hint (Desktop) */}
-          <div className="hidden xl:flex flex-col items-center text-center">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-amber-200/70">
-              Удерживайте ПРОБЕЛ для турбо-спина
-            </span>
-            {lastWin > 0 && (
-              <span className="text-xs font-black text-emerald-300">
-                Выигрыш: {formatMoney(lastWin)}
-              </span>
-            )}
-          </div>
-
-          {/* Right: Bet - / Spin / Bet + / Autoplay */}
-          <div className="flex items-center gap-2 sm:gap-2.5 ml-auto">
-            <div className="flex flex-col items-end mr-1 md:hidden">
-              <span className="text-[9px] font-bold uppercase text-slate-400">СТАВКА</span>
-              <span className="text-xs font-black tabular-nums text-amber-300">
+          {/* Right: Bet - / AUTO PNG / SPIN PNG / TURBO PNG / Bet + */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 ml-auto">
+            <div className="flex flex-col items-end mr-0.5 sm:hidden">
+              <span className="text-[8px] font-bold uppercase text-slate-400">СТАВКА</span>
+              <span className="text-[11px] font-black tabular-nums text-amber-300">
                 {formatMoney(currentBet)}
               </span>
             </div>
@@ -768,9 +648,26 @@ export default function DragonsFortuneSlot({ game }: { game: GameItem }) {
               disabled={isSpinning || betIndex <= 0}
               onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
               aria-label="Уменьшить ставку"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-400/45 bg-[#0f1b3c] text-amber-300 transition hover:border-amber-300 hover:bg-amber-400/15 disabled:opacity-40 cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-amber-400/45 bg-[#0f1b3c] text-amber-300 transition hover:border-amber-300 disabled:opacity-35 cursor-pointer"
             >
               <Minus className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAutoSpin((v) => !v)}
+              aria-label="Автоигра"
+              title={autoSpin ? "Остановить автоигру" : "Автоигра"}
+              className={`flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center bg-transparent border-0 transition-transform duration-150 hover:scale-105 active:scale-95 cursor-pointer ${
+                autoSpin ? "drop-shadow-[0_0_16px_rgba(244,63,94,0.95)] scale-105" : "opacity-90"
+              }`}
+            >
+              <img
+                src="/buttons/btn_auto.png"
+                alt="AUTO"
+                draggable={false}
+                className="h-full w-full object-contain pointer-events-none select-none"
+              />
             </button>
 
             <button
@@ -778,7 +675,7 @@ export default function DragonsFortuneSlot({ game }: { game: GameItem }) {
               disabled={isSpinning}
               onClick={handleSpin}
               aria-label="Крутить"
-              title="КРУТИТЬ (Пробел / Enter)"
+              title="SPIN (Пробел / Enter)"
               className={`relative flex h-14 w-14 sm:h-16 sm:w-16 items-center justify-center bg-transparent border-0 transition-transform duration-200 ${
                 isSpinning
                   ? "opacity-75 scale-95 cursor-wait"
@@ -787,7 +684,7 @@ export default function DragonsFortuneSlot({ game }: { game: GameItem }) {
             >
               <img
                 src="/buttons/btn_spin.png"
-                alt="КРУТИТЬ"
+                alt="SPIN"
                 draggable={false}
                 className={`h-full w-full object-contain drop-shadow-[0_0_18px_rgba(251,191,36,0.55)] pointer-events-none select-none ${
                   isSpinning ? "animate-spin" : ""
@@ -797,26 +694,31 @@ export default function DragonsFortuneSlot({ game }: { game: GameItem }) {
 
             <button
               type="button"
-              disabled={isSpinning || betIndex >= betOptions.length - 1}
-              onClick={() => setBetIndex((i) => Math.min(betOptions.length - 1, i + 1))}
-              aria-label="Увеличить ставку"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-amber-400/45 bg-[#0f1b3c] text-amber-300 transition hover:border-amber-300 hover:bg-amber-400/15 disabled:opacity-40 cursor-pointer"
+              onClick={cycleSpeed}
+              aria-label="Турбо режим"
+              title={speed === "turbo" ? "Турбо включён" : "Включить Турбо"}
+              className={`flex h-11 w-11 sm:h-12 sm:w-12 items-center justify-center bg-transparent border-0 transition-transform duration-150 hover:scale-105 active:scale-95 cursor-pointer ${
+                speed === "turbo"
+                  ? "drop-shadow-[0_0_16px_rgba(251,191,36,0.95)] scale-105"
+                  : "opacity-85"
+              }`}
             >
-              <Plus className="h-4 w-4" />
+              <img
+                src="/buttons/btn_turbo.png"
+                alt="TURBO"
+                draggable={false}
+                className="h-full w-full object-contain pointer-events-none select-none"
+              />
             </button>
 
             <button
               type="button"
-              onClick={() => setAutoSpin((v) => !v)}
-              aria-label="Автоигра"
-              className={`inline-flex h-10 items-center gap-1.5 rounded-xl border px-3 text-[11px] font-black uppercase tracking-wider transition cursor-pointer ${
-                autoSpin
-                  ? "border-rose-400 bg-rose-500/20 text-rose-200 shadow-[0_0_14px_rgba(244,63,94,0.4)]"
-                  : "border-amber-400/35 bg-[#0f1b3c] text-amber-200 hover:border-amber-300"
-              }`}
+              disabled={isSpinning || betIndex >= betOptions.length - 1}
+              onClick={() => setBetIndex((i) => Math.min(betOptions.length - 1, i + 1))}
+              aria-label="Увеличить ставку"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-amber-400/45 bg-[#0f1b3c] text-amber-300 transition hover:border-amber-300 disabled:opacity-35 cursor-pointer"
             >
-              <RotateCcw className={`h-3.5 w-3.5 ${autoSpin ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">{autoSpin ? "СТОП" : "АВТОИГРА"}</span>
+              <Plus className="h-4 w-4" />
             </button>
           </div>
         </div>
