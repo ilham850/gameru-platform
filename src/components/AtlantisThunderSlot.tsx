@@ -56,10 +56,10 @@ const AT_PAYTABLE: Record<ATSymbolId, ATPayEntry> = {
   WILD3X: { id: "WILD3X", name: "WILD 3X (3 символа в столбце)", pay3: 0, pay4: 0, pay5: 0, pay6: 0 },
   BONUS: { id: "BONUS", name: "BONUS (Бесплатные вращения)", pay3: 0, pay4: 0, pay5: 0, pay6: 0 },
   POSEIDON: { id: "POSEIDON", name: "Посейдон", pay2: 2, pay3: 10, pay4: 25, pay5: 50, pay6: 120 },
-  OCTOPUS: { id: "OCTOPUS", name: "Кракен", pay3: 8, pay4: 18, pay5: 36, pay6: 80 },
-  SHARK: { id: "SHARK", name: "Акула", pay3: 6, pay4: 14, pay5: 28, pay6: 60 },
-  RAY: { id: "RAY", name: "Скат", pay3: 5, pay4: 12, pay5: 24, pay6: 50 },
-  AMPHORA: { id: "AMPHORA", name: "Амфора", pay3: 4, pay4: 10, pay5: 20, pay6: 40 },
+  OCTOPUS: { id: "OCTOPUS", name: "Воин Атлантиды", pay3: 8, pay4: 18, pay5: 36, pay6: 80 },
+  SHARK: { id: "SHARK", name: "Трезубец", pay3: 6, pay4: 14, pay5: 28, pay6: 60 },
+  RAY: { id: "RAY", name: "Морской дракон", pay3: 5, pay4: 12, pay5: 24, pay6: 50 },
+  AMPHORA: { id: "AMPHORA", name: "Корона Атлантиды", pay3: 4, pay4: 10, pay5: 20, pay6: 40 },
   A: { id: "A", name: "Туз (A)", pay3: 2.5, pay4: 6, pay5: 12, pay6: 25 },
   K: { id: "K", name: "Король (K)", pay3: 2.5, pay4: 6, pay5: 12, pay6: 25 },
   Q: { id: "Q", name: "Дама (Q)", pay3: 2, pay4: 5, pay5: 10, pay6: 20 },
@@ -251,7 +251,25 @@ function playAquaTone(freq: number, dur = 0.08, vol = 0.04, type: OscillatorType
   }
 }
 
-/** Custom Oceanic Vector Symbol Graphic (Zero Emojis) */
+const ATLANTIS_SYMBOL_IMAGES: Record<ATSymbolId, string> = {
+  WILD: "/symbols/atlantis-thunder/wild.png",
+  WILD2X: "/symbols/atlantis-thunder/wild_2x.png",
+  WILD3X: "/symbols/atlantis-thunder/wild_3x.png",
+  BONUS: "/symbols/atlantis-thunder/bonus.png",
+  POSEIDON: "/symbols/atlantis-thunder/poseidon.png",
+  OCTOPUS: "/symbols/atlantis-thunder/archer.png",
+  SHARK: "/symbols/atlantis-thunder/trident.png",
+  RAY: "/symbols/atlantis-thunder/seadragon.png",
+  AMPHORA: "/symbols/atlantis-thunder/crown.png",
+  A: "/symbols/atlantis-thunder/a.png",
+  K: "/symbols/atlantis-thunder/k.png",
+  Q: "/symbols/atlantis-thunder/q.png",
+  J: "/symbols/atlantis-thunder/j.png",
+  "10": "/symbols/atlantis-thunder/10.png",
+  "9": "/symbols/atlantis-thunder/9.png",
+};
+
+/** Custom Atlantis Thunder Royal Gold PNG Symbol Graphic (Zero Emojis) */
 const AtlantisSymbolGraphic = React.memo(function AtlantisSymbolGraphic({
   id,
   isWin,
@@ -260,162 +278,17 @@ const AtlantisSymbolGraphic = React.memo(function AtlantisSymbolGraphic({
   isWin: boolean;
 }) {
   const glow = isWin
-    ? "scale-110 drop-shadow-[0_0_18px_rgba(251,191,36,0.95)]"
-    : "drop-shadow-[0_4px_8px_rgba(0,0,0,0.85)]";
-
-  if (id === "WILD" || id === "WILD2X" || id === "WILD3X") {
-    const badge = id === "WILD3X" ? "3X" : id === "WILD2X" ? "2X" : null;
-    const ringColor =
-      id === "WILD3X" ? "#e879f9" : id === "WILD2X" ? "#22d3ee" : "#fbbf24";
-    return (
-      <div className={`relative flex h-full w-full items-center justify-center transition-transform duration-200 ${glow}`}>
-        <svg viewBox="0 0 100 100" className="h-full w-full">
-          <defs>
-            <linearGradient id={`atWild_${id}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#fef08a" />
-              <stop offset="55%" stopColor="#f59e0b" />
-              <stop offset="100%" stopColor="#b45309" />
-            </linearGradient>
-          </defs>
-          <circle cx="50" cy="50" r="40" fill="#071936" stroke={ringColor} strokeWidth="4" />
-          <path
-            d="M50 14 L50 82 M30 28 L30 48 Q30 58 50 58 Q70 58 70 48 L70 28 M24 34 L30 22 L36 34 M44 22 L50 10 L56 22 M64 34 L70 22 L76 34"
-            fill="none"
-            stroke={`url(#atWild_${id})`}
-            strokeWidth="5.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <span
-          className="absolute bottom-0.5 rounded-full border border-amber-200 bg-[#07152e]/95 px-1.5 py-0.5 text-[8px] sm:text-[10px] font-black leading-none text-amber-300"
-        >
-          {badge ? `WILD ${badge}` : "WILD"}
-        </span>
-      </div>
-    );
-  }
-
-  if (id === "BONUS") {
-    return (
-      <div className={`relative flex h-full w-full items-center justify-center transition-transform duration-200 ${glow}`}>
-        <svg viewBox="0 0 100 100" className="h-full w-full">
-          <defs>
-            <radialGradient id="atPearl" cx="40%" cy="35%" r="65%">
-              <stop offset="0%" stopColor="#ffffff" />
-              <stop offset="55%" stopColor="#67e8f9" />
-              <stop offset="100%" stopColor="#0284c7" />
-            </radialGradient>
-          </defs>
-          <path
-            d="M14 60 Q50 12 86 60 Q70 84 50 84 Q30 84 14 60 Z"
-            fill="#1e3a8a"
-            stroke="#fbbf24"
-            strokeWidth="4"
-          />
-          <circle cx="50" cy="54" r="18" fill="url(#atPearl)" stroke="#fde047" strokeWidth="2.5" />
-        </svg>
-        <span className="absolute bottom-0.5 rounded-full border border-cyan-200 bg-gradient-to-r from-amber-400 to-yellow-400 px-1.5 py-0.5 text-[8px] sm:text-[9px] font-black leading-none text-slate-950">
-          BONUS
-        </span>
-      </div>
-    );
-  }
-
-  if (id === "POSEIDON") {
-    return (
-      <svg viewBox="0 0 100 100" className={`h-full w-full transition-transform duration-200 ${glow}`}>
-        <circle cx="50" cy="50" r="40" fill="#0c2a4d" stroke="#fbbf24" strokeWidth="3.5" />
-        <path d="M26 36 L34 20 L50 30 L66 20 L74 36 Z" fill="#facc15" stroke="#92400e" strokeWidth="2" />
-        <circle cx="50" cy="52" r="15" fill="#fde68a" />
-        <path d="M32 62 Q50 86 68 62 Q58 72 50 72 Q42 72 32 62 Z" fill="#e2e8f0" />
-        <circle cx="44" cy="49" r="2.2" fill="#0f172a" />
-        <circle cx="56" cy="49" r="2.2" fill="#0f172a" />
-      </svg>
-    );
-  }
-
-  if (id === "OCTOPUS") {
-    return (
-      <svg viewBox="0 0 100 100" className={`h-full w-full transition-transform duration-200 ${glow}`}>
-        <ellipse cx="50" cy="42" rx="24" ry="26" fill="#c026d3" stroke="#f0abfc" strokeWidth="3" />
-        <path
-          d="M28 58 Q18 76 26 86 M40 64 Q36 80 42 88 M60 64 Q64 80 58 88 M72 58 Q82 76 74 86"
-          fill="none"
-          stroke="#e879f9"
-          strokeWidth="6"
-          strokeLinecap="round"
-        />
-        <circle cx="42" cy="44" r="3.5" fill="#fef08a" />
-        <circle cx="58" cy="44" r="3.5" fill="#fef08a" />
-      </svg>
-    );
-  }
-
-  if (id === "SHARK") {
-    return (
-      <svg viewBox="0 0 100 100" className={`h-full w-full transition-transform duration-200 ${glow}`}>
-        <path
-          d="M14 56 Q44 26 84 48 Q66 68 42 68 L22 76 L28 60 Z"
-          fill="#0284c7"
-          stroke="#7dd3fc"
-          strokeWidth="3"
-        />
-        <path d="M48 36 L58 16 L64 38 Z" fill="#0369a1" stroke="#7dd3fc" strokeWidth="2.5" />
-        <circle cx="70" cy="48" r="2.8" fill="#fef08a" />
-      </svg>
-    );
-  }
-
-  if (id === "RAY") {
-    return (
-      <svg viewBox="0 0 100 100" className={`h-full w-full transition-transform duration-200 ${glow}`}>
-        <path
-          d="M50 18 L86 50 L54 70 L50 88 L46 70 L14 50 Z"
-          fill="#0d9488"
-          stroke="#5eead4"
-          strokeWidth="3"
-        />
-        <circle cx="44" cy="42" r="2.6" fill="#fef08a" />
-        <circle cx="56" cy="42" r="2.6" fill="#fef08a" />
-      </svg>
-    );
-  }
-
-  if (id === "AMPHORA") {
-    return (
-      <svg viewBox="0 0 100 100" className={`h-full w-full transition-transform duration-200 ${glow}`}>
-        <path
-          d="M38 18 H62 L58 30 C72 40 72 68 58 82 H42 C28 68 28 40 42 30 Z"
-          fill="#d97706"
-          stroke="#fde047"
-          strokeWidth="3"
-        />
-        <path d="M38 30 C24 32 24 48 34 52 M62 30 C76 32 76 48 66 52" fill="none" stroke="#fde047" strokeWidth="3.5" />
-        <line x1="34" y1="54" x2="66" y2="54" stroke="#fef08a" strokeWidth="3" />
-      </svg>
-    );
-  }
-
-  // Oceanic Royal Card Ranks (A, K, Q, J, 10, 9)
-  const palette: Record<string, string> = {
-    A: "from-amber-200 via-yellow-400 to-orange-500",
-    K: "from-rose-300 via-pink-400 to-rose-600",
-    Q: "from-fuchsia-300 via-purple-400 to-indigo-500",
-    J: "from-cyan-200 via-sky-400 to-blue-600",
-    "10": "from-emerald-200 via-teal-400 to-cyan-600",
-    "9": "from-slate-200 via-sky-300 to-indigo-400",
-  };
+    ? "scale-105 drop-shadow-[0_0_18px_rgba(251,191,36,0.95)] ring-2 ring-amber-300/80"
+    : "drop-shadow-[0_4px_10px_rgba(0,0,0,0.85)]";
 
   return (
-    <span
-      className={`select-none bg-gradient-to-b ${
-        palette[id] ?? "from-cyan-200 to-blue-500"
-      } bg-clip-text text-xl sm:text-3xl md:text-4xl font-black tracking-tight text-transparent transition-transform duration-200 ${glow}`}
-      style={{ WebkitTextStroke: "1px rgba(255,255,255,0.28)" }}
-    >
-      {id}
-    </span>
+    <img
+      src={ATLANTIS_SYMBOL_IMAGES[id]}
+      alt={AT_PAYTABLE[id].name}
+      decoding="async"
+      draggable={false}
+      className={`h-full w-full rounded-lg object-contain pointer-events-none select-none transition-transform duration-200 ${glow}`}
+    />
   );
 });
 
