@@ -275,11 +275,11 @@ export const GAMES: GameItem[] = [
   },
   {
     slug: "atlantis-slots",
-    title: "Atlantis Slots",
+    title: "Atlantis Thunder",
     provider: "AquaReel",
     categories: ["Популярные", "Megaways"],
     rtp: "96.4%",
-    volatility: "Средняя",
+    volatility: "Высокая",
     accentFrom: "#0c4a6e",
     accentVia: "#0369a1",
     accentTo: "#0f766e",
@@ -599,6 +599,7 @@ export const PLAYABLE_CUSTOM_SLUGS = new Set<string>([
   "wild-west-wonders",
   "golden-olympus",
   "lightning-blackjack",
+  "atlantis-slots",
 ]);
 
 export function isGameLocked(game: GameItem): boolean {

@@ -11,6 +11,7 @@ import DragonsFortuneSlot from "@/components/DragonsFortuneSlot";
 import NeonTreasuresSlot from "@/components/NeonTreasuresSlot";
 import FruitBlazeSlot from "@/components/FruitBlazeSlot";
 import CosmicCubesSlot from "@/components/CosmicCubesSlot";
+import AtlantisThunderSlot from "@/components/AtlantisThunderSlot";
 
 export function generateStaticParams() {
   return GAMES.map((game) => ({ slug: game.slug }));
@@ -78,6 +79,10 @@ export default async function GamePage({
 
   if (game.slug === "cosmic-cubes") {
     return <CosmicCubesSlot game={game} />;
+  }
+
+  if (game.slug === "atlantis-slots") {
+    return <AtlantisThunderSlot game={game} />;
   }
 
   if (game.slug === "lightning-blackjack") {
