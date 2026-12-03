@@ -30,116 +30,22 @@ const SUITS: Suit[] = ["spades", "hearts", "diamonds", "clubs"];
 const RANKS: Rank[] = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"];
 const WIN_MULTIPLIER = 2;
 
-function SuitSvg({ suit, className }: { suit: Suit; className?: string }) {
-  const isRed = suit === "hearts" || suit === "diamonds";
-  const fill = isRed ? "#dc2626" : "#0f172a";
-  if (suit === "hearts") {
-    return (
-      <svg viewBox="0 0 24 24" className={className} fill={fill} aria-hidden="true">
-        <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
-      </svg>
-    );
-  }
-  if (suit === "diamonds") {
-    return (
-      <svg viewBox="0 0 24 24" className={className} fill={fill} aria-hidden="true">
-        <path d="M12 2L4.5 12 12 22l7.5-10L12 2z" />
-      </svg>
-    );
-  }
-  if (suit === "spades") {
-    return (
-      <svg viewBox="0 0 24 24" className={className} fill={fill} aria-hidden="true">
-        <path d="M12 2C9 6.5 4 10 4 14a4.5 4.5 0 007.5 3.35V19H9v2h6v-2h-2.5v-1.65A4.5 4.5 0 0020 14c0-4-5-7.5-8-12z" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 24 24" className={className} fill={fill} aria-hidden="true">
-      <circle cx="12" cy="7.5" r="4" />
-      <circle cx="7.5" cy="13" r="4" />
-      <circle cx="16.5" cy="13" r="4" />
-      <path d="M10.5 15h3l1.2 6h-5.4l1.2-6z" />
-    </svg>
-  );
-}
-
-/** Custom Graphic Playing Card (Royal Sapphire Patterned Back + Crisp Vector Face — Zero Emojis) */
+/** Custom PNG Playing Card loaded from /public/assets/cards/ (52 faces + royal blue back.png) */
 function GraphicPlayingCard({ card, hidden = false }: { card: PlayingCard; hidden?: boolean }) {
-  if (hidden) {
-    return (
-      <div className="relative h-[68px] w-[48px] sm:h-[94px] sm:w-[66px] md:h-[108px] md:w-[76px] overflow-hidden rounded-lg sm:rounded-xl border-2 border-[#f8fafc] bg-[#0b2566] p-1 shadow-[0_8px_22px_rgba(0,0,0,0.75)] select-none">
-        <svg viewBox="0 0 60 88" className="h-full w-full" aria-label="Рубашка карты">
-          <defs>
-            <pattern id="royalBackPattern" width="10" height="10" patternUnits="userSpaceOnUse">
-              <path d="M5 0L10 5L5 10L0 5Z" fill="none" stroke="#60a5fa" strokeWidth="0.8" opacity="0.55" />
-              <circle cx="5" cy="5" r="1.1" fill="#bfdbfe" opacity="0.65" />
-            </pattern>
-            <linearGradient id="royalBackGrad" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#1e3a8a" />
-              <stop offset="50%" stopColor="#1d4ed8" />
-              <stop offset="100%" stopColor="#0f172a" />
-            </linearGradient>
-          </defs>
-          <rect x="1.5" y="1.5" width="57" height="85" rx="4" fill="url(#royalBackGrad)" stroke="#93c5fd" strokeWidth="1.5" />
-          <rect x="4.5" y="4.5" width="51" height="79" rx="2.5" fill="url(#royalBackPattern)" stroke="#dbeafe" strokeWidth="0.9" />
-          <polygon points="30,24 42,44 30,64 18,44" fill="#0f2b75" stroke="#fde047" strokeWidth="1.4" />
-          <polygon points="30,31 37,44 30,57 23,44" fill="#1d4ed8" stroke="#bfdbfe" strokeWidth="1" />
-          <circle cx="30" cy="44" r="4" fill="#fde047" />
-        </svg>
-      </div>
-    );
-  }
-
-  const isRed = card.suit === "hearts" || card.suit === "diamonds";
-  const isCourt = card.rank === "J" || card.rank === "Q" || card.rank === "K";
+  const src = hidden
+    ? "/assets/cards/back.png"
+    : `/assets/cards/${card.rank}_${card.suit}.png`;
+  const alt = hidden ? "Закрытая карта" : `${card.rank} ${card.suit}`;
 
   return (
-    <div className="relative flex h-[68px] w-[48px] sm:h-[94px] sm:w-[66px] md:h-[108px] md:w-[76px] flex-col justify-between overflow-hidden rounded-lg sm:rounded-xl border border-amber-300/80 bg-gradient-to-b from-[#ffffff] to-[#f4f1ea] p-1 sm:p-1.5 shadow-[0_8px_22px_rgba(0,0,0,0.75)] select-none">
-      {/* Subtle Inner Frame */}
-      <div className="pointer-events-none absolute inset-[3px] rounded-[6px] border border-amber-500/20" />
-
-      {/* Top-Left Index */}
-      <div
-        className={`relative z-10 flex flex-col items-center self-start leading-none ${
-          isRed ? "text-red-600" : "text-slate-900"
-        }`}
-      >
-        <span className="text-[11px] sm:text-sm font-black tracking-tighter">{card.rank}</span>
-        <SuitSvg suit={card.suit} className="mt-0.5 h-2.5 w-2.5 sm:h-3 sm:w-3" />
-      </div>
-
-      {/* Center Graphic Emblem */}
-      <div className="relative z-10 flex items-center justify-center">
-        {isCourt ? (
-          <div className="flex flex-col items-center">
-            <svg viewBox="0 0 28 18" className="h-3 w-4 sm:h-4 sm:w-6" aria-hidden="true">
-              <path
-                d="M2 15L5 5l6 5 3-7 3 7 6-5 3 10H2z"
-                fill="#f59e0b"
-                stroke="#92400e"
-                strokeWidth="1.2"
-              />
-            </svg>
-            <SuitSvg suit={card.suit} className="h-5 w-5 sm:h-7 sm:w-7" />
-          </div>
-        ) : (
-          <SuitSvg
-            suit={card.suit}
-            className={card.rank === "A" ? "h-7 w-7 sm:h-10 sm:w-10" : "h-5 w-5 sm:h-8 sm:w-8"}
-          />
-        )}
-      </div>
-
-      {/* Bottom-Right Mirrored Index */}
-      <div
-        className={`relative z-10 flex rotate-180 flex-col items-center self-end leading-none ${
-          isRed ? "text-red-600" : "text-slate-900"
-        }`}
-      >
-        <span className="text-[11px] sm:text-sm font-black tracking-tighter">{card.rank}</span>
-        <SuitSvg suit={card.suit} className="mt-0.5 h-2.5 w-2.5 sm:h-3 sm:w-3" />
-      </div>
+    <div className="relative h-[68px] w-[48px] sm:h-[94px] sm:w-[66px] md:h-[108px] md:w-[76px] shrink-0 select-none">
+      <img
+        src={src}
+        alt={alt}
+        decoding="async"
+        draggable={false}
+        className="h-full w-full object-contain drop-shadow-[0_8px_18px_rgba(0,0,0,0.78)] pointer-events-none select-none"
+      />
     </div>
   );
 }
