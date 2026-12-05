@@ -186,6 +186,25 @@ const WILD_WEST_SYMBOLS: SlotSymbol[] = [
 
 export const GAMES: GameItem[] = [
   {
+    slug: "viking-valhalla",
+    title: "Viking Valhalla",
+    provider: "Gameru Originals",
+    categories: ["Популярные", "Новые", "Джекпот"],
+    rtp: "96.8%",
+    volatility: "Высокая",
+    tag: "NEW",
+    accentFrom: "#040814",
+    accentVia: "#0b272c",
+    accentTo: "#d97706",
+    badgeColor: "from-emerald-400 via-teal-300 to-amber-400",
+    heroGlyph: "⚔️",
+    secondaryGlyphs: ["🛡️", "⚡"],
+    description:
+      "Скандинавский слот 5×3 на 20 линий под северным сиянием: ловите 3+ Врат Вальхаллы для 10 Free Spins со Sticky Wild и множителем до ×15.",
+    jackpotPool: "16 200 000 ₽",
+    symbols: DRAGON_SYMBOLS,
+  },
+  {
     slug: "diamond-rush-pro",
     title: "Diamond Rush Pro",
     provider: "Gameru Originals",
@@ -667,6 +686,7 @@ export const GAME_CATEGORIES: ("Все" | GameCategory)[] = [
 ];
 
 export const PLAYABLE_CUSTOM_SLUGS = new Set<string>([
+  "viking-valhalla",
   "diamond-rush-pro",
   "lucky-clover-777",
   "aztec-emerald",
