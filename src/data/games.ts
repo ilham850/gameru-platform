@@ -186,6 +186,25 @@ const WILD_WEST_SYMBOLS: SlotSymbol[] = [
 
 export const GAMES: GameItem[] = [
   {
+    slug: "starlight-gems",
+    title: "Starlight Gems",
+    provider: "Gameru Originals",
+    categories: ["Популярные", "Новые", "Джекпот"],
+    rtp: "96.8%",
+    volatility: "Высокая",
+    tag: "NEW",
+    accentFrom: "#060414",
+    accentVia: "#4c1d95",
+    accentTo: "#06b6d4",
+    badgeColor: "from-[#8b5cf6] via-[#06b6d4] to-[#fbbf24]",
+    heroGlyph: "✨",
+    secondaryGlyphs: ["💎", "⭐"],
+    description:
+      "Космический слот 5×3 на 20 линий: сияющие самоцветы, звёздные множители STARLIGHT (×2–×15) и 10 Бесплатных вращений с накопительным множителем.",
+    jackpotPool: "14 900 000 ₽",
+    symbols: COSMIC_CUBES_SYMBOLS,
+  },
+  {
     slug: "inferno-joker",
     title: "Inferno Joker",
     provider: "Gameru Originals",
@@ -705,6 +724,7 @@ export const GAME_CATEGORIES: ("Все" | GameCategory)[] = [
 ];
 
 export const PLAYABLE_CUSTOM_SLUGS = new Set<string>([
+  "starlight-gems",
   "inferno-joker",
   "viking-valhalla",
   "diamond-rush-pro",
