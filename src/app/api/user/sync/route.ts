@@ -207,11 +207,22 @@ export async function POST(request: Request) {
 
     const existingAdmin = buildAccountFromAdminUser(user);
     const baseline = existingCloud ?? existingAdmin;
+    const hasConfirmedDbRecord =
+      existingCloud !== null ||
+      (existingAdmin.balanceRub > 0 || existingAdmin.confirmedDepositsCount > 0);
 
     const hasAtomicDelta =
       typeof body.balanceDeltaRub === "number" &&
       Number.isFinite(body.balanceDeltaRub) &&
       body.balanceDeltaRub !== 0;
+
+    // Guard against NaN / non-finite baseline
+    const safeBaselineRub =
+      typeof baseline.balanceRub === "number" &&
+      Number.isFinite(baseline.balanceRub) &&
+      baseline.balanceRub >= 0
+        ? round2(baseline.balanceRub)
+        : 0;
 
     // Protect DB from stale full-snapshot overwrites by another idle device
     if (
@@ -228,15 +239,22 @@ export async function POST(request: Request) {
       });
     }
 
-    // Server-side bet <= current_balance security check (prevents spending more than DB balance)
-    if (hasAtomicDelta && body.balanceDeltaRub! < 0) {
-      const projected = round2(baseline.balanceRub + body.balanceDeltaRub!);
-      if (projected < -0.05) {
+    // Server-side bet <= current_balance security check (only when we have a confirmed DB balance)
+    if (hasAtomicDelta && body.balanceDeltaRub! < 0 && hasConfirmedDbRecord) {
+      const projected = round2(safeBaselineRub + body.balanceDeltaRub!);
+      if (!Number.isFinite(projected) || projected < -0.05) {
+        console.warn("[GAMERU][SYNC] Rejected bet exceeding DB balance:", {
+          userId: baseline.id,
+          safeBaselineRub,
+          deltaRub: body.balanceDeltaRub,
+          projected,
+        });
         return NextResponse.json({
           ok: false,
           insufficientFunds: true,
+          confirmedZeroBalance: safeBaselineRub === 0,
           error: "Недостаточно средств на балансе",
-          account: baseline,
+          account: { ...baseline, balanceRub: safeBaselineRub },
           promoFs: baseline.promoFs,
         });
       }
@@ -255,11 +273,29 @@ export async function POST(request: Request) {
         : baseline.depositCurrency;
 
     // SINGLE SOURCE OF TRUTH: Frontend can NEVER overwrite balance directly!
-    // Only atomic balanceDeltaRub (bets, wins, bonuses) modifies baseline.balanceRub.
-    // Currency switches, navigation, or profile syncs NEVER alter baseline.balanceRub.
-    const nextBalanceRub = hasAtomicDelta
-      ? Math.max(0, round2(baseline.balanceRub + body.balanceDeltaRub!))
-      : baseline.balanceRub;
+    // Only atomic balanceDeltaRub (bets, wins, bonuses) modifies safeBaselineRub.
+    // Never allow NaN / null / undefined / negative values to zero out a real balance.
+    let nextBalanceRub = safeBaselineRub;
+    if (hasAtomicDelta) {
+      const computed = round2(safeBaselineRub + body.balanceDeltaRub!);
+      if (Number.isFinite(computed) && computed >= -0.05) {
+        nextBalanceRub = Math.max(0, computed);
+      } else {
+        console.error("[GAMERU][SYNC] Blocked invalid computed balanceRub:", {
+          userId: baseline.id,
+          safeBaselineRub,
+          deltaRub: body.balanceDeltaRub,
+          computed,
+        });
+        nextBalanceRub = safeBaselineRub;
+      }
+      console.info("[GAMERU][SYNC] Atomic balance update:", {
+        userId: baseline.id,
+        prevBalanceRub: safeBaselineRub,
+        deltaRub: body.balanceDeltaRub,
+        nextBalanceRub,
+      });
+    }
 
     const candidate: PersistedUserAccount = {
       id: existingCloud?.id || user.id || userId,

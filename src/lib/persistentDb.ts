@@ -106,26 +106,36 @@ export function isPersistentCloudDbConfigured(): boolean {
 async function supabaseGet<T>(key: string): Promise<T | null> {
   const cfg = getSupabaseConfig();
   if (!cfg) return null;
-  try {
-    const endpoint = `${cfg.url}/rest/v1/${SUPABASE_TABLE}?key=eq.${encodeURIComponent(
-      key
-    )}&select=value&limit=1`;
-    const res = await fetch(endpoint, {
-      method: "GET",
-      headers: {
-        apikey: cfg.key,
-        Authorization: `Bearer ${cfg.key}`,
-        Accept: "application/json",
-      },
-      cache: "no-store",
-    });
-    if (!res.ok) return null;
-    const rows = (await res.json()) as Array<{ value?: T }>;
-    if (!Array.isArray(rows) || rows.length === 0) return null;
-    return rows[0]?.value ?? null;
-  } catch {
-    return null;
+  const endpoint = `${cfg.url}/rest/v1/${SUPABASE_TABLE}?key=eq.${encodeURIComponent(
+    key
+  )}&select=value&limit=1`;
+
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(endpoint, {
+        method: "GET",
+        headers: {
+          apikey: cfg.key,
+          Authorization: `Bearer ${cfg.key}`,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        if (attempt === 0) continue;
+        console.error("[GAMERU][DB] supabaseGet failed:", res.status, key);
+        return null;
+      }
+      const rows = (await res.json()) as Array<{ value?: T }>;
+      if (!Array.isArray(rows) || rows.length === 0) return null;
+      return rows[0]?.value ?? null;
+    } catch (err) {
+      if (attempt === 0) continue;
+      console.error("[GAMERU][DB] supabaseGet error:", key, err);
+      return null;
+    }
   }
+  return null;
 }
 
 async function supabaseSet(key: string, value: unknown): Promise<boolean> {

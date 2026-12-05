@@ -403,12 +403,64 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const [wheelLastSpinTs, setWheelLastSpinTsState] = useState<number>(0);
   const [promoFs, setPromoFs] = useState<PromoFreeSpinsState | null>(null);
   const hydratedRef = useRef<boolean>(false);
+  const balanceRubRef = useRef<number>(DEFAULT_BALANCE_RUB);
   const serverAccountLoadedRef = useRef<string | null>(null);
   const lastServerUpdatedAtRef = useRef<number>(0);
   const pendingBalanceDeltaRubRef = useRef<number>(0);
+  const inFlightPostCountRef = useRef<number>(0);
+  const localMutationVersionRef = useRef<number>(0);
   const suppressNextPostRef = useRef<boolean>(false);
   const syncPostTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastBetTsRef = React.useRef<number>(0);
+
+  // Single guarded balance setter: NEVER allows NaN, null, undefined, or negative values to overwrite balance
+  const safeSetBalanceRub = useCallback(
+    (
+      nextOrUpdater: number | ((prev: number) => number),
+      reason: string,
+      meta?: Record<string, unknown>
+    ) => {
+      setBalanceRub((prev) => {
+        const safePrev =
+          typeof prev === "number" && Number.isFinite(prev) && prev >= 0
+            ? prev
+            : balanceRubRef.current;
+        const rawNext =
+          typeof nextOrUpdater === "function"
+            ? nextOrUpdater(safePrev)
+            : nextOrUpdater;
+
+        if (
+          typeof rawNext !== "number" ||
+          !Number.isFinite(rawNext) ||
+          rawNext < 0
+        ) {
+          console.error("[GAMERU][BALANCE] Blocked invalid balance update:", {
+            reason,
+            prevRub: safePrev,
+            attemptedNextRub: rawNext,
+            ...meta,
+          });
+          balanceRubRef.current = safePrev;
+          return safePrev;
+        }
+
+        const roundedNext = Number(rawNext.toFixed(2));
+        if (Math.abs(roundedNext - safePrev) > 0.001) {
+          console.info("[GAMERU][BALANCE]", {
+            reason,
+            prevRub: safePrev,
+            deltaRub: Number((roundedNext - safePrev).toFixed(2)),
+            nextRub: roundedNext,
+            ...meta,
+          });
+        }
+        balanceRubRef.current = roundedNext;
+        return roundedNext;
+      });
+    },
+    []
+  );
   const [user, setUser] = useState<UserProfile>(DEFAULT_USER);
   const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -436,8 +488,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       const savedBalance = localStorage.getItem(STORAGE_KEY_BALANCE_RUB);
       if (savedBalance !== null) {
         const parsed = parseFloat(savedBalance);
-        if (!Number.isNaN(parsed) && parsed >= 0) {
-          setBalanceRub(parsed);
+        if (!Number.isNaN(parsed) && Number.isFinite(parsed) && parsed >= 0) {
+          safeSetBalanceRub(parsed, "hydrate_local_storage");
         }
       }
       const savedCurrency = localStorage.getItem(STORAGE_KEY_CURRENCY) as CurrencyCode | null;
@@ -681,6 +733,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     syncPostTimerRef.current = setTimeout(async () => {
       const deltaToFlush = pendingBalanceDeltaRubRef.current;
       pendingBalanceDeltaRubRef.current = 0;
+      const postMutationVersion = localMutationVersionRef.current;
+      inFlightPostCountRef.current += 1;
 
       try {
         const res = await fetch("/api/user/sync", {
@@ -694,7 +748,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
             currency,
             depositCurrency,
             // NEVER send raw balanceRub to overwrite DB — only atomic balanceDeltaRub!
-            balanceDeltaRub: deltaToFlush !== 0 ? deltaToFlush : undefined,
+            balanceDeltaRub:
+              Number.isFinite(deltaToFlush) && deltaToFlush !== 0
+                ? deltaToFlush
+                : undefined,
             lastServerUpdatedAt: lastServerUpdatedAtRef.current,
             points,
             wheelLastSpinTs,
@@ -707,14 +764,17 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         });
         if (!res.ok) {
           // Re-queue unsent delta on network error
-          pendingBalanceDeltaRubRef.current = Number(
-            (pendingBalanceDeltaRubRef.current + deltaToFlush).toFixed(2)
-          );
+          if (Number.isFinite(deltaToFlush) && deltaToFlush !== 0) {
+            pendingBalanceDeltaRubRef.current = Number(
+              (pendingBalanceDeltaRubRef.current + deltaToFlush).toFixed(2)
+            );
+          }
           return;
         }
         const json = (await res.json()) as {
           ok?: boolean;
           insufficientFunds?: boolean;
+          confirmedZeroBalance?: boolean;
           staleRejected?: boolean;
           account?: {
             id: string;
@@ -723,25 +783,61 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
           } | null;
         };
         if (json.account) {
-          if (json.account.updatedAt) {
+          if (
+            typeof json.account.updatedAt === "number" &&
+            Number.isFinite(json.account.updatedAt)
+          ) {
             lastServerUpdatedAtRef.current = Math.max(
               lastServerUpdatedAtRef.current,
               json.account.updatedAt
             );
           }
-          // Always reconcile to authoritative Supabase DB balance (including on insufficientFunds or concurrent device updates)
+          const srvBal = json.account.balanceRub;
+          const noNewerLocalMutation =
+            postMutationVersion === localMutationVersionRef.current &&
+            pendingBalanceDeltaRubRef.current === 0 &&
+            inFlightPostCountRef.current <= 1;
+
+          // Never wipe a positive balance to 0 unless DB explicitly confirmed zero balance
+          const wouldUnsafeZero =
+            srvBal === 0 &&
+            balanceRubRef.current > 0 &&
+            !json.confirmedZeroBalance;
+
           if (
-            (json.insufficientFunds || pendingBalanceDeltaRubRef.current === 0) &&
-            typeof json.account.balanceRub === "number" &&
-            Math.abs(json.account.balanceRub - balanceRub) > 0.009
+            noNewerLocalMutation &&
+            !wouldUnsafeZero &&
+            typeof srvBal === "number" &&
+            Number.isFinite(srvBal) &&
+            srvBal >= 0 &&
+            Math.abs(srvBal - balanceRubRef.current) > 0.009
           ) {
             suppressNextPostRef.current = true;
-            setBalanceRub(json.account.balanceRub);
+            safeSetBalanceRub(srvBal, "post_reconcile", {
+              insufficientFunds: Boolean(json.insufficientFunds),
+              deltaToFlush,
+            });
+          } else if (wouldUnsafeZero) {
+            console.warn(
+              "[GAMERU][BALANCE] Blocked unconfirmed zero balance from POST sync:",
+              {
+                localRub: balanceRubRef.current,
+                srvBal,
+                insufficientFunds: json.insufficientFunds,
+              }
+            );
           }
         }
       } catch {
-        pendingBalanceDeltaRubRef.current = Number(
-          (pendingBalanceDeltaRubRef.current + deltaToFlush).toFixed(2)
+        if (Number.isFinite(deltaToFlush) && deltaToFlush !== 0) {
+          pendingBalanceDeltaRubRef.current = Number(
+            (pendingBalanceDeltaRubRef.current + deltaToFlush).toFixed(2)
+          );
+        }
+      } finally {
+        inFlightPostCountRef.current = Math.max(
+          0,
+          inFlightPostCountRef.current - 1
         );
       }
     }, 180);
@@ -988,22 +1084,47 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
 
   const addBalance = useCallback(
     (amountInCurrentCurrency: number) => {
-      if (amountInCurrentCurrency <= 0) return;
-      const rubDelta = Number((amountInCurrentCurrency / currencyInfo.rateFromRub).toFixed(2));
+      if (
+        typeof amountInCurrentCurrency !== "number" ||
+        !Number.isFinite(amountInCurrentCurrency) ||
+        amountInCurrentCurrency <= 0
+      ) {
+        if (
+          amountInCurrentCurrency !== 0 &&
+          amountInCurrentCurrency !== undefined
+        ) {
+          console.error("[GAMERU][BALANCE] Ignored invalid addBalance amount:", {
+            amountInCurrentCurrency,
+            currency,
+          });
+        }
+        return;
+      }
+      const rate = currencyInfo.rateFromRub;
+      if (!Number.isFinite(rate) || rate <= 0) return;
+
+      const rubDelta = Number((amountInCurrentCurrency / rate).toFixed(2));
+      if (!Number.isFinite(rubDelta) || rubDelta <= 0) return;
+
+      localMutationVersionRef.current += 1;
       pendingBalanceDeltaRubRef.current = Number(
         (pendingBalanceDeltaRubRef.current + rubDelta).toFixed(2)
       );
-      setBalanceRub((prev) => {
-        const nextRub = Number((prev + rubDelta).toFixed(2));
-        // If wagering an active FS package, enforce maxTotalWinUsd ceiling ($20 for 20 FS, $30 for 50 FS)
-        if (promoFs && promoFs.status === "wagering") {
-          const maxRubCap = promoFs.maxTotalWinUsd / CURRENCIES.USD.rateFromRub;
-          return Number(Math.min(nextRub, maxRubCap).toFixed(2));
-        }
-        return nextRub;
-      });
+      safeSetBalanceRub(
+        (prev) => {
+          const nextRub = Number((prev + rubDelta).toFixed(2));
+          // If wagering an active FS package, enforce maxTotalWinUsd ceiling ($20 for 20 FS, $30 for 50 FS)
+          if (promoFs && promoFs.status === "wagering") {
+            const maxRubCap = promoFs.maxTotalWinUsd / CURRENCIES.USD.rateFromRub;
+            return Number(Math.min(nextRub, maxRubCap).toFixed(2));
+          }
+          return nextRub;
+        },
+        "addBalance_win",
+        { winAmount: amountInCurrentCurrency, currency }
+      );
     },
-    [currencyInfo.rateFromRub, promoFs]
+    [currency, currencyInfo.rateFromRub, promoFs, safeSetBalanceRub]
   );
 
   const exchangePoints = useCallback(() => {
@@ -1284,12 +1405,41 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
   const deductBalance = useCallback(
     (amountInCurrentCurrency: number, source: "bet" | "withdraw" = "bet") => {
       if (isAccountBlocked) return false;
-      if (amountInCurrentCurrency <= 0 || balance < amountInCurrentCurrency) return false;
-      const rubDelta = Number((amountInCurrentCurrency / currencyInfo.rateFromRub).toFixed(2));
+      if (
+        typeof amountInCurrentCurrency !== "number" ||
+        !Number.isFinite(amountInCurrentCurrency) ||
+        amountInCurrentCurrency <= 0
+      ) {
+        console.error("[GAMERU][BALANCE] Blocked invalid deductBalance amount:", {
+          amountInCurrentCurrency,
+          source,
+          currency,
+        });
+        return false;
+      }
+
+      const rate = currencyInfo.rateFromRub;
+      if (!Number.isFinite(rate) || rate <= 0) return false;
+
+      const latestBalanceInCurrency = Number(
+        (balanceRubRef.current * rate).toFixed(2)
+      );
+      if (latestBalanceInCurrency + 0.001 < amountInCurrentCurrency) {
+        return false;
+      }
+
+      const rubDelta = Number((amountInCurrentCurrency / rate).toFixed(2));
+      if (!Number.isFinite(rubDelta) || rubDelta <= 0) return false;
+
+      localMutationVersionRef.current += 1;
       pendingBalanceDeltaRubRef.current = Number(
         (pendingBalanceDeltaRubRef.current - rubDelta).toFixed(2)
       );
-      setBalanceRub((prev) => Number(Math.max(0, prev - rubDelta).toFixed(2)));
+      safeSetBalanceRub(
+        (prev) => Number(Math.max(0, prev - rubDelta).toFixed(2)),
+        `deductBalance_${source}`,
+        { betAmount: amountInCurrentCurrency, currency }
+      );
 
       // Count real slot bets toward 100% deposit turnover AND active FS wager (15x / 30x)
       if (source === "bet") {
@@ -1322,7 +1472,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
               );
               if (excessUsd > 0) {
                 const excessRub = excessUsd / CURRENCIES.USD.rateFromRub;
-                setBalanceRub((b) => Number(Math.max(0, b - excessRub).toFixed(2)));
+                safeSetBalanceRub(
+                  (b) => Number(Math.max(0, b - excessRub).toFixed(2)),
+                  "promo_fs_cap"
+                );
               }
               return {
                 ...prev,
@@ -1340,7 +1493,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       }
       return true;
     },
-    [balance, currency, currencyInfo.rateFromRub, isAccountBlocked]
+    [currency, currencyInfo.rateFromRub, isAccountBlocked, safeSetBalanceRub]
   );
 
   const remainingTurnover = useMemo(
@@ -1449,7 +1602,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         password,
       };
       setAccounts((prev) => [...prev, newAcc]);
-      setBalanceRub(0);
+      safeSetBalanceRub(0, "register_new_account");
       setTransactions([]);
       setNotifications(DEFAULT_NOTIFICATIONS.map((item) => ({ ...item })));
       setWagerState({ ...DEFAULT_WAGER_STATE, currency });
@@ -1533,7 +1686,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         provider,
       };
 
-      setBalanceRub(0);
+      safeSetBalanceRub(0, "oauth_new_account");
       setTransactions([]);
       setNotifications(DEFAULT_NOTIFICATIONS.map((item) => ({ ...item })));
       setUser({
@@ -1575,6 +1728,8 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
 
     let active = true;
     const syncAdminState = async () => {
+      // Snapshot local mutation version BEFORE GET so any spin/bet/win during GET invalidates stale balance
+      const reqMutationVersion = localMutationVersionRef.current;
       try {
         const res = await fetch(
           `/api/user/sync?userId=${encodeURIComponent(
@@ -1636,12 +1791,11 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         const srv = data.account;
         const isFirstLoad = serverAccountLoadedRef.current !== user.id;
         const srvUpdatedAt = Number(srv?.updatedAt) || 0;
-        const hasNewerServerState =
-          srv &&
-          (srvUpdatedAt > lastServerUpdatedAtRef.current ||
-            (srvUpdatedAt > 0 && srvUpdatedAt >= lastServerUpdatedAtRef.current));
+        // STRICT '>' check: identical timestamp must NEVER re-apply stale state!
+        const hasStrictlyNewerServerState =
+          Boolean(srv) && srvUpdatedAt > lastServerUpdatedAtRef.current;
 
-        if (srv && (isFirstLoad || hasNewerServerState)) {
+        if (srv && (isFirstLoad || hasStrictlyNewerServerState)) {
           suppressNextPostRef.current = true;
           lastServerUpdatedAtRef.current = Math.max(
             lastServerUpdatedAtRef.current,
@@ -1664,18 +1818,39 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
             serverAccountLoadedRef.current = user.id;
           }
 
-          // Authoritative DB balance sync (skip only if a local bet/win delta is currently in flight)
+          // Authoritative DB balance sync:
+          // ONLY apply if NO local spin/bet/win happened during GET AND NO POST is in flight!
+          const isCleanForServerBalance =
+            reqMutationVersion === localMutationVersionRef.current &&
+            inFlightPostCountRef.current === 0 &&
+            pendingBalanceDeltaRubRef.current === 0;
+
           if (
-            pendingBalanceDeltaRubRef.current === 0 &&
+            isCleanForServerBalance &&
             typeof srv.balanceRub === "number" &&
-            Number.isFinite(srv.balanceRub)
+            Number.isFinite(srv.balanceRub) &&
+            srv.balanceRub >= 0
           ) {
-            if (isFirstLoad) {
-              if (srv.balanceRub > 0 || srvUpdatedAt > 0) {
-                setBalanceRub(srv.balanceRub);
+            // Never let an unexpected 0 from GET wipe a positive local balance (explicit zero-reset arrives via data.adjustments)
+            if (srv.balanceRub === 0 && balanceRubRef.current > 0) {
+              console.warn(
+                "[GAMERU][BALANCE] Ignored unexpected 0 balance from GET sync:",
+                {
+                  localRub: balanceRubRef.current,
+                  srvUpdatedAt,
+                  isFirstLoad,
+                }
+              );
+            } else if (isFirstLoad) {
+              if (srv.balanceRub > 0) {
+                safeSetBalanceRub(srv.balanceRub, "get_first_load", {
+                  srvUpdatedAt,
+                });
               }
-            } else {
-              setBalanceRub(srv.balanceRub);
+            } else if (hasStrictlyNewerServerState) {
+              safeSetBalanceRub(srv.balanceRub, "get_newer_server_state", {
+                srvUpdatedAt,
+              });
             }
           }
 
@@ -1800,11 +1975,18 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
             }
           }
           if (hasZeroReset) {
-            setBalanceRub(Math.max(0, Number(totalRubDelta.toFixed(2))));
+            localMutationVersionRef.current += 1;
+            safeSetBalanceRub(
+              Math.max(0, Number(totalRubDelta.toFixed(2))),
+              "admin_reset_to_zero"
+            );
             setWagerState({ ...DEFAULT_WAGER_STATE, currency });
           } else if (totalRubDelta !== 0) {
-            setBalanceRub((prev) =>
-              Math.max(0, Number((prev + totalRubDelta).toFixed(2)))
+            localMutationVersionRef.current += 1;
+            safeSetBalanceRub(
+              (prev) => Math.max(0, Number((prev + totalRubDelta).toFixed(2))),
+              "admin_adjustment",
+              { totalRubDelta }
             );
           }
         }
@@ -1870,7 +2052,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
     pendingBalanceDeltaRubRef.current = 0;
     suppressNextPostRef.current = false;
     setUser({ ...DEFAULT_USER });
-    setBalanceRub(0);
+    safeSetBalanceRub(0, "logout");
     setTransactions([]);
     setNotifications(DEFAULT_NOTIFICATIONS.map((item) => ({ ...item })));
     setDepositCurrencyState("RUB");
