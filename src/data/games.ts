@@ -186,6 +186,25 @@ const WILD_WEST_SYMBOLS: SlotSymbol[] = [
 
 export const GAMES: GameItem[] = [
   {
+    slug: "diamond-rush-pro",
+    title: "Diamond Rush Pro",
+    provider: "Gameru Originals",
+    categories: ["Популярные", "Новые", "Джекпот"],
+    rtp: "96.9%",
+    volatility: "Высокая",
+    tag: "NEW",
+    accentFrom: "#030916",
+    accentVia: "#0c2d57",
+    accentTo: "#06b6d4",
+    badgeColor: "from-cyan-400 via-sky-400 to-amber-300",
+    heroGlyph: "💎",
+    secondaryGlyphs: ["⛏️", "✨"],
+    description:
+      "Кристальная шахта 5×3 на 20 линий: собирайте алмазы в шкалу Diamond Rush и запускайте 10 Free Spins с растущим множителем до ×25 и липкими PRO Алмазами.",
+    jackpotPool: "15 800 000 ₽",
+    symbols: NEON_TREASURES_SYMBOLS,
+  },
+  {
     slug: "lucky-clover-777",
     title: "Lucky Clover 777",
     provider: "Gameru Originals",
@@ -648,6 +667,7 @@ export const GAME_CATEGORIES: ("Все" | GameCategory)[] = [
 ];
 
 export const PLAYABLE_CUSTOM_SLUGS = new Set<string>([
+  "diamond-rush-pro",
   "lucky-clover-777",
   "aztec-emerald",
   "cyber-spin-2077",

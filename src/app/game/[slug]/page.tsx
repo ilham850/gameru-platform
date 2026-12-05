@@ -16,6 +16,7 @@ import PharaohRichesSlot from "@/components/PharaohRichesSlot";
 import CyberSpin2077Game from "@/components/CyberSpin2077Game";
 import AztecEmeraldSlot from "@/components/AztecEmeraldSlot";
 import LuckyClover777Slot from "@/components/LuckyClover777Slot";
+import DiamondRushProSlot from "@/components/DiamondRushProSlot";
 
 export function generateStaticParams() {
   return GAMES.map((game) => ({ slug: game.slug }));
@@ -107,6 +108,10 @@ export default async function GamePage({
 
   if (game.slug === "lucky-clover-777") {
     return <LuckyClover777Slot game={game} />;
+  }
+
+  if (game.slug === "diamond-rush-pro") {
+    return <DiamondRushProSlot game={game} />;
   }
 
   return <SlotMachine game={game} />;
