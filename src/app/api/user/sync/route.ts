@@ -17,8 +17,8 @@ import {
 
 const CURRENCY_RATES: Record<AdminCurrency, number> = {
   RUB: 1,
-  USD: 0.011,
-  AZN: 0.0187,
+  USD: 1 / 90,
+  AZN: 1.7 / 90,
 };
 
 function round2(v: number): number {
@@ -228,6 +228,20 @@ export async function POST(request: Request) {
       });
     }
 
+    // Server-side bet <= current_balance security check (prevents spending more than DB balance)
+    if (hasAtomicDelta && body.balanceDeltaRub! < 0) {
+      const projected = round2(baseline.balanceRub + body.balanceDeltaRub!);
+      if (projected < -0.05) {
+        return NextResponse.json({
+          ok: false,
+          insufficientFunds: true,
+          error: "Недостаточно средств на балансе",
+          account: baseline,
+          promoFs: baseline.promoFs,
+        });
+      }
+    }
+
     const incomingCurrency: AdminCurrency =
       body.currency === "RUB" || body.currency === "USD" || body.currency === "AZN"
         ? body.currency
@@ -240,11 +254,11 @@ export async function POST(request: Request) {
         ? body.depositCurrency
         : baseline.depositCurrency;
 
-    // Apply atomic delta directly on top of authoritative DB balance so PC & Mobile never overwrite each other
+    // SINGLE SOURCE OF TRUTH: Frontend can NEVER overwrite balance directly!
+    // Only atomic balanceDeltaRub (bets, wins, bonuses) modifies baseline.balanceRub.
+    // Currency switches, navigation, or profile syncs NEVER alter baseline.balanceRub.
     const nextBalanceRub = hasAtomicDelta
       ? Math.max(0, round2(baseline.balanceRub + body.balanceDeltaRub!))
-      : typeof body.balanceRub === "number" && Number.isFinite(body.balanceRub)
-      ? Math.max(0, round2(body.balanceRub))
       : baseline.balanceRub;
 
     const candidate: PersistedUserAccount = {

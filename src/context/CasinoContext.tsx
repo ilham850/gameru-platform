@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { usePathname } from "next/navigation";
 import {
   GAMES,
   INITIAL_TOP_WINNERS,
@@ -33,7 +34,7 @@ export const CURRENCIES: Record<CurrencyCode, CurrencyMeta> = {
     code: "USD",
     symbol: "$",
     name: "Доллар США",
-    rateFromRub: 0.011,
+    rateFromRub: 1 / 90,
     betSteps: [0.5, 1, 2, 5, 10, 25, 50, 100],
     depositPresets: [10, 25, 50, 100, 250, 500],
   },
@@ -41,7 +42,7 @@ export const CURRENCIES: Record<CurrencyCode, CurrencyMeta> = {
     code: "AZN",
     symbol: "₼",
     name: "Азербайджанский манат",
-    rateFromRub: 0.0187,
+    rateFromRub: 1.7 / 90,
     betSteps: [0.5, 1, 2, 5, 10, 25, 50, 100],
     depositPresets: [20, 50, 100, 250, 500, 1000],
   },
@@ -391,6 +392,7 @@ function cleanUserNoticeText(text: string): string {
 }
 
 export function CasinoProvider({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [balanceRub, setBalanceRub] = useState<number>(DEFAULT_BALANCE_RUB);
   const [currency, setCurrencyState] = useState<CurrencyCode>("RUB");
   const [depositCurrency, setDepositCurrencyState] = useState<CurrencyCode>("RUB");
@@ -691,7 +693,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
             email: user.email,
             currency,
             depositCurrency,
-            balanceRub,
+            // NEVER send raw balanceRub to overwrite DB — only atomic balanceDeltaRub!
             balanceDeltaRub: deltaToFlush !== 0 ? deltaToFlush : undefined,
             lastServerUpdatedAt: lastServerUpdatedAtRef.current,
             points,
@@ -712,6 +714,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         }
         const json = (await res.json()) as {
           ok?: boolean;
+          insufficientFunds?: boolean;
           staleRejected?: boolean;
           account?: {
             id: string;
@@ -719,16 +722,16 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
             updatedAt?: number;
           } | null;
         };
-        if (json.ok && json.account) {
+        if (json.account) {
           if (json.account.updatedAt) {
             lastServerUpdatedAtRef.current = Math.max(
               lastServerUpdatedAtRef.current,
               json.account.updatedAt
             );
           }
-          // If DB returned an authoritative merged/newer balance and no new local delta arrived, adopt it
+          // Always reconcile to authoritative Supabase DB balance (including on insufficientFunds or concurrent device updates)
           if (
-            pendingBalanceDeltaRubRef.current === 0 &&
+            (json.insufficientFunds || pendingBalanceDeltaRubRef.current === 0) &&
             typeof json.account.balanceRub === "number" &&
             Math.abs(json.account.balanceRub - balanceRub) > 0.009
           ) {
@@ -1633,7 +1636,10 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
         const srv = data.account;
         const isFirstLoad = serverAccountLoadedRef.current !== user.id;
         const srvUpdatedAt = Number(srv?.updatedAt) || 0;
-        const hasNewerServerState = srv && srvUpdatedAt > lastServerUpdatedAtRef.current;
+        const hasNewerServerState =
+          srv &&
+          (srvUpdatedAt > lastServerUpdatedAtRef.current ||
+            (srvUpdatedAt > 0 && srvUpdatedAt >= lastServerUpdatedAtRef.current));
 
         if (srv && (isFirstLoad || hasNewerServerState)) {
           suppressNextPostRef.current = true;
@@ -1856,7 +1862,7 @@ export function CasinoProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener("focus", handleFocusOrVisible);
       document.removeEventListener("visibilitychange", handleFocusOrVisible);
     };
-  }, [user.isLoggedIn, user.id, user.username, user.email, addNotification]);
+  }, [user.isLoggedIn, user.id, user.username, user.email, pathname, addNotification]);
 
   const logout = useCallback(() => {
     serverAccountLoadedRef.current = null;

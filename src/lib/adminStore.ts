@@ -244,8 +244,8 @@ export function writeAdminStore(data: AdminStoreData): void {
 
 const ADMIN_RATES_FROM_RUB: Record<AdminCurrency, number> = {
   RUB: 1,
-  USD: 0.011,
-  AZN: 0.0187,
+  USD: 1 / 90,
+  AZN: 1.7 / 90,
 };
 
 function round2Admin(n: number): number {
