@@ -186,6 +186,25 @@ const WILD_WEST_SYMBOLS: SlotSymbol[] = [
 
 export const GAMES: GameItem[] = [
   {
+    slug: "cyber-spin-2077",
+    title: "Cyber Spin 2077",
+    provider: "CyberPlay",
+    categories: ["Популярные", "Новые", "Джекпот"],
+    rtp: "96.7%",
+    volatility: "Высокая",
+    tag: "NEW",
+    accentFrom: "#050816",
+    accentVia: "#1e0b36",
+    accentTo: "#ff0055",
+    badgeColor: "from-yellow-300 via-cyan-400 to-pink-500",
+    heroGlyph: "🎡",
+    secondaryGlyphs: ["⚡", "💎"],
+    description:
+      "Киберпанк неоновое Колесо Фортуны с 12 секторами, режимом 2x OVERCLOCK и джекпотом до 25x (50x в Overclock).",
+    jackpotPool: "12 400 000 ₽",
+    symbols: NEON_TREASURES_SYMBOLS,
+  },
+  {
     slug: "book-of-gameru",
     title: "Book of Gameru",
     provider: "Gameru Originals",
@@ -591,6 +610,7 @@ export const GAME_CATEGORIES: ("Все" | GameCategory)[] = [
 ];
 
 export const PLAYABLE_CUSTOM_SLUGS = new Set<string>([
+  "cyber-spin-2077",
   "book-of-gameru",
   "neon-treasures",
   "fruit-blaze-deluxe",

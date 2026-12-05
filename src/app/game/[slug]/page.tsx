@@ -13,6 +13,7 @@ import FruitBlazeSlot from "@/components/FruitBlazeSlot";
 import CosmicCubesSlot from "@/components/CosmicCubesSlot";
 import AtlantisThunderSlot from "@/components/AtlantisThunderSlot";
 import PharaohRichesSlot from "@/components/PharaohRichesSlot";
+import CyberSpin2077Game from "@/components/CyberSpin2077Game";
 
 export function generateStaticParams() {
   return GAMES.map((game) => ({ slug: game.slug }));
@@ -92,6 +93,10 @@ export default async function GamePage({
 
   if (game.slug === "pharaohs-riches") {
     return <PharaohRichesSlot game={game} />;
+  }
+
+  if (game.slug === "cyber-spin-2077") {
+    return <CyberSpin2077Game game={game} />;
   }
 
   return <SlotMachine game={game} />;
