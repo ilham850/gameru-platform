@@ -32,7 +32,30 @@ interface CyberSlice {
 }
 
 // 12 balanced Cyberpunk 2077 Neon Wheel slices (30° per slice)
+// Ordered clockwise starting from 12 o'clock (0°) to match /images/cyber-wheel.png 1:1
 const CYBER_SLICES: CyberSlice[] = [
+  {
+    id: "m15a",
+    label: "1.5x",
+    multiplier: 1.5,
+    weight: 12,
+    kind: "mid",
+    fillStart: "#262205",
+    fillEnd: "#423a06",
+    accent: "#FCEE09",
+    textColor: "#FCEE09",
+  },
+  {
+    id: "m10",
+    label: "10x",
+    multiplier: 10,
+    weight: 2.5,
+    kind: "high",
+    fillStart: "#3b2c04",
+    fillEnd: "#785a08",
+    accent: "#FCEE09",
+    textColor: "#FCEE09",
+  },
   {
     id: "jp25",
     label: "25x",
@@ -60,7 +83,7 @@ const CYBER_SLICES: CyberSlice[] = [
     id: "m12a",
     label: "1.2x",
     multiplier: 1.2,
-    weight: 16,
+    weight: 15,
     kind: "low",
     fillStart: "#052230",
     fillEnd: "#083344",
@@ -68,7 +91,7 @@ const CYBER_SLICES: CyberSlice[] = [
     textColor: "#00F0FF",
   },
   {
-    id: "m15a",
+    id: "m15b",
     label: "1.5x",
     multiplier: 1.5,
     weight: 12,
@@ -116,7 +139,7 @@ const CYBER_SLICES: CyberSlice[] = [
     id: "m12b",
     label: "1.2x",
     multiplier: 1.2,
-    weight: 15,
+    weight: 16,
     kind: "low",
     fillStart: "#052230",
     fillEnd: "#083344",
@@ -145,32 +168,13 @@ const CYBER_SLICES: CyberSlice[] = [
     accent: "#334155",
     textColor: "#94a3b8",
   },
-  {
-    id: "m15b",
-    label: "1.5x",
-    multiplier: 1.5,
-    weight: 12,
-    kind: "mid",
-    fillStart: "#262205",
-    fillEnd: "#423a06",
-    accent: "#FCEE09",
-    textColor: "#FCEE09",
-  },
-  {
-    id: "m10",
-    label: "10x",
-    multiplier: 10,
-    weight: 2.5,
-    kind: "high",
-    fillStart: "#3b2c04",
-    fillEnd: "#785a08",
-    accent: "#FCEE09",
-    textColor: "#FCEE09",
-  },
 ];
 
 const SLICE_COUNT = CYBER_SLICES.length; // 12
 const SLICE_ANGLE = 360 / SLICE_COUNT; // 30°
+// Slight visual calibration so 12 o'clock pointer hits the exact center of each slice in cyber-wheel.png
+const WHEEL_ART_OFFSET_DEG = 3;
+const RIM_LED_COUNT = 24;
 
 interface HistoryEntry {
   id: string;
@@ -280,6 +284,8 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
   const [showRules, setShowRules] = useState(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
   const [pointerTick, setPointerTick] = useState(false);
+  const [wheelImgReady, setWheelImgReady] = useState(false);
+  const [wheelImgError, setWheelImgError] = useState(false);
 
   const spinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -346,10 +352,11 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
     const targetIdx = pickWeightedSliceIndex();
     const targetSlice = CYBER_SLICES[targetIdx];
 
-    // Slice i spans [i*30 - 15, i*30 + 15], center at i*30 degrees clockwise from 12 o'clock.
-    // To land slice center under top 12 o'clock pointer (0°), wheel rotation mod 360 must equal (360 - targetIdx * 30).
-    const jitter = (Math.random() - 0.5) * 14;
-    const desiredMod = (360 - targetIdx * SLICE_ANGLE + jitter + 360) % 360;
+    // Slice i spans [i*30 - 15, i*30 + 15], center at (i*30 + WHEEL_ART_OFFSET_DEG)° clockwise from 12 o'clock.
+    // To land slice center under top 12 o'clock pointer (0°), wheel rotation mod 360 must equal (360 - sliceCenterDeg).
+    const jitter = (Math.random() - 0.5) * 12;
+    const sliceCenterDeg = targetIdx * SLICE_ANGLE + WHEEL_ART_OFFSET_DEG;
+    const desiredMod = (360 - sliceCenterDeg + jitter + 360) % 360;
     const currentMod = ((rotation % 360) + 360) % 360;
     const delta = (desiredMod - currentMod + 360) % 360;
     const fullSpins = (turboMode ? 5 : 8) * 360;
@@ -590,22 +597,85 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
               height: "min(96cqw, 96cqh)",
             }}
           >
-            {/* Ambient Neon Halo Behind Wheel */}
+            {/* Stationary Pulsing Outer Neon Halo Behind Wheel */}
             <div
               className={`pointer-events-none absolute -inset-3 rounded-full blur-2xl transition-opacity duration-500 ${
-                winningIdx !== null && CYBER_SLICES[winningIdx].multiplier > 0
-                  ? "opacity-90 bg-gradient-to-tr from-[#FF0055]/50 via-[#00F0FF]/45 to-[#FCEE09]/55"
-                  : "opacity-55 bg-gradient-to-tr from-[#00F0FF]/30 via-[#FF0055]/25 to-[#FCEE09]/25"
+                isSpinning
+                  ? "cyber-halo-spin bg-gradient-to-tr from-[#00F0FF]/55 via-[#FF0055]/45 to-[#FCEE09]/55"
+                  : winningIdx !== null && CYBER_SLICES[winningIdx].multiplier > 0
+                  ? "opacity-95 bg-gradient-to-tr from-[#FF0055]/55 via-[#00F0FF]/45 to-[#FCEE09]/60"
+                  : "cyber-halo-idle bg-gradient-to-tr from-[#00F0FF]/35 via-[#FF0055]/25 to-[#FCEE09]/30"
               }`}
             />
 
-            {/* Top Mechanical Neon Pointer Arrow */}
+            {/* Stationary Outer Neon Rim Ring + 24 Blinking/Pulsing Cyber LEDs (independent of wheel spin) */}
             <div
-              className={`pointer-events-none absolute -top-2.5 left-1/2 z-30 -translate-x-1/2 transition-transform duration-75 ${
+              aria-hidden="true"
+              className={`pointer-events-none absolute -inset-2 z-20 rounded-full border-2 transition-colors duration-300 ${
+                isSpinning
+                  ? "cyber-ring-spin border-[#00F0FF]/90"
+                  : winningIdx !== null && CYBER_SLICES[winningIdx].multiplier > 0
+                  ? "border-[#FCEE09]/95 shadow-[0_0_28px_rgba(252,238,9,0.75),inset_0_0_18px_rgba(0,240,255,0.45)]"
+                  : "cyber-ring-idle border-[#00F0FF]/55"
+              }`}
+            >
+              {Array.from({ length: RIM_LED_COUNT }).map((_, i) => {
+                const angleDeg = (360 / RIM_LED_COUNT) * i;
+                const rad = ((angleDeg - 90) * Math.PI) / 180;
+                const leftPct = 50 + 49.4 * Math.cos(rad);
+                const topPct = 50 + 49.4 * Math.sin(rad);
+                const ledColor =
+                  i % 3 === 0 ? "#FCEE09" : i % 3 === 1 ? "#00F0FF" : "#FF0055";
+                const delaySec = isSpinning
+                  ? `${(i % 4) * 0.095}s`
+                  : `${(i % 2) * 0.8}s`;
+
+                return (
+                  <span
+                    key={i}
+                    className={
+                      isSpinning
+                        ? "cyber-led-spin absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full sm:h-2.5 sm:w-2.5"
+                        : "cyber-led-idle absolute h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full sm:h-2.5 sm:w-2.5"
+                    }
+                    style={{
+                      left: `${leftPct}%`,
+                      top: `${topPct}%`,
+                      backgroundColor: ledColor,
+                      boxShadow: `0 0 8px ${ledColor}, 0 0 14px ${ledColor}`,
+                      animationDelay: delaySec,
+                    }}
+                  />
+                );
+              })}
+            </div>
+
+            {/* Stationary Winning Wedge Glow Highlight directly under 12 o'clock pointer */}
+            {winningIdx !== null &&
+              !isSpinning &&
+              CYBER_SLICES[winningIdx].multiplier > 0 && (
+                <svg
+                  viewBox="0 0 400 400"
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-20 h-full w-full"
+                >
+                  <path
+                    d={describeSlicePath(200, 200, 178, -15, 15)}
+                    fill="rgba(252,238,9,0.18)"
+                    stroke="#FCEE09"
+                    strokeWidth="2.5"
+                    className="animate-pulse"
+                  />
+                </svg>
+              )}
+
+            {/* Top Mechanical Neon Pointer Arrow (Fixed Stationary) */}
+            <div
+              className={`pointer-events-none absolute -top-3 left-1/2 z-30 -translate-x-1/2 transition-transform duration-75 ${
                 pointerTick ? "scale-110 -rotate-6" : "scale-100 rotate-0"
               }`}
             >
-              <svg width="38" height="42" viewBox="0 0 38 42" fill="none">
+              <svg width="40" height="44" viewBox="0 0 38 42" fill="none">
                 <path
                   d="M19 40L3 8L19 2L35 8L19 40Z"
                   fill="#FCEE09"
@@ -642,7 +712,7 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
               </div>
             )}
 
-            {/* Rotating 12-Slice SVG Cyber Wheel */}
+            {/* Rotating 12-Slice Cyber Wheel (3D PNG primary + SVG fallback) */}
             <div
               className="relative h-full w-full will-change-transform"
               style={{
@@ -650,10 +720,26 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
                 transition: wheelTransition,
               }}
             >
-              <svg
-                viewBox="0 0 400 400"
-                className="h-full w-full drop-shadow-[0_0_28px_rgba(0,240,255,0.35)]"
-              >
+              {!wheelImgError && (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src="/images/cyber-wheel.png"
+                  alt="Cyber Spin 2077 Wheel"
+                  draggable={false}
+                  onLoad={() => setWheelImgReady(true)}
+                  onError={() => setWheelImgError(true)}
+                  className={`h-full w-full rounded-full object-contain drop-shadow-[0_0_26px_rgba(0,240,255,0.42)] transition-opacity duration-300 ${
+                    wheelImgReady ? "opacity-100" : "opacity-0"
+                  }`}
+                />
+              )}
+
+              {/* Fallback SVG Wheel (shown while PNG loads or if PNG fails) */}
+              {(!wheelImgReady || wheelImgError) && (
+                <svg
+                  viewBox="0 0 400 400"
+                  className="absolute inset-0 h-full w-full drop-shadow-[0_0_28px_rgba(0,240,255,0.35)]"
+                >
                 <defs>
                   {CYBER_SLICES.map((s, i) => (
                     <radialGradient
@@ -808,6 +894,7 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
                   2077
                 </text>
               </svg>
+              )}
             </div>
           </div>
         </div>
@@ -1026,6 +1113,84 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
           </div>
         </div>
       )}
+
+      {/* Lightweight GPU-composited neon pulse/blink keyframes (opacity & box-shadow/filter only) */}
+      <style jsx>{`
+        @keyframes cyberLedBlinkIdle {
+          0%, 100% {
+            opacity: 0.32;
+            filter: brightness(0.85);
+          }
+          50% {
+            opacity: 1;
+            filter: brightness(1.35);
+          }
+        }
+        @keyframes cyberLedBlinkSpin {
+          0%, 100% {
+            opacity: 0.22;
+            filter: brightness(0.8);
+          }
+          50% {
+            opacity: 1;
+            filter: brightness(1.6);
+          }
+        }
+        @keyframes cyberRingPulseIdle {
+          0%, 100% {
+            opacity: 0.72;
+            box-shadow: 0 0 14px rgba(0, 240, 255, 0.35), inset 0 0 10px rgba(255, 0, 85, 0.2);
+          }
+          50% {
+            opacity: 1;
+            box-shadow: 0 0 24px rgba(0, 240, 255, 0.65), inset 0 0 16px rgba(252, 238, 9, 0.3);
+          }
+        }
+        @keyframes cyberRingPulseSpin {
+          0%, 100% {
+            opacity: 0.85;
+            box-shadow: 0 0 22px rgba(0, 240, 255, 0.75), 0 0 38px rgba(255, 0, 85, 0.45);
+          }
+          50% {
+            opacity: 1;
+            box-shadow: 0 0 34px rgba(252, 238, 9, 0.85), 0 0 54px rgba(0, 240, 255, 0.65);
+          }
+        }
+        @keyframes cyberHaloPulseIdle {
+          0%, 100% {
+            opacity: 0.45;
+          }
+          50% {
+            opacity: 0.72;
+          }
+        }
+        @keyframes cyberHaloPulseSpin {
+          0%, 100% {
+            opacity: 0.65;
+          }
+          50% {
+            opacity: 0.98;
+          }
+        }
+        .cyber-led-idle {
+          animation: cyberLedBlinkIdle 1.6s ease-in-out infinite;
+        }
+        .cyber-led-spin {
+          animation: cyberLedBlinkSpin 0.38s ease-in-out infinite;
+        }
+        .cyber-ring-idle {
+          animation: cyberRingPulseIdle 2.2s ease-in-out infinite;
+        }
+        .cyber-ring-spin {
+          animation: cyberRingPulseSpin 0.55s ease-in-out infinite;
+        }
+        .cyber-halo-idle {
+          animation: cyberHaloPulseIdle 2.6s ease-in-out infinite;
+        }
+        .cyber-halo-spin {
+          animation: cyberHaloPulseSpin 0.65s ease-in-out infinite;
+        }
+      `}</style>
     </div>
   );
 }
