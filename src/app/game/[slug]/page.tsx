@@ -18,6 +18,7 @@ import AztecEmeraldSlot from "@/components/AztecEmeraldSlot";
 import LuckyClover777Slot from "@/components/LuckyClover777Slot";
 import DiamondRushProSlot from "@/components/DiamondRushProSlot";
 import VikingValhallaSlot from "@/components/VikingValhallaSlot";
+import InfernoJokerSlot from "@/components/InfernoJokerSlot";
 
 export function generateStaticParams() {
   return GAMES.map((game) => ({ slug: game.slug }));
@@ -117,6 +118,10 @@ export default async function GamePage({
 
   if (game.slug === "viking-valhalla") {
     return <VikingValhallaSlot game={game} />;
+  }
+
+  if (game.slug === "inferno-joker") {
+    return <InfernoJokerSlot game={game} />;
   }
 
   return <SlotMachine game={game} />;

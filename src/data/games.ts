@@ -186,6 +186,25 @@ const WILD_WEST_SYMBOLS: SlotSymbol[] = [
 
 export const GAMES: GameItem[] = [
   {
+    slug: "inferno-joker",
+    title: "Inferno Joker",
+    provider: "Gameru Originals",
+    categories: ["Популярные", "Новые", "Классика"],
+    rtp: "96.7%",
+    volatility: "Высокая",
+    tag: "HOT",
+    accentFrom: "#120403",
+    accentVia: "#991b1b",
+    accentTo: "#ff9900",
+    badgeColor: "from-[#ff3b1f] via-[#ff9900] to-[#facc15]",
+    heroGlyph: "🃏",
+    secondaryGlyphs: ["🔥", "7️⃣"],
+    description:
+      "Огненный классический слот 5×3 на 15 линий: Огненные Джокеры с множителями ×2/×3/×5 и серия бесплатных INFERNO RESPIN.",
+    jackpotPool: "13 600 000 ₽",
+    symbols: FRUIT_BLAZE_SYMBOLS,
+  },
+  {
     slug: "viking-valhalla",
     title: "Viking Valhalla",
     provider: "Gameru Originals",
@@ -686,6 +705,7 @@ export const GAME_CATEGORIES: ("Все" | GameCategory)[] = [
 ];
 
 export const PLAYABLE_CUSTOM_SLUGS = new Set<string>([
+  "inferno-joker",
   "viking-valhalla",
   "diamond-rush-pro",
   "lucky-clover-777",
