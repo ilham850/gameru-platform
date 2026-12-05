@@ -186,6 +186,25 @@ const WILD_WEST_SYMBOLS: SlotSymbol[] = [
 
 export const GAMES: GameItem[] = [
   {
+    slug: "aztec-emerald",
+    title: "Aztec Emerald",
+    provider: "Gameru Originals",
+    categories: ["Популярные", "Новые", "Джекпот"],
+    rtp: "96.6%",
+    volatility: "Высокая",
+    tag: "NEW",
+    accentFrom: "#042f2e",
+    accentVia: "#065f46",
+    accentTo: "#d97706",
+    badgeColor: "from-emerald-400 via-teal-400 to-amber-400",
+    heroGlyph: "💎",
+    secondaryGlyphs: ["☀️", "🗿"],
+    description:
+      "Древний храм Ацтеков и сокровища изумрудов: 5×3, 20 линий выплат, Золотая маска WILD и 10 бесплатных вращений с множителем ×2.",
+    jackpotPool: "11 250 000 ₽",
+    symbols: PHARAOH_SYMBOLS,
+  },
+  {
     slug: "cyber-spin-2077",
     title: "Cyber Spin 2077",
     provider: "CyberPlay",
@@ -610,6 +629,7 @@ export const GAME_CATEGORIES: ("Все" | GameCategory)[] = [
 ];
 
 export const PLAYABLE_CUSTOM_SLUGS = new Set<string>([
+  "aztec-emerald",
   "cyber-spin-2077",
   "book-of-gameru",
   "neon-treasures",
