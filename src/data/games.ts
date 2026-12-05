@@ -186,6 +186,25 @@ const WILD_WEST_SYMBOLS: SlotSymbol[] = [
 
 export const GAMES: GameItem[] = [
   {
+    slug: "lucky-clover-777",
+    title: "Lucky Clover 777",
+    provider: "Gameru Originals",
+    categories: ["Популярные", "Новые", "Классика"],
+    rtp: "96.8%",
+    volatility: "Средняя",
+    tag: "NEW",
+    accentFrom: "#032215",
+    accentVia: "#065f46",
+    accentTo: "#eab308",
+    badgeColor: "from-emerald-400 via-lime-300 to-amber-400",
+    heroGlyph: "🍀",
+    secondaryGlyphs: ["7️⃣", "🔔"],
+    description:
+      "Ирландская классика 5×3 с расширяющимся 4-листным клевером WILD на 2, 3 и 4 барабанах и серией автоматических RESPIN.",
+    jackpotPool: "9 450 000 ₽",
+    symbols: FRUIT_BLAZE_SYMBOLS,
+  },
+  {
     slug: "aztec-emerald",
     title: "Aztec Emerald",
     provider: "Gameru Originals",
@@ -629,6 +648,7 @@ export const GAME_CATEGORIES: ("Все" | GameCategory)[] = [
 ];
 
 export const PLAYABLE_CUSTOM_SLUGS = new Set<string>([
+  "lucky-clover-777",
   "aztec-emerald",
   "cyber-spin-2077",
   "book-of-gameru",
