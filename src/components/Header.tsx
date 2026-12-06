@@ -7,6 +7,127 @@ import { Menu, Search, X, Wallet, ChevronDown, Check } from "lucide-react";
 import { CURRENCY_LIST, useCasino } from "@/context/CasinoContext";
 import NotificationsModal from "./NotificationsModal";
 
+const ONLINE_STORAGE_KEY = "gameru_online_players_v1";
+
+function getOnlineBand(now: Date): { min: number; max: number; base: number } {
+  const h = now.getHours();
+  const frac = now.getMinutes() / 60;
+
+  // 01:00 – 07:00: Night (150 – 240)
+  if (h >= 1 && h < 7) {
+    const progress = (h - 1 + frac) / 6;
+    const base = Math.round(198 - 28 * Math.sin(progress * Math.PI));
+    return { min: 150, max: 240, base };
+  }
+  // 07:00 – 12:00: Morning (350 – 650)
+  if (h >= 7 && h < 12) {
+    const progress = (h - 7 + frac) / 5;
+    const base = Math.round(375 + progress * 250);
+    return { min: 350, max: 650, base };
+  }
+  // 12:00 – 19:00: Daytime & Peak (920 – 1020, centered around 950–1000)
+  if (h >= 12 && h < 19) {
+    const progress = (h - 12 + frac) / 7;
+    const base = Math.round(955 + 38 * Math.sin(progress * Math.PI));
+    return { min: 920, max: 1020, base };
+  }
+  // 19:00 – 01:00: Evening (650 – 900)
+  const eveningHour = h >= 19 ? h - 19 : 5;
+  const progress = (eveningHour + frac) / 6;
+  const base = Math.round(880 - progress * 210);
+  return { min: 650, max: 900, base };
+}
+
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
+function useLiveOnlinePlayers(): number | null {
+  const [onlineCount, setOnlineCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    const now = new Date();
+    const initialBand = getOnlineBand(now);
+    let initial = clamp(
+      initialBand.base + Math.floor(Math.random() * 25) - 12,
+      initialBand.min,
+      initialBand.max
+    );
+
+    try {
+      const raw = window.localStorage.getItem(ONLINE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as { count?: number; updatedAt?: number };
+        if (
+          typeof parsed.count === "number" &&
+          typeof parsed.updatedAt === "number" &&
+          Date.now() - parsed.updatedAt < 10 * 60 * 1000 &&
+          parsed.count >= initialBand.min &&
+          parsed.count <= initialBand.max
+        ) {
+          initial = Math.round(parsed.count);
+        }
+      }
+      window.localStorage.setItem(
+        ONLINE_STORAGE_KEY,
+        JSON.stringify({ count: initial, updatedAt: Date.now() })
+      );
+    } catch {
+      // ignore storage errors
+    }
+
+    setOnlineCount(initial);
+
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const scheduleTick = () => {
+      const delayMs = 4000 + Math.floor(Math.random() * 4001); // 4–8 seconds
+      timerId = setTimeout(() => {
+        if (cancelled) return;
+        setOnlineCount((prev) => {
+          const band = getOnlineBand(new Date());
+          const current = prev ?? band.base;
+          const step = 1 + Math.floor(Math.random() * 5); // ±1..5
+
+          let next: number;
+          if (current < band.min) {
+            next = Math.min(band.min, current + step);
+          } else if (current > band.max) {
+            next = Math.max(band.max, current - step);
+          } else {
+            // Slight mean reversion toward current hour's natural base
+            const bias = (band.base - current) / Math.max(1, (band.max - band.min) * 0.5);
+            const upProb = clamp(0.5 + bias * 0.22, 0.25, 0.75);
+            const dir = Math.random() < upProb ? 1 : -1;
+            next = clamp(current + dir * step, band.min, band.max);
+          }
+
+          try {
+            window.localStorage.setItem(
+              ONLINE_STORAGE_KEY,
+              JSON.stringify({ count: next, updatedAt: Date.now() })
+            );
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+        scheduleTick();
+      }, delayMs);
+    };
+
+    scheduleTick();
+
+    return () => {
+      cancelled = true;
+      if (timerId) clearTimeout(timerId);
+    };
+  }, []);
+
+  return onlineCount;
+}
+
 export default function Header() {
   const {
     balance,
@@ -31,6 +152,7 @@ export default function Header() {
   const router = useRouter();
   const [currencyOpen, setCurrencyOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const onlinePlayers = useLiveOnlinePlayers();
 
   useEffect(() => {
     const handleOutside = (e: MouseEvent) => {
@@ -79,7 +201,7 @@ export default function Header() {
           </Link>
 
           {/* Desktop/Tablet Search Input */}
-          <div className="relative hidden md:block w-52 lg:w-72">
+          <div className="relative hidden md:block w-44 lg:w-60 xl:w-72 shrink-0">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
@@ -106,6 +228,26 @@ export default function Header() {
               </button>
             )}
           </div>
+
+          {/* Desktop/Tablet Live Online Players Badge (Right of Search) */}
+          {onlinePlayers !== null && (
+            <div
+              title={`Онлайн: ${onlinePlayers.toLocaleString("ru-RU")} игроков`}
+              aria-label={`Онлайн: ${onlinePlayers} игроков`}
+              className="hidden md:inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-amber-400/20 bg-white/5 px-3 backdrop-blur-md shadow-[0_0_16px_rgba(16,185,129,0.08)] select-none"
+            >
+              <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]" />
+              </span>
+              <span className="text-[11px] font-bold tracking-wide text-slate-300 whitespace-nowrap">
+                <span className="hidden lg:inline text-slate-400">Онлайн: </span>
+                <span className="font-extrabold tabular-nums text-amber-200">
+                  {onlinePlayers.toLocaleString("ru-RU")}
+                </span>
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Center: Desktop GAMERU VIP CASINO PNG Logo (md+) */}
@@ -347,6 +489,23 @@ export default function Header() {
             </button>
           )}
         </div>
+
+        {/* Compact Mobile Live Online Players Badge (Right of Search) */}
+        {onlinePlayers !== null && (
+          <div
+            title={`Онлайн: ${onlinePlayers.toLocaleString("ru-RU")} игроков`}
+            aria-label={`Онлайн: ${onlinePlayers} игроков`}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl border border-amber-400/20 bg-white/5 px-2.5 backdrop-blur-md select-none"
+          >
+            <span className="relative flex h-2 w-2 shrink-0 items-center justify-center">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+            </span>
+            <span className="text-[11px] font-extrabold tabular-nums text-amber-200 whitespace-nowrap">
+              {onlinePlayers.toLocaleString("ru-RU")}
+            </span>
+          </div>
+        )}
 
         {/* Compact Mobile Balance Frame (logged in) or Currency Selector */}
         {user.isLoggedIn ? (
