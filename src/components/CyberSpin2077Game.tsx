@@ -32,8 +32,31 @@ interface CyberSlice {
 }
 
 // 12 balanced Cyberpunk 2077 Neon Wheel slices (30° per slice)
-// Ordered clockwise starting from 12 o'clock (0°) to match /images/cyber-wheel.png 1:1
+// Ordered clockwise starting from 12 o'clock (0°) on a perfectly flat 2D SVG circle:
+// 2x, 0x, 1.5x, 10x, 25x Jackpot, 0x, 1.2x, 1.5x, 2x Overclock, 0x, 5x, 1.2x
 const CYBER_SLICES: CyberSlice[] = [
+  {
+    id: "m2",
+    label: "2x",
+    multiplier: 2,
+    weight: 8,
+    kind: "mid",
+    fillStart: "#240a36",
+    fillEnd: "#5b1482",
+    accent: "#FF0055",
+    textColor: "#ffd1e6",
+  },
+  {
+    id: "z3",
+    label: "0x",
+    multiplier: 0,
+    weight: 14,
+    kind: "zero",
+    fillStart: "#070b17",
+    fillEnd: "#131c2e",
+    accent: "#334155",
+    textColor: "#94a3b8",
+  },
   {
     id: "m15a",
     label: "1.5x",
@@ -41,7 +64,7 @@ const CYBER_SLICES: CyberSlice[] = [
     weight: 12,
     kind: "mid",
     fillStart: "#262205",
-    fillEnd: "#423a06",
+    fillEnd: "#4d4307",
     accent: "#FCEE09",
     textColor: "#FCEE09",
   },
@@ -52,7 +75,7 @@ const CYBER_SLICES: CyberSlice[] = [
     weight: 2.5,
     kind: "high",
     fillStart: "#3b2c04",
-    fillEnd: "#785a08",
+    fillEnd: "#8a6708",
     accent: "#FCEE09",
     textColor: "#FCEE09",
   },
@@ -74,8 +97,8 @@ const CYBER_SLICES: CyberSlice[] = [
     multiplier: 0,
     weight: 14,
     kind: "zero",
-    fillStart: "#080d1a",
-    fillEnd: "#111827",
+    fillStart: "#070b17",
+    fillEnd: "#131c2e",
     accent: "#334155",
     textColor: "#94a3b8",
   },
@@ -85,8 +108,8 @@ const CYBER_SLICES: CyberSlice[] = [
     multiplier: 1.2,
     weight: 15,
     kind: "low",
-    fillStart: "#052230",
-    fillEnd: "#083344",
+    fillStart: "#04202e",
+    fillEnd: "#084054",
     accent: "#00F0FF",
     textColor: "#00F0FF",
   },
@@ -97,7 +120,7 @@ const CYBER_SLICES: CyberSlice[] = [
     weight: 12,
     kind: "mid",
     fillStart: "#262205",
-    fillEnd: "#423a06",
+    fillEnd: "#4d4307",
     accent: "#FCEE09",
     textColor: "#FCEE09",
   },
@@ -109,7 +132,7 @@ const CYBER_SLICES: CyberSlice[] = [
     weight: 7,
     kind: "overclock",
     fillStart: "#2e0830",
-    fillEnd: "#6b0f54",
+    fillEnd: "#7e1268",
     accent: "#FF0055",
     textColor: "#ff7ab6",
   },
@@ -119,8 +142,8 @@ const CYBER_SLICES: CyberSlice[] = [
     multiplier: 0,
     weight: 14,
     kind: "zero",
-    fillStart: "#080d1a",
-    fillEnd: "#111827",
+    fillStart: "#070b17",
+    fillEnd: "#131c2e",
     accent: "#334155",
     textColor: "#94a3b8",
   },
@@ -131,7 +154,7 @@ const CYBER_SLICES: CyberSlice[] = [
     weight: 5,
     kind: "high",
     fillStart: "#052b3b",
-    fillEnd: "#0e5a78",
+    fillEnd: "#0e6b8a",
     accent: "#00F0FF",
     textColor: "#ffffff",
   },
@@ -141,39 +164,15 @@ const CYBER_SLICES: CyberSlice[] = [
     multiplier: 1.2,
     weight: 16,
     kind: "low",
-    fillStart: "#052230",
-    fillEnd: "#083344",
+    fillStart: "#04202e",
+    fillEnd: "#084054",
     accent: "#00F0FF",
     textColor: "#00F0FF",
-  },
-  {
-    id: "m2",
-    label: "2x",
-    multiplier: 2,
-    weight: 8,
-    kind: "mid",
-    fillStart: "#240a36",
-    fillEnd: "#4a1269",
-    accent: "#FF0055",
-    textColor: "#ffd1e6",
-  },
-  {
-    id: "z3",
-    label: "0x",
-    multiplier: 0,
-    weight: 14,
-    kind: "zero",
-    fillStart: "#080d1a",
-    fillEnd: "#111827",
-    accent: "#334155",
-    textColor: "#94a3b8",
   },
 ];
 
 const SLICE_COUNT = CYBER_SLICES.length; // 12
 const SLICE_ANGLE = 360 / SLICE_COUNT; // 30°
-// Slight visual calibration so 12 o'clock pointer hits the exact center of each slice in cyber-wheel.png
-const WHEEL_ART_OFFSET_DEG = 3;
 const RIM_LED_COUNT = 24;
 
 interface HistoryEntry {
@@ -284,8 +283,6 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
   const [showRules, setShowRules] = useState(false);
   const [currencyMenuOpen, setCurrencyMenuOpen] = useState(false);
   const [pointerTick, setPointerTick] = useState(false);
-  const [wheelImgReady, setWheelImgReady] = useState(false);
-  const [wheelImgError, setWheelImgError] = useState(false);
 
   const spinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const tickTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -352,10 +349,10 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
     const targetIdx = pickWeightedSliceIndex();
     const targetSlice = CYBER_SLICES[targetIdx];
 
-    // Slice i spans [i*30 - 15, i*30 + 15], center at (i*30 + WHEEL_ART_OFFSET_DEG)° clockwise from 12 o'clock.
-    // To land slice center under top 12 o'clock pointer (0°), wheel rotation mod 360 must equal (360 - sliceCenterDeg).
-    const jitter = (Math.random() - 0.5) * 12;
-    const sliceCenterDeg = targetIdx * SLICE_ANGLE + WHEEL_ART_OFFSET_DEG;
+    // Slice i spans [i*30 - 15, i*30 + 15], with exact geometric center at (i * 30)° clockwise from 12 o'clock.
+    // To land slice center under top 12 o'clock pointer (0°), wheel rotation mod 360 must equal (360 - i*30)° ± jitter.
+    const jitter = (Math.random() - 0.5) * 14;
+    const sliceCenterDeg = targetIdx * SLICE_ANGLE;
     const desiredMod = (360 - sliceCenterDeg + jitter + 360) % 360;
     const currentMod = ((rotation % 360) + 360) % 360;
     const delta = (desiredMod - currentMod + 360) % 360;
@@ -585,16 +582,16 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
           ) : null}
         </div>
 
-        {/* Responsive Square Container for Cyber Wheel */}
+        {/* Responsive Flat 2D Square Container for Cyber Wheel */}
         <div
-          className="relative flex flex-1 min-h-0 w-full max-w-[460px] items-center justify-center"
+          className="relative flex flex-1 min-h-0 w-full max-w-[min(430px,92vw)] items-center justify-center py-1"
           style={{ containerType: "size" }}
         >
           <div
-            className="relative flex items-center justify-center"
+            className="relative aspect-square rounded-full flex items-center justify-center"
             style={{
-              width: "min(96cqw, 96cqh)",
-              height: "min(96cqw, 96cqh)",
+              width: "min(90cqw, 90cqh)",
+              height: "min(90cqw, 90cqh)",
             }}
           >
             {/* Stationary Pulsing Outer Neon Halo Behind Wheel */}
@@ -611,7 +608,7 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
             {/* Stationary Outer Neon Rim Ring + 24 Blinking/Pulsing Cyber LEDs (independent of wheel spin) */}
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute -inset-2 z-20 rounded-full border-2 transition-colors duration-300 ${
+              className={`pointer-events-none absolute -inset-2 z-20 aspect-square rounded-full border-2 transition-colors duration-300 ${
                 isSpinning
                   ? "cyber-ring-spin border-[#00F0FF]/90"
                   : winningIdx !== null && CYBER_SLICES[winningIdx].multiplier > 0
@@ -650,40 +647,29 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
               })}
             </div>
 
-            {/* Stationary Winning Wedge Glow Highlight directly under 12 o'clock pointer */}
-            {winningIdx !== null &&
-              !isSpinning &&
-              CYBER_SLICES[winningIdx].multiplier > 0 && (
-                <svg
-                  viewBox="0 0 400 400"
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-20 h-full w-full"
-                >
-                  <path
-                    d={describeSlicePath(200, 200, 178, -15, 15)}
-                    fill="rgba(252,238,9,0.18)"
-                    stroke="#FCEE09"
-                    strokeWidth="2.5"
-                    className="animate-pulse"
-                  />
-                </svg>
-              )}
-
-            {/* Top Mechanical Neon Pointer Arrow (Fixed Stationary) */}
+            {/* Top Mechanical Red Neon Pointer Arrow (Fixed strictly at 12 o'clock) */}
             <div
-              className={`pointer-events-none absolute -top-3 left-1/2 z-30 -translate-x-1/2 transition-transform duration-75 ${
+              className={`pointer-events-none absolute -top-3.5 left-1/2 z-30 -translate-x-1/2 transition-transform duration-75 ${
                 pointerTick ? "scale-110 -rotate-6" : "scale-100 rotate-0"
               }`}
+              style={{ transformOrigin: "50% 18%" }}
             >
-              <svg width="40" height="44" viewBox="0 0 38 42" fill="none">
+              <svg
+                width="38"
+                height="44"
+                viewBox="0 0 38 44"
+                fill="none"
+                className="drop-shadow-[0_0_12px_rgba(255,0,60,0.9)]"
+              >
                 <path
-                  d="M19 40L3 8L19 2L35 8L19 40Z"
-                  fill="#FCEE09"
-                  stroke="#050816"
-                  strokeWidth="2.5"
+                  d="M19 42L3 9L19 2L35 9L19 42Z"
+                  fill="#FF003C"
+                  stroke="#FCEE09"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
                 />
-                <path d="M19 32L10 11L19 7L28 11L19 32Z" fill="#FF0055" />
-                <circle cx="19" cy="11" r="3" fill="#00F0FF" />
+                <path d="M19 33L10 11L19 7L28 11L19 33Z" fill="#ff3366" />
+                <circle cx="19" cy="11.5" r="3.2" fill="#FCEE09" stroke="#050816" strokeWidth="1.2" />
               </svg>
             </div>
 
@@ -712,34 +698,21 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
               </div>
             )}
 
-            {/* Rotating 12-Slice Cyber Wheel (3D PNG primary + SVG fallback) */}
+            {/* Rotating Flat 2D Symmetrical 12-Slice Cyber SVG Wheel (Zero 3D Tilt / Zero Wobble) */}
             <div
-              className="relative h-full w-full will-change-transform"
+              className="relative aspect-square h-full w-full rounded-full will-change-transform"
               style={{
                 transform: `rotate(${rotation}deg)`,
+                transformOrigin: "50% 50%",
                 transition: wheelTransition,
               }}
             >
-              {!wheelImgError && (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src="/images/cyber-wheel.png"
-                  alt="Cyber Spin 2077 Wheel"
-                  draggable={false}
-                  onLoad={() => setWheelImgReady(true)}
-                  onError={() => setWheelImgError(true)}
-                  className={`h-full w-full rounded-full object-contain drop-shadow-[0_0_26px_rgba(0,240,255,0.42)] transition-opacity duration-300 ${
-                    wheelImgReady ? "opacity-100" : "opacity-0"
-                  }`}
-                />
-              )}
-
-              {/* Fallback SVG Wheel (shown while PNG loads or if PNG fails) */}
-              {(!wheelImgReady || wheelImgError) && (
-                <svg
-                  viewBox="0 0 400 400"
-                  className="absolute inset-0 h-full w-full drop-shadow-[0_0_28px_rgba(0,240,255,0.35)]"
-                >
+              <svg
+                viewBox="0 0 400 400"
+                className="block h-full w-full rounded-full drop-shadow-[0_0_26px_rgba(0,240,255,0.38)]"
+                role="img"
+                aria-label="Cyber Spin 2077 2D Wheel"
+              >
                 <defs>
                   {CYBER_SLICES.map((s, i) => (
                     <radialGradient
@@ -747,7 +720,7 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
                       id={`cyber-grad-${i}`}
                       cx="50%"
                       cy="50%"
-                      r="65%"
+                      r="68%"
                     >
                       <stop offset="0%" stopColor={s.fillStart} />
                       <stop offset="100%" stopColor={s.fillEnd} />
@@ -758,14 +731,19 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
                     <stop offset="65%" stopColor="#090d1f" />
                     <stop offset="100%" stopColor="#02040a" />
                   </radialGradient>
+                  <linearGradient id="cyber-outer-bezel" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#0f172a" />
+                    <stop offset="50%" stopColor="#050816" />
+                    <stop offset="100%" stopColor="#111827" />
+                  </linearGradient>
                 </defs>
 
-                {/* Metallic Outer Cyber Rim */}
+                {/* Metallic Flat 2D Outer Cyber Rim */}
                 <circle
                   cx="200"
                   cy="200"
                   r="196"
-                  fill="#070c1c"
+                  fill="url(#cyber-outer-bezel)"
                   stroke="#00F0FF"
                   strokeWidth="4"
                 />
@@ -775,43 +753,46 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
                   r="186"
                   fill="none"
                   stroke="#FCEE09"
-                  strokeWidth="1.5"
-                  strokeDasharray="8 6"
-                  opacity="0.7"
+                  strokeWidth="1.6"
+                  strokeDasharray="7 5"
+                  opacity="0.72"
                 />
 
-                {/* 12 Slices */}
+                {/* 12 Symmetrical Slices (Exact 30° each, centered at idx * 30° from 12 o'clock) */}
                 {CYBER_SLICES.map((slice, idx) => {
                   const startDeg = idx * SLICE_ANGLE - SLICE_ANGLE / 2;
                   const endDeg = startDeg + SLICE_ANGLE;
                   const midDeg = idx * SLICE_ANGLE;
                   const isWinner = winningIdx === idx && !isSpinning;
-                  const textPos = polarToCartesian(200, 200, 128, midDeg);
+                  const textPos = polarToCartesian(200, 200, 126, midDeg);
+                  const outerPin = polarToCartesian(200, 200, 182, startDeg);
 
                   return (
                     <g key={slice.id}>
                       <path
                         d={describeSlicePath(200, 200, 180, startDeg, endDeg)}
                         fill={`url(#cyber-grad-${idx})`}
-                        stroke={isWinner ? "#FCEE09" : "#00F0FF"}
-                        strokeWidth={isWinner ? "4" : "1.4"}
-                        opacity={isWinner ? "1" : "0.95"}
+                        stroke={isWinner ? "#FCEE09" : slice.accent}
+                        strokeWidth={isWinner ? "3.5" : "1.5"}
+                        opacity="1"
                       />
                       {isWinner && (
                         <path
                           d={describeSlicePath(200, 200, 180, startDeg, endDeg)}
-                          fill="rgba(252,238,9,0.22)"
+                          fill="rgba(252,238,9,0.24)"
+                          stroke="#FCEE09"
+                          strokeWidth="3"
                         />
                       )}
-                      <g
-                        transform={`translate(${textPos.x}, ${textPos.y}) rotate(${midDeg})`}
-                      >
+
+                      {/* Crisp Cyber Label aligned radially */}
+                      <g transform={`translate(${textPos.x}, ${textPos.y}) rotate(${midDeg})`}>
                         <text
                           x="0"
-                          y={slice.subLabel ? "-3" : "5"}
+                          y={slice.subLabel ? "-4" : "6"}
                           textAnchor="middle"
                           fill={slice.textColor}
-                          fontSize={slice.subLabel ? "17" : "19"}
+                          fontSize={slice.subLabel ? "17" : "20"}
                           fontWeight="900"
                           style={{
                             filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.95))",
@@ -822,7 +803,7 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
                         {slice.subLabel && (
                           <text
                             x="0"
-                            y="12"
+                            y="11"
                             textAnchor="middle"
                             fill="#ffffff"
                             fontSize="7.5"
@@ -833,42 +814,57 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
                           </text>
                         )}
                       </g>
+
+                      {/* Divider Rim Peg at each slice boundary */}
+                      <circle
+                        cx={outerPin.x}
+                        cy={outerPin.y}
+                        r="3.2"
+                        fill="#FCEE09"
+                        stroke="#050816"
+                        strokeWidth="1.2"
+                      />
                     </g>
                   );
                 })}
 
-                {/* 12 Rim Neon LEDs */}
-                {CYBER_SLICES.map((s, idx) => {
-                  const led = polarToCartesian(200, 200, 189, idx * SLICE_ANGLE);
-                  const ledColor =
-                    idx % 3 === 0 ? "#FCEE09" : idx % 3 === 1 ? "#00F0FF" : "#FF0055";
-                  return (
-                    <circle
-                      key={`led-${s.id}`}
-                      cx={led.x}
-                      cy={led.y}
-                      r="3.6"
-                      fill={ledColor}
-                    />
-                  );
-                })}
-
-                {/* Center Cyber Hub */}
+                {/* Inner Neon Separator Ring */}
                 <circle
                   cx="200"
                   cy="200"
-                  r="42"
+                  r="180"
+                  fill="none"
+                  stroke="#00F0FF"
+                  strokeWidth="2.2"
+                  opacity="0.85"
+                />
+
+                {/* Center Cyber Hub (Exact 200,200 Geometric Pivot) */}
+                <circle
+                  cx="200"
+                  cy="200"
+                  r="44"
                   fill="url(#cyber-hub)"
                   stroke="#FCEE09"
-                  strokeWidth="3"
+                  strokeWidth="3.2"
                 />
                 <circle
                   cx="200"
                   cy="200"
-                  r="33"
+                  r="35"
                   fill="none"
                   stroke="#00F0FF"
-                  strokeWidth="1.5"
+                  strokeWidth="1.6"
+                  opacity="0.85"
+                />
+                <circle
+                  cx="200"
+                  cy="200"
+                  r="39.5"
+                  fill="none"
+                  stroke="#FF0055"
+                  strokeWidth="1"
+                  strokeDasharray="4 4"
                   opacity="0.8"
                 />
                 <text
@@ -878,7 +874,7 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
                   fill="#FCEE09"
                   fontSize="11"
                   fontWeight="900"
-                  letterSpacing="1.5"
+                  letterSpacing="1.6"
                 >
                   CYBER
                 </text>
@@ -889,32 +885,31 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
                   fill="#00F0FF"
                   fontSize="11"
                   fontWeight="900"
-                  letterSpacing="1.5"
+                  letterSpacing="1.6"
                 >
                   2077
                 </text>
               </svg>
-              )}
             </div>
           </div>
         </div>
       </main>
 
       {/* Bottom Control Panel (Russian UI: Bet selector, START/SPIN, Balance, Win, Turbo) */}
-      <footer className="relative z-20 shrink-0 border-t border-[#00F0FF]/25 bg-[#050817]/92 px-3 py-2.5 sm:px-6 backdrop-blur-md">
+      <footer className="relative z-20 shrink-0 border-t border-[#00F0FF]/25 bg-[#050817]/95 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 backdrop-blur-md">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-2">
-          {/* Action Row: TURBO | СТАРТ / КРУТИТЬ | Quick Bet */}
-          <div className="flex items-center justify-center gap-3 sm:gap-5">
+          {/* Action Row: TURBO | СТАРТ / КРУТИТЬ */}
+          <div className="flex items-center justify-center gap-2.5 sm:gap-5">
             <button
               type="button"
               onClick={() => setTurboMode((v) => !v)}
-              className={`flex h-11 min-w-[76px] items-center justify-center gap-1 rounded-xl border px-3 text-xs font-black uppercase tracking-wider transition active:scale-95 cursor-pointer ${
+              className={`flex h-11 min-w-[82px] shrink-0 items-center justify-center gap-1 rounded-xl border px-3 text-xs font-black uppercase tracking-wider transition active:scale-95 cursor-pointer ${
                 turboMode
                   ? "border-[#00F0FF] bg-[#00F0FF] text-slate-950 shadow-[0_0_18px_rgba(0,240,255,0.65)]"
                   : "border-[#00F0FF]/40 bg-[#0b132b] text-[#00F0FF] hover:border-[#00F0FF]"
               }`}
             >
-              <Zap className="h-3.5 w-3.5" />
+              <Zap className="h-3.5 w-3.5 shrink-0" />
               <span>TURBO</span>
             </button>
 
@@ -922,7 +917,7 @@ export default function CyberSpin2077Game({ game }: { game: GameItem }) {
               type="button"
               disabled={isSpinning}
               onClick={handleSpin}
-              className="relative flex h-12 sm:h-14 flex-1 max-w-[260px] items-center justify-center gap-2 rounded-2xl border-2 border-[#FCEE09] bg-gradient-to-r from-[#FCEE09] via-[#facc15] to-[#00F0FF] px-6 text-sm sm:text-base font-black uppercase tracking-[0.14em] text-slate-950 shadow-[0_0_28px_rgba(252,238,9,0.5)] transition hover:brightness-110 active:scale-[0.97] disabled:opacity-55 cursor-pointer"
+              className="relative flex h-11 sm:h-13 flex-1 max-w-[260px] items-center justify-center gap-2 rounded-2xl border-2 border-[#FCEE09] bg-gradient-to-r from-[#FCEE09] via-[#facc15] to-[#00F0FF] px-4 sm:px-6 text-xs sm:text-base font-black uppercase tracking-[0.12em] text-slate-950 shadow-[0_0_24px_rgba(252,238,9,0.48)] transition hover:brightness-110 active:scale-[0.97] disabled:opacity-55 cursor-pointer whitespace-nowrap"
             >
               <span>{isSpinning ? "ВРАЩЕНИЕ..." : "СТАРТ / КРУТИТЬ"}</span>
             </button>
